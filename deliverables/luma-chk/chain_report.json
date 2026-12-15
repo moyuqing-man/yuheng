@@ -1,0 +1,198 @@
+{
+  "schema": "designchain/chain@2",
+  "project": "luma",
+  "product": "LUMA One 掌上共生 AI 终端",
+  "generated_at": "2026-12-15T08:45:37+08:00",
+  "pass": true,
+  "gates": [
+    {
+      "gate": "G8",
+      "name": "实现方案（spec v1 冻结 + gap 登记）",
+      "pass": true,
+      "status": "pass",
+      "severity": "hard"
+    },
+    {
+      "gate": "G9",
+      "name": "工程件（生产 STEP 真圆角 + 公差 + 第三方 CAD 校验 + 可打印外壳）",
+      "pass": true,
+      "status": "pass",
+      "severity": "hard"
+    },
+    {
+      "gate": "G10",
+      "name": "PCB 制造（原理图/ERC + 布线 + Gerber + 连通性 + KiCad + SI/PI）",
+      "pass": true,
+      "status": "pass",
+      "severity": "hard"
+    },
+    {
+      "gate": "G11",
+      "name": "仿真估算（掌上终端域 / handheld）",
+      "pass": true,
+      "status": "pass",
+      "severity": "hard"
+    },
+    {
+      "gate": "G12",
+      "name": "交付清单（教程 + 3D + 可打印外壳 + PCB + BOM + 仿真）",
+      "pass": true,
+      "status": "pass",
+      "severity": "hard"
+    },
+    {
+      "gate": "G13",
+      "name": "交付包总检（含门禁 schema 校验）",
+      "pass": true,
+      "status": "pass",
+      "severity": "hard"
+    },
+    {
+      "gate": "G7",
+      "name": "功能闭环与变更（固件/接线/功能测试/spec 改版）｜不适用：固件/功能测试/spec 改版",
+      "pass": true,
+      "status": "pass",
+      "severity": "hard"
+    }
+  ],
+  "stats": {
+    "spec_nodes": 112,
+    "spec_gap": 19,
+    "spec_gap_owner": 19,
+    "spec_gap_criteria": 19,
+    "spec_gap_gate": 19,
+    "spec_gap_partial": 9,
+    "spec_gap_open": 10,
+    "appearance_parts": 14,
+    "engineering_parts": 6,
+    "print_parts": 6,
+    "print_mass_g": 34.3,
+    "bom_cost_cny": 2195.9,
+    "pcb_board_mm": [
+      60.0,
+      45.0
+    ],
+    "package_files": 165,
+    "step_parts": 8,
+    "step_envelope_mm": [
+      96.0,
+      61.0,
+      9.6
+    ],
+    "step_reader_files": 7,
+    "step_reader_bad": [],
+    "pmi_pass": true,
+    "pmi_entities": {
+      "DATUM": 3,
+      "DATUM_REFERENCE": 3,
+      "POSITION_TOL": 1,
+      "DIMENSIONAL_SIZE": 1,
+      "MEASURE_WITH_UNIT": 2
+    },
+    "blender_imported": 6,
+    "blender_status": "pass",
+    "endurance_min": null,
+    "thrust_weight": null,
+    "tj_c": 50.2,
+    "emc_after_db": null,
+    "arm_f1_hz": null,
+    "dfm_unit_cny": 113.47,
+    "dfm_sheet_util": 0.6,
+    "dfm_hard": "4/4",
+    "mold_hard": "9/9",
+    "mold_clamp_kn": 258.2,
+    "mold_cavity_mm": [
+      96.48,
+      61.31,
+      4.42
+    ],
+    "mold_draft_deg": 1.0,
+    "emc_dbuv_30": null,
+    "emc_dbuv_300": null,
+    "fea_sf_plate": null,
+    "fea_w_plate_mm": null,
+    "fem_w_plate_mm": null,
+    "fem_sigma_plate_mpa": null,
+    "fem_f1_hz": null,
+    "cfd_rpm": null,
+    "cfd_fm": null,
+    "cfd_p_elec_w": null,
+    "loop_hard": "16/16",
+    "loop_fc_hz": 32016.3,
+    "loop_pm_deg": 75.72,
+    "sim_measured": false,
+    "tutorial_steps": 60,
+    "gate_schema_pass": true,
+    "gate_schema_final": true,
+    "mcp_pass": true,
+    "mcp_tools": 6,
+    "compliance_items": 10,
+    "compliance_certified": 0,
+    "fai_items": 47,
+    "fai_status": "template",
+    "spec_versions": 1,
+    "spec_change_pass": false,
+    "firmware_tests": 0,
+    "functional_tests": null,
+    "functional_pending": null,
+    "package_bytes": 9122086
+  },
+  "package": "C:\\Users\\29427\\Desktop\\参赛作品\\output\\luma-chk",
+  "deliverable_dir": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\luma-chk",
+  "gate_index": {
+    "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\luma-chk\\gates\\index.json",
+    "span": "G0–G13",
+    "pass": true,
+    "hard_blocking": [],
+    "resolved": [],
+    "counts": {
+      "gates": 7,
+      "pass": 7,
+      "fail": 0,
+      "closed_violations": 0,
+      "open_violations": 0
+    }
+  },
+  "open_items": [
+    "U1/U2（0.5 mm pitch）/ U3（0.65 mm pitch）的 land pattern 位置未上板：本链布线器 0.0625 栅格 / 0.1524-0.1524 规则下这类细间距逃逸不可达，仍用 2.5 mm 建模站点；焊盘尺寸/掩膜/钢网取官方封装原值，位置差值见 pad_verify.json row.site",
+    "U4（SOIC-8-1EP）的 EP 铜未落：EP 居中会封死 8 个脚的逃逸通道，只保留钢网开窗，热焊盘留待 4 层版",
+    "THT 焊盘（J2 XT60 2.7 / C3 φ0.8）铜箔只落 F 层并出钻孔，背面铜与反焊盘未建模；JST/XT60 的机械固定脚未落铜",
+    "未打样：无实物板，板级物理测试标 gap（首件/上电/示波器规程见 test/）",
+    "未打样、未上电、未跌落、未进暗室：全部实测为 pending",
+    "上壳 1.2 m 跌落应力为 soft 项：需胶条标定或加 TPU 包边",
+    "量产质量 92 g 依赖镁锂中框与注塑外壳，样件口径 118 g 仅作结构验证",
+    "G_CS=9 A/V 只有 typ 值；RI 的不确定度直接进 fc，量产批次需实测",
+    "二极管指数模型未含结电容/反向恢复；MOS 是电阻开关，未含栅极电荷",
+    "瞬态定步长 BE，开关事件按步长离散；没有 ngspice 的 LTE 自适应",
+    "无实测 Bode（需环路注入器/网络分析仪）与负载跳变波形",
+    "外观件未出注塑模具图：合模与分型面只到方案层",
+    "仿真为解析估算 + 二维有限元（梁/板单元）：没有三维实体有限元、RANS/全波求解；DFM 与成本未询价，EMC 未进暗室实测",
+    "未打样、未实测：打印件、板级实测与整机测试均为 gap",
+    "STEP 已改由第三方 CAD 内核（OpenCASCADE/FreeCAD）出图：顶底周圈为圆柱面 + 圆环面真圆角，公差以 PROPERTY_DEFINITION 随文件走，第三方回读 + 生产 STL 网格体检通过；仍未做 AP242 语义 PMI（可视化标注在 2D PDF/DXF），孔位为设计假设、未与实物机架配作或改长圆槽，未打样验证",
+    "BOM 全部为参考价（未询价），不含模具费/加工费/运费/税",
+    "固件功能测试仍有 5 项 pending：上电/纹波、IMU 零偏、悬停与返航、同层 3D 间隙、台架频响；阈值与步骤已写，实物未执行",
+    "LQFP-64 封装脚号未与 datasheet 逐脚核对；固件 pinmap 只到网络/外设级"
+  ],
+  "commands": {
+    "split": 0,
+    "spec": 0,
+    "schema": 0,
+    "nominal": 0,
+    "engineering": 0,
+    "step": 0,
+    "validate": 0,
+    "blender": 0,
+    "pcb": 0,
+    "sim": 0,
+    "tutorial": 0,
+    "docs": 0
+  },
+  "logs": {
+    "spec": "",
+    "step": "",
+    "pcb": "{\n  \"pass\": true,\n  \"erc\": true,\n  \"route\": true,\n  \"dfm\": true,\n  \"zip\": true,\n  \"violations\": []\n}",
+    "sim": "{\"primary\": 0, \"dfm\": 0, \"loop_spice\": 0, \"timing\": 0, \"mold\": 0, \"xcheck\": 0}",
+    "tutorial": "{\n  \"pass\": true,\n  \"file\": \"C:\\\\Users\\\\29427\\\\Desktop\\\\参赛作品\\\\output\\\\luma-chk\\\\docs\\\\TUTORIAL.md\",\n  \"bytes\": 33413,\n  \"sections\": 20,\n  \"steps\": 60,\n  \"missing\": []\n}",
+    "docs": "docs override: 23 files from C:\\Users\\29427\\Desktop\\参赛作品\\docs/luma/docs"
+  }
+}

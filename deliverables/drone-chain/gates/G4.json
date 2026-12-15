@@ -1,0 +1,38 @@
+{
+  "schema": "designchain/gate@1",
+  "gate": "G4",
+  "name": "色彩与几何属性",
+  "pass": true,
+  "status": "pass",
+  "severity": "soft",
+  "rule_set": "lineart-output/color+geometry@coverage=100%,oriented-bbox",
+  "stats": {
+    "annotation_parts": 28,
+    "color_parts": 28,
+    "geometry_parts": 28,
+    "geometry_aligned": 27,
+    "geometry_raw_swapped_ok": 27,
+    "geometry_mismatch": 0,
+    "geometry_mismatch_ids": [],
+    "color_source_divergence": 28,
+    "color_source_divergence_ids": [
+      "M1",
+      "M1.1",
+      "M1.2",
+      "M1.2.1",
+      "M2",
+      "M2.1",
+      "M2.2",
+      "M2.3",
+      "M2.4",
+      "M2.1.1"
+    ],
+    "color_note": "color_report 是分析色；asset.material 是渲染基色，按面主色取值，二者角色不同，不互为替代。"
+  },
+  "violations": [],
+  "artifacts": [
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\color\\color_report.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\geometry\\geometry_params.json"
+  ],
+  "checked_at": "2026-12-12T23:48:09+08:00"
+}

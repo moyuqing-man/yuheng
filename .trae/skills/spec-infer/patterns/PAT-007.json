@@ -1,0 +1,41 @@
+{
+  "id": "PAT-007",
+  "title": "小程序一键登录（无账号体系）",
+  "tags": ["登录", "小程序", "微信", "无密码"],
+  "applies_when": [
+    "产品只服务单一身份来源（如全校师生）",
+    "没有历史账号体系需要兼容",
+    "接受把手机号或 openid 作为唯一身份"
+  ],
+  "not_applies_when": [
+    "需要多角色权限（学生 / 教师 / 管理员）",
+    "需要跨端识别同一用户但无法拿到 unionid",
+    "存在线下已发行的账号需要迁移"
+  ],
+  "nodes": [
+    {
+      "title": "登录方式",
+      "kind": "flow",
+      "intent": "仅支持微信一键登录，不提供账号密码",
+      "spec": {
+        "inputs": ["微信 code"],
+        "outputs": ["openid", "session"],
+        "steps": ["wx.login", "换取 openid", "建立会话"]
+      },
+      "acceptance": ["拒绝授权时停留在启动页并给出可重试提示"]
+    },
+    {
+      "title": "会话与鉴权",
+      "kind": "flow",
+      "intent": "会话存本地，过期静默重登一次",
+      "spec": {
+        "inputs": ["session"],
+        "outputs": ["有效身份"],
+        "steps": ["读取本地会话", "过期则重登", "刷新会话"]
+      },
+      "acceptance": ["会话过期后自动重登，用户无感知"]
+    }
+  ],
+  "source_runs": ["_spec_demo/runs/demo"],
+  "note": "落地时必须按本项目证据改 intent 与验收，不要整段照搬"
+}

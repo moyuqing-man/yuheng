@@ -1,0 +1,440 @@
+{
+  "schema": "tuzhu/asset@1",
+  "product": "Gauss-9 磁轨手持电磁投射样机",
+  "sku": "gauss",
+  "units": "mm",
+  "up_axis": "Z",
+  "forward_axis": "+X（枪口方向）",
+  "generated_from": "product-chain nominal STL（零件级，各自原点居中）",
+  "assembly_note": "摆位是装配示意，不是公差装配；真实装配见 docs/gauss/docs/ASSEMBLY.md",
+  "bbox_mm": [
+    [
+      -400.0,
+      -39.0,
+      -90.0
+    ],
+    [
+      328.0,
+      39.0,
+      64.0
+    ]
+  ],
+  "size_mm": [
+    728.0,
+    78.0,
+    154.0
+  ],
+  "nodes": [
+    {
+      "name": "main_chassis",
+      "material": "7075-T6 阳极黑",
+      "color": "#2B2F33",
+      "bbox_mm": [
+        [
+          -310.0,
+          -35.0,
+          -6.0
+        ],
+        [
+          310.0,
+          35.0,
+          6.0
+        ]
+      ]
+    },
+    {
+      "name": "coil_ring",
+      "material": "7075-T6 阳极黑",
+      "color": "#3A4046",
+      "bbox_mm": [
+        [
+          -255.0,
+          -31.0,
+          -31.0
+        ],
+        [
+          -245.0,
+          31.0,
+          31.0
+        ]
+      ]
+    },
+    {
+      "name": "rail_support",
+      "material": "7075-T6 阳极黑",
+      "color": "#3A4046",
+      "bbox_mm": [
+        [
+          -195.0,
+          -31.0,
+          -45.0
+        ],
+        [
+          -185.0,
+          31.0,
+          45.0
+        ]
+      ]
+    },
+    {
+      "name": "muzzle_collar",
+      "material": "7075-T6 阳极黑",
+      "color": "#3A4046",
+      "bbox_mm": [
+        [
+          294.0,
+          -31.0,
+          -31.0
+        ],
+        [
+          306.0,
+          31.0,
+          31.0
+        ]
+      ]
+    },
+    {
+      "name": "stock_adapter",
+      "material": "PA12 深灰",
+      "color": "#33383D",
+      "bbox_mm": [
+        [
+          -400.0,
+          -22.0,
+          -5.0
+        ],
+        [
+          -260.0,
+          22.0,
+          5.0
+        ]
+      ]
+    },
+    {
+      "name": "battery_latch",
+      "material": "PA12 深灰",
+      "color": "#33383D",
+      "bbox_mm": [
+        [
+          -188.0,
+          -24.0,
+          -37.5
+        ],
+        [
+          -92.0,
+          24.0,
+          -30.5
+        ]
+      ]
+    },
+    {
+      "name": "trigger_guard",
+      "material": "PA12 深灰",
+      "color": "#33383D",
+      "bbox_mm": [
+        [
+          -96.0,
+          -18.0,
+          -43.0
+        ],
+        [
+          -24.0,
+          18.0,
+          -37.0
+        ]
+      ]
+    },
+    {
+      "name": "pcb_tray",
+      "material": "PA12 深灰",
+      "color": "#33383D",
+      "bbox_mm": [
+        [
+          -40.0,
+          -31.0,
+          -7.0
+        ],
+        [
+          60.0,
+          31.0,
+          7.0
+        ]
+      ]
+    },
+    {
+      "name": "optic_mount",
+      "material": "7075-T6 阳极黑",
+      "color": "#2B2F33",
+      "bbox_mm": [
+        [
+          -6.0,
+          -15.0,
+          8.0
+        ],
+        [
+          46.0,
+          15.0,
+          16.0
+        ]
+      ]
+    },
+    {
+      "name": "shell_top_front",
+      "material": "PC 哑光灰（FDM 样件）",
+      "color": "#5A6067",
+      "bbox_mm": [
+        [
+          55.0,
+          -23.0,
+          -46.0
+        ],
+        [
+          245.0,
+          23.0,
+          24.0
+        ]
+      ]
+    },
+    {
+      "name": "shell_top_mid",
+      "material": "PC 哑光灰（FDM 样件）",
+      "color": "#5A6067",
+      "bbox_mm": [
+        [
+          -105.0,
+          -23.0,
+          -46.0
+        ],
+        [
+          85.0,
+          23.0,
+          24.0
+        ]
+      ]
+    },
+    {
+      "name": "shell_top_rear",
+      "material": "PC 哑光灰（FDM 样件）",
+      "color": "#5A6067",
+      "bbox_mm": [
+        [
+          -260.0,
+          -23.0,
+          -46.0
+        ],
+        [
+          -80.0,
+          23.0,
+          24.0
+        ]
+      ]
+    },
+    {
+      "name": "shell_bot_front",
+      "material": "PC 深灰（FDM 样件）",
+      "color": "#4E545A",
+      "bbox_mm": [
+        [
+          40.0,
+          -23.0,
+          -30.0
+        ],
+        [
+          240.0,
+          23.0,
+          40.0
+        ]
+      ]
+    },
+    {
+      "name": "shell_bot_mid",
+      "material": "PC 深灰（FDM 样件）",
+      "color": "#4E545A",
+      "bbox_mm": [
+        [
+          -130.0,
+          -23.0,
+          -30.0
+        ],
+        [
+          70.0,
+          23.0,
+          40.0
+        ]
+      ]
+    },
+    {
+      "name": "shell_bot_rear",
+      "material": "PC 深灰（FDM 样件）",
+      "color": "#4E545A",
+      "bbox_mm": [
+        [
+          -300.0,
+          -23.0,
+          -30.0
+        ],
+        [
+          -100.0,
+          23.0,
+          40.0
+        ]
+      ]
+    },
+    {
+      "name": "display_bezel",
+      "material": "PC 亮黑",
+      "color": "#202428",
+      "bbox_mm": [
+        [
+          -65.0,
+          -1.6,
+          24.0
+        ],
+        [
+          25.0,
+          0.0,
+          64.0
+        ]
+      ]
+    },
+    {
+      "name": "battery_door",
+      "material": "PC 深灰",
+      "color": "#4E545A",
+      "bbox_mm": [
+        [
+          -200.0,
+          -28.0,
+          -48.0
+        ],
+        [
+          -80.0,
+          28.0,
+          -45.6
+        ]
+      ]
+    },
+    {
+      "name": "grip_pad_left",
+      "material": "TPE 包胶",
+      "color": "#1C1F22",
+      "bbox_mm": [
+        [
+          -150.0,
+          13.0,
+          -46.0
+        ],
+        [
+          -40.0,
+          39.0,
+          -43.0
+        ]
+      ]
+    },
+    {
+      "name": "grip_pad_right",
+      "material": "TPE 包胶",
+      "color": "#1C1F22",
+      "bbox_mm": [
+        [
+          -150.0,
+          -39.0,
+          -46.0
+        ],
+        [
+          -40.0,
+          -13.0,
+          -43.0
+        ]
+      ]
+    },
+    {
+      "name": "muzzle_ring",
+      "material": "PC 亮黑（护环）",
+      "color": "#202428",
+      "bbox_mm": [
+        [
+          322.0,
+          -31.0,
+          -31.0
+        ],
+        [
+          328.0,
+          31.0,
+          31.0
+        ]
+      ]
+    },
+    {
+      "name": "reddot",
+      "material": "红点瞄具（外购）",
+      "color": "#151719",
+      "bbox_mm": [
+        [
+          -15.0,
+          -20.0,
+          17.5
+        ],
+        [
+          55.0,
+          20.0,
+          62.5
+        ]
+      ]
+    },
+    {
+      "name": "display",
+      "material": "1.3in IPS（外购）",
+      "color": "#0D1013",
+      "bbox_mm": [
+        [
+          -40.0,
+          -2.0,
+          20.0
+        ],
+        [
+          0.0,
+          2.0,
+          60.0
+        ]
+      ]
+    },
+    {
+      "name": "battery_pack",
+      "material": "6S 5Ah 电池包（外购）",
+      "color": "#2A2E31",
+      "bbox_mm": [
+        [
+          -205.0,
+          -23.0,
+          -90.0
+        ],
+        [
+          -75.0,
+          23.0,
+          -30.0
+        ]
+      ]
+    },
+    {
+      "name": "igbt_module",
+      "material": "IGBT 模块（外购）",
+      "color": "#26292C",
+      "bbox_mm": [
+        [
+          80.0,
+          -25.0,
+          -29.0
+        ],
+        [
+          160.0,
+          25.0,
+          -7.0
+        ]
+      ]
+    }
+  ],
+  "glb": "gauss_assembled.glb",
+  "materials": "materials.json",
+  "disclaimer": "演示件、非武器；本资产仅用于形态评审与展示，不构成可制造装配"
+}

@@ -1,0 +1,106 @@
+{
+  "schema": "productchain/rig-baseline@1",
+  "purpose": "实验台基准参数：几何/大气/仪器全部取自公开标准与手册。改任何一个数，台架结论都要重算；没有出处的数一律不许写进来。",
+  "standards": [
+    {"id": "ISO-2533", "name": "标准大气", "doc": "ISO 2533:1975 / US Standard Atmosphere 1976 / ICAO Doc 7488"},
+    {"id": "ISO-80000-3", "name": "量与单位（标准重力加速度）", "doc": "ISO 80000-3:2006 / CGPM 1901 定义 g0=9.80665 m/s²"},
+    {"id": "ISO-376", "name": "力传感器标定与等级", "doc": "ISO 376:2011 Metallic materials — Calibration of force-proving instruments"},
+    {"id": "OIML-R111", "name": "标准砝码", "doc": "OIML R 111-1:2004 Weights of classes E1, E2, F1, F2, M1-3"},
+    {"id": "GUM", "name": "测量不确定度", "doc": "JCGM 100:2008 (GUM)，B 类按矩形分布除以 √3，扩展不确定度取 k=2"},
+    {"id": "BARLOW", "name": "低速风洞试验方法", "doc": "Barlow, Rae & Pope, Low-Speed Wind Tunnel Testing, 3rd ed., 堵塞修正章"},
+    {"id": "WMO-CIMO", "name": "湿空气密度", "doc": "WMO CIMO Guide (No.8) 附录 4.B，Magnus 饱和水汽压式"}
+  ],
+  "atmosphere": {
+    "T0_k": {"value": 288.15, "unit": "K", "source": "ISO 2533 海平面 15 °C"},
+    "p0_pa": {"value": 101325.0, "unit": "Pa", "source": "ISO 2533 海平面标准气压"},
+    "rho0": {"value": 1.225, "unit": "kg/m^3", "source": "ISO 2533 海平面干空气密度（15 °C）"},
+    "a0_mps": {"value": 340.294, "unit": "m/s", "source": "ISO 2533 海平面声速（γ=1.4）"},
+    "g0_mps2": {"value": 9.80665, "unit": "m/s^2", "source": "ISO 80000-3 标准重力加速度"},
+    "R_air": {"value": 287.05287, "unit": "J/(kg·K)", "source": "ISO 2533 干空气气体常数"},
+    "gamma": {"value": 1.4, "unit": "-", "source": "双原子气体比热比"},
+    "lapse_k_per_m": {"value": -0.0065, "unit": "K/m", "source": "ISO 2533 对流层温度梯度"},
+    "mu_ref": {"value": 1.716e-05, "unit": "Pa·s", "source": "Sutherland 公式参考黏度（273.15 K，CRC Handbook）"},
+    "T_mu_ref_k": {"value": 273.15, "unit": "K", "source": "同上"},
+    "sutherland_s_k": {"value": 110.4, "unit": "K", "source": "空气 Sutherland 常数（CRC Handbook）"},
+    "magnus_a": {"value": 610.78, "unit": "Pa", "source": "WMO CIMO Guide 饱和水汽压 6.1078 hPa（0 °C）"},
+    "magnus_b": {"value": 7.5, "unit": "-", "source": "Magnus 式系数（WMO CIMO Guide）"},
+    "magnus_c": {"value": 237.3, "unit": "°C", "source": "Magnus 式系数（WMO CIMO Guide）"},
+    "rho_virtual": {"value": 0.378, "unit": "-", "source": "湿空气密度 R_d/R_v − 1 = 0.608，乘 0.622 得 0.378（WMO CIMO Guide）"}
+  },
+  "sites": {
+    "lab": {
+      "name": "地面实验室（名义）",
+      "alt_m": {"value": 0.0, "unit": "m", "source": "台架所在的室内场地，按海平面高度计"},
+      "T_c": {"value": 25.0, "unit": "°C", "source": "实验室空调名义工况（与 sim_build 的环境温度同口径）"},
+      "p_pa": {"value": 101325.0, "unit": "Pa", "source": "标准大气压（室内未做海拔修正）"},
+      "rh_pct": {"value": 50.0, "unit": "%", "source": "室内相对湿度名义值"}
+    }
+  },
+  "rigs": [
+    {
+      "id": "WT-1",
+      "name": "风洞实验台（静态推力/扭矩）",
+      "kind": "wind_tunnel",
+      "measures": ["thrust_n", "torque_nm", "rpm", "ct", "cp", "fm"],
+      "cannot": ["非定常/前飞（J>0）需可调风速段，本台只做 J=0 静态", "桨叶表面压力分布", "噪声", "桨-臂干扰"],
+      "geometry": {
+        "test_section_mm": {"value": [600, 600, 1200], "unit": "mm", "source": "台架名义尺寸（0.6 m 试验段）"},
+        "max_speed_mps": {"value": 30.0, "unit": "m/s", "source": "台架名义能力"},
+        "turbulence_pct": {"value": 0.5, "unit": "%", "source": "Barlow 3rd ed. 低湍流风洞典型 0.3–1.0%"},
+        "blockage_k": {"value": 2.5, "unit": "-", "source": "Barlow 3rd ed. 堵塞修正系数（旋成体量级）"},
+        "blockage_unc_pct": {"value": 20.0, "unit": "%", "source": "修正量本身的不确定度（Barlow：量级修正，不作高精度结论）"}
+      },
+      "channels": [
+        {"id": "T", "name": "推力", "sensor": "单点式力传感器", "range": 20.0, "unit": "N",
+         "class_pct_fs": 0.1, "res": 0.005, "source": "ISO 376 0.1 级，量程 20 N（3.3 N 工作点在 17% FS）"},
+        {"id": "Q", "name": "反扭矩", "sensor": "反扭矩传感器", "range": 0.5, "unit": "N·m",
+         "class_pct_fs": 0.1, "res": 0.0002, "source": "ISO 376 0.1 级，量程 0.5 N·m"},
+        {"id": "n", "name": "转速", "sensor": "光电转速计 60 ppr", "range": 12000.0, "unit": "rpm",
+         "class_pct_fs": 0.0, "res": 2.0, "source": "60 脉冲/转，±1 rpm 计数（按矩形分布计入）"},
+        {"id": "Tair", "name": "气温", "sensor": "PT100", "range": 60.0, "unit": "°C",
+         "class_pct_fs": 0.0, "res": 0.4, "source": "A 级 PT100 ±(0.15+0.002|t|) °C，取 0.4 °C 矩形"},
+        {"id": "Pair", "name": "气压", "sensor": "数字气压计", "range": 2000.0, "unit": "Pa",
+         "class_pct_fs": 0.0, "res": 60.0, "source": "±30 Pa 精度，按矩形分布计入"},
+        {"id": "RH", "name": "相对湿度", "sensor": "电容式湿度计", "range": 100.0, "unit": "%",
+         "class_pct_fs": 0.0, "res": 6.0, "source": "±3 %RH，按矩形分布计入"},
+        {"id": "D", "name": "桨径", "sensor": "游标卡尺", "range": 300.0, "unit": "mm",
+         "class_pct_fs": 0.0, "res": 0.1, "source": "0.02 mm 分度，重复性取 ±0.05 mm"}
+      ],
+      "calibrators": [
+        {"id": "W-1kg", "name": "标准砝码 1 kg", "value": 9.80665, "unit": "N",
+         "source": "OIML R 111-1 F2 级，1 kg 在 g0 下 9.80665 N"},
+        {"id": "R-1mohm", "name": "标准电阻 1 mΩ", "value": 1.0, "unit": "mΩ",
+         "source": "0.05 级四端标准电阻（用于电流通道标定）"},
+        {"id": "N-strobe", "name": "频闪转速标定", "value": 0.1, "unit": "rpm",
+         "source": "频闪仪 ±0.1 rpm"}
+      ]
+    },
+    {
+      "id": "GB-1",
+      "name": "通用实验台（推力/功率/电流）",
+      "kind": "general_bench",
+      "measures": ["thrust_n", "torque_nm", "rpm", "voltage_v", "current_a", "p_elec_w", "motor_eff"],
+      "cannot": ["桨叶气动力分布", "平飞/前飞工况", "温度场", "轴系摩擦的单独分离"],
+      "channels": [
+        {"id": "T", "name": "推力", "sensor": "S 型拉压力传感器", "range": 10.0, "unit": "N",
+         "class_pct_fs": 0.1, "res": 0.005, "source": "0.1 级，量程 10 N；量程必须按工作点选：3.3 N 落在 33% FS，换 50 N 量程会使 U95 从 0.3% 劣化到 1.8% 而不合格"},
+        {"id": "Q", "name": "反扭矩", "sensor": "反扭矩传感器", "range": 0.5, "unit": "N·m",
+         "class_pct_fs": 0.1, "res": 0.0002, "source": "0.1 级，量程 0.5 N·m，工作点 0.06 N·m（12% FS）"},
+        {"id": "n", "name": "转速", "sensor": "光电转速计 60 ppr", "range": 12000.0, "unit": "rpm",
+         "class_pct_fs": 0.0, "res": 2.0, "source": "60 脉冲/转，±1 rpm"},
+        {"id": "V", "name": "母线电压", "sensor": "四位半万用表", "range": 30.0, "unit": "V",
+         "class_pct_fs": 0.02, "res": 0.01, "source": "0.05% 读数 + 0.02% 量程"},
+        {"id": "I", "name": "母线电流", "sensor": "1 mΩ 分流器 + 差分放大", "range": 30.0, "unit": "A",
+         "class_pct_fs": 0.5, "res": 0.02, "source": "分流器 0.5 级，配四端接法与标准电阻标定"},
+        {"id": "D", "name": "桨径", "sensor": "游标卡尺", "range": 300.0, "unit": "mm",
+         "class_pct_fs": 0.0, "res": 0.1, "source": "0.02 mm 分度，重复性取 ±0.05 mm"}
+      ],
+      "calibrators": [
+        {"id": "W-1kg", "name": "标准砝码 1 kg", "value": 9.80665, "unit": "N",
+         "source": "OIML R 111-1 F2 级"},
+        {"id": "R-1mohm", "name": "标准电阻 1 mΩ", "value": 1.0, "unit": "mΩ",
+         "source": "0.05 级四端标准电阻"}
+      ]
+    }
+  ]
+}

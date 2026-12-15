@@ -1,0 +1,20 @@
+{
+  "schema": "tuzhu/skill@1",
+  "id": "generic.verify",
+  "name": "交付体检",
+  "version": "0.1.1",
+  "domain": "generic",
+  "summary": "把门禁、违规项、审计记录一次拿齐，只看没过的",
+  "when": "用户问「能不能交 / 还差什么 / 过了几道门」时",
+  "inputs": [
+    { "name": "project", "type": "string", "required": false, "default": "", "desc": "项目名，留空看全部" }
+  ],
+  "steps": [
+    { "id": "gates", "tool": "gates.list", "args": { "project": "${project}" }, "on_error": "continue", "desc": "门禁索引与硬阻断项" },
+    { "id": "brief", "tool": "gate.brief", "args": {}, "on_error": "continue", "desc": "只列没过的门与首批违规" },
+    { "id": "audit", "tool": "audit.list", "args": { "limit": "20" }, "on_error": "continue", "desc": "最近的写/执行记录" }
+  ],
+  "expects": [],
+  "gates": ["G13"],
+  "hint": "只报没过的门和违规条数；每条都要说清差什么、补哪一步才能过。某一步失败就说那类数据还没生成，不要当成通过"
+}

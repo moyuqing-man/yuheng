@@ -1,0 +1,25 @@
+{
+  "schema": "designchain/gate@1",
+  "gate": "G12",
+  "name": "交付清单（模型 + 图纸 + 可打印件 + PCB + BOM + 文档 + 测试模板）",
+  "pass": true,
+  "status": "pass",
+  "severity": "hard",
+  "stats": {
+    "stl": 6,
+    "step": 8,
+    "print_stl": 6,
+    "drawings_pdf": 6,
+    "missing": [],
+    "fai_items": 47,
+    "compliance_items": 10,
+    "functional_executed": 12,
+    "functional_pending": 6
+  },
+  "violations": [],
+  "artifacts": [
+    "C:\\Users\\29427\\Desktop\\参赛作品\\output\\luma-full",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\output\\luma-full\\docs"
+  ],
+  "checked_at": "2026-12-15T00:08:16+08:00"
+}

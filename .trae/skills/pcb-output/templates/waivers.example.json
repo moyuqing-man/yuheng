@@ -1,0 +1,17 @@
+{
+  "_comment": "只能豁免已知 ID 的硬违规；必须写理由、审批人、过期日。过期自动失效。",
+  "waivers": [
+    {
+      "id": "dfm.min_trace",
+      "reason": "该段为 2.4GHz 天线馈线，按叠层反算需 0.12mm，已与板厂工程确认可做",
+      "approver": "硬件负责人",
+      "expires": "2027-01-31"
+    },
+    {
+      "id": "sourcing.insufficient_stock",
+      "reason": "首件阶段仅做 5 片，供应商按最小包装发货，量产前会补替代料",
+      "approver": "采购",
+      "expires": "2026-12-31"
+    }
+  ]
+}

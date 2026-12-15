@@ -1,0 +1,59 @@
+{
+  "profile": "web-app",
+  "title": "Web 应用 / 小程序",
+  "required_product_fields": ["name", "goal", "users"],
+  "required_node_fields": ["id", "parent", "level", "title", "kind", "intent", "status", "confidence"],
+  "modules": [
+    {
+      "id": "MOD-01",
+      "title": "入口与鉴权",
+      "intent": "用户如何进入产品并被识别身份",
+      "children": [
+        { "id": "MOD-11", "title": "登录方式", "intent": "支持哪些登录通道，默认走哪个" },
+        { "id": "MOD-12", "title": "会话与鉴权", "intent": "登录态如何保存、过期如何处理" },
+        { "id": "MOD-13", "title": "未登录态", "intent": "游客能看到什么、会被哪里拦下" }
+      ]
+    },
+    {
+      "id": "MOD-02",
+      "title": "核心任务流",
+      "intent": "用户完成主任务的最短路径",
+      "children": [
+        { "id": "MOD-21", "title": "任务入口", "intent": "主操作从哪里触发" },
+        { "id": "MOD-22", "title": "过程与表单", "intent": "需要哪些输入、如何校验" },
+        { "id": "MOD-23", "title": "结果与反馈", "intent": "成功/失败分别给什么反馈" }
+      ]
+    },
+    {
+      "id": "MOD-03",
+      "title": "数据与状态",
+      "intent": "核心实体、字段与状态流转",
+      "children": [
+        { "id": "MOD-31", "title": "数据模型", "intent": "主要实体及其字段" },
+        { "id": "MOD-32", "title": "状态机", "intent": "关键对象的状态与迁移条件" }
+      ]
+    },
+    {
+      "id": "MOD-04",
+      "title": "界面与交互",
+      "intent": "页面结构、导航与信息层级",
+      "children": [
+        { "id": "MOD-41", "title": "页面清单", "intent": "有哪些页面、如何互相到达" },
+        { "id": "MOD-42", "title": "关键交互", "intent": "手势、弹层、空态与加载态" }
+      ]
+    },
+    {
+      "id": "MOD-05",
+      "title": "异常与边界",
+      "intent": "断网、超时、并发与越权",
+      "children": [
+        { "id": "MOD-51", "title": "失败路径", "intent": "失败后如何恢复" }
+      ]
+    }
+  ],
+  "acceptance_templates": [
+    "主路径可在三分钟内完成",
+    "失败态有明确提示且可重试",
+    "空数据有独立空态，不是白屏"
+  ]
+}

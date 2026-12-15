@@ -1,0 +1,26 @@
+# 锁版本清单（2026-12-10 实测，Windows / Python 3.11.4）
+# 口径：只锁「链上真正 import 的包」，不追求把整台机器的 pip freeze 抄进来。
+# 复现方式：
+#   py -3.11 -m venv .venv
+#   .venv\Scripts\python -m pip install -r chain/requirements.lock
+#   .venv\Scripts\python chain/env_lock.py --strict
+#
+# 线稿链（lineart-output）：numpy + opencv(cv2) + pillow
+numpy==2.3.4
+opencv-contrib-python==5.1.0.95
+opencv-python==5.0.0.93
+opencv-python-headless==5.0.0.93
+pillow==10.4.0
+# 3D 内核（model3d-output，mf/）：numpy + scipy（可选加速后端未装，缺失会自动回退）
+scipy==1.17.1
+# 生产 STEP（product-chain / cad_fillet_export.py）：OpenCASCADE 8.0 官方绑定
+cadquery-ocp==8.0.1.1.0
+cadquery-ocp-proxy==8.0.1.1.0
+# 可选：PCB 几何/网络辅助（当前链不强制依赖）
+networkx==3.6.1
+shapely==2.2.0
+
+# 说明：
+# 1) manifold3d / xatlas / trimesh 未安装；model3d 内置内核会回退，不影响 G5。
+# 2) 默认 Python 3.14/3.15 没有 cv2 轮子，线稿链必须用 3.11（`py -3.11`）。
+# 3) ffmpeg 为可选外部工具：缺失时 extract_frames 回退 OpenCV 解码。

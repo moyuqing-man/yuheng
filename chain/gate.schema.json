@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://designchain.local/schema/gate.schema.json",
+  "title": "designchain gate",
+  "description": "G0–G13 单道门禁 JSON 的固定字段；stats 允许自由扩展，但顶层字段不得缺失或改名。",
+  "type": "object",
+  "required": ["schema", "gate", "name", "pass", "status", "severity",
+               "stats", "violations", "artifacts", "checked_at"],
+  "properties": {
+    "schema": {"type": "string", "pattern": "^designchain/gate@[0-9]+$"},
+    "gate": {"type": "string", "pattern": "^G[0-9]{1,2}$"},
+    "name": {"type": "string", "minLength": 1},
+    "pass": {"type": "boolean"},
+    "status": {"type": "string", "enum": ["pass", "fail", "skipped"]},
+    "severity": {"type": "string", "enum": ["hard", "soft"]},
+    "stats": {"type": "object"},
+    "violations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code"],
+        "properties": {"code": {"type": "string", "minLength": 1}}
+      }
+    },
+    "artifacts": {"type": "array", "items": {"type": "string"}},
+    "checked_at": {"type": "string", "minLength": 10}
+  },
+  "additionalProperties": true
+}

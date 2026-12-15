@@ -1,0 +1,114 @@
+{
+  "schema": "designchain/gate@1",
+  "gate": "G0",
+  "name": "输入与选帧",
+  "pass": true,
+  "status": "pass",
+  "severity": "hard",
+  "rule_set": "lineart-output/env+extract_frames+mask@0.02-0.95",
+  "stats": {
+    "selected_frame": {
+      "path": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\person\\00_selected_frame.jpg",
+      "exists": true,
+      "bytes": 327649
+    },
+    "lineart": [
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\person\\lineart\\01_original_subject.png",
+        "exists": true,
+        "bytes": 2302698
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\person\\lineart\\02_lineart.png",
+        "exists": true,
+        "bytes": 198144
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\person\\lineart\\02c_lineart_abstract.png",
+        "exists": true,
+        "bytes": 100773
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\person\\lineart\\02_mask.png",
+        "exists": true,
+        "bytes": 16272
+      }
+    ],
+    "mask_coverage": 0.52,
+    "mask_valid": true,
+    "abstract_pass": true,
+    "abstract": {
+      "silhouette_recall": {
+        "value": 1.0,
+        "threshold": 0.95,
+        "pass": true
+      },
+      "ink_density": {
+        "value": 0.0302,
+        "threshold": [
+          0.003,
+          0.15
+        ],
+        "pass": true
+      },
+      "long_line_ratio": {
+        "value": 0.8187,
+        "threshold": 0.75,
+        "pass": true
+      }
+    },
+    "lineart_stats": {
+      "source": "c:\\Users\\29427\\Desktop\\参赛作品\\runs\\person\\source.jpg",
+      "size": {
+        "width": 1680,
+        "height": 2090
+      },
+      "crop": [
+        0,
+        65,
+        1680,
+        2155
+      ],
+      "detail": "high",
+      "preset": {
+        "sigmas": [
+          0.55,
+          1.25
+        ],
+        "k": 1.7,
+        "tau": 0.965,
+        "eps": 0.01,
+        "phi": 34.0,
+        "adaptive_block": 31,
+        "adaptive_c": 25.0,
+        "min_area": 2,
+        "bilateral": [
+          5,
+          22,
+          22
+        ],
+        "canny": [
+          45,
+          130
+        ]
+      },
+      "ink_pixels": 135228,
+      "ink_density": 0.0385,
+      "edge_recall": 0.9801,
+      "outside_residue": 0.0,
+      "notes": [
+        "按墨线紧裁: 1680x2090"
+      ]
+    },
+    "env_present": false
+  },
+  "violations": [],
+  "artifacts": [
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\person\\00_selected_frame.jpg",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\person\\lineart\\01_original_subject.png",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\person\\lineart\\02_lineart.png",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\person\\lineart\\02c_lineart_abstract.png",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\person\\lineart\\02_mask.png"
+  ],
+  "checked_at": "2026-12-07T13:30:27+08:00"
+}

@@ -1,0 +1,38 @@
+{
+  "schema": "tuzhu/skill@1",
+  "id": "guard.plan",
+  "name": "方案先行门禁",
+  "version": "0.1.0",
+  "domain": "guard",
+  "summary": "动手之前先查方案：spec 是否已冻结、hash 有没有被改过、计划书在不在、验收清单空不空、缺口有没有主。没过就回 spec-infer 补方案，不许直接开工。",
+  "when": "要开始建模 / 出交付包 / 改结构之前；用户问「有方案吗、冻结没有、能不能开始做」。",
+  "inputs": [
+    { "name": "project", "type": "string", "required": false, "default": "atlas4", "desc": "spec 目录名，如 atlas4 / gauss / luma" },
+    { "name": "tag", "type": "string", "required": false, "default": "v1", "desc": "冻结版本号，如 v1 / v2" },
+    { "name": "strict", "type": "string", "required": false, "default": "0", "desc": "1 = 缺口没关完也算不过（出厂前用）" }
+  ],
+  "steps": [
+    {
+      "id": "check",
+      "tool": "sandbox.run",
+      "args": {
+        "program": "python",
+        "args": "[\"../tools/plan_gate.py\",\"--project\",\"${project}\",\"--tag\",\"${tag}\",\"--strict\",\"${strict}\"]",
+        "cwd": ".",
+        "timeout": "60"
+      },
+      "on_error": "stop",
+      "desc": "跑方案门禁：锁文件 hash、冻结版本、计划书、验收清单、缺口登记"
+    },
+    {
+      "id": "confirm",
+      "tool": "fs.read",
+      "args": { "path": "runs/plangate/${project}.json" },
+      "on_error": "stop",
+      "desc": "读通过报告；读不到说明门禁没过，整条技能判失败"
+    }
+  ],
+  "expects": [],
+  "gates": ["G8"],
+  "hint": "门禁过了第二步才读得到 runs/plangate/<project>.json；技能失败时看第一步 data 里的 human 与 hard_blocking，回 spec-infer 出方案并 commit_version 冻结再动手。strict=1 时缺口没关完也算不过（只挡出厂不挡开工）。"
+}

@@ -1,0 +1,233 @@
+{
+  "schema": "designchain/gaps@1",
+  "generated_at": "2026-12-15T03:01:03+08:00",
+  "spec": "C:\\Users\\29427\\Desktop\\参赛作品\\spec\\atlas4\\spec.v2.json",
+  "spec_sha256": "83c6a890d3fb72e540bdb10acf40bf93dbbf32edcd2981334751b4955ad6e740",
+  "gaps": [
+    {
+      "id": "STR-14",
+      "title": "仿真与校核",
+      "level": 2,
+      "kind": "structure",
+      "owner": "仿真负责人（结构/热/电磁/气动）",
+      "criteria": "结构、热、电磁、气动四个 L3 专项各有一份可复算报告（公式+代入值+阈值）；未做的求解器能力（三维实体 FE / RANS / 全波）必须逐条写明",
+      "gate": "G11",
+      "status": "partial",
+      "evidence": [
+        "work/atlas4/sim/sim_report.json",
+        "work/atlas4/sim/SIMULATION.md"
+      ],
+      "note": "四类专项已拆分并出报告，但仍是解析估算 + 二维有限元 + BEMT。"
+    },
+    {
+      "id": "STR-141",
+      "title": "结构仿真",
+      "level": 3,
+      "kind": "structure",
+      "owner": "结构仿真（FEM）",
+      "criteria": "二维 FE（Hermite 梁 + 12 自由度板）与闭式解互证，网格收敛性自检通过；三维实体网格、孔边应力集中、接触/塑性明确列为未做",
+      "gate": "G11",
+      "status": "partial",
+      "evidence": [
+        "work/atlas4/sim/fem_report.json",
+        "work/atlas4/sim/FEM.md"
+      ],
+      "note": "梁点载对 PL³/3EI、板挠度级数解已互证；不是三维实体有限元。"
+    },
+    {
+      "id": "STR-142",
+      "title": "热仿真",
+      "level": 3,
+      "kind": "structure",
+      "owner": "热设计",
+      "criteria": "集总热阻给出 MOS 结温与舱内温升，并写清自然对流假设；热-电耦合（Tj 回灌 Rds_on）未做时必须在报告与 open_items 同时标注",
+      "gate": "G11",
+      "status": "partial",
+      "evidence": [
+        "work/atlas4/sim/sim_report.json"
+      ],
+      "note": "结温 75.6 ℃ 为独立计算，未回灌器件参数。"
+    },
+    {
+      "id": "STR-143",
+      "title": "电磁兼容仿真",
+      "level": 3,
+      "kind": "structure",
+      "owner": "EMC",
+      "criteria": "腔模谐振、孔径屏蔽、共模发射三项有算例与限值比对；允许“措施后通过”，但必须 measured=false，且不得声称暗室通过",
+      "gate": "G11",
+      "status": "partial",
+      "evidence": [
+        "work/atlas4/sim/emc_report.json",
+        "work/atlas4/sim/EMC.md"
+      ],
+      "note": "29.0 dB 衰减为估算，无暗室实测。"
+    },
+    {
+      "id": "STR-144",
+      "title": "运动 / 气动仿真",
+      "level": 3,
+      "kind": "structure",
+      "owner": "气动",
+      "criteria": "BEMT + 涡管给出悬停转速、FM、电功率，并与 0D 动量理论对照；RANS/LES 与叶型实测明确列为未做",
+      "gate": "G11",
+      "status": "partial",
+      "evidence": [
+        "work/atlas4/sim/cfd_report.json",
+        "work/atlas4/sim/CFD.md"
+      ],
+      "note": "名义极曲线，无实测桨数据。"
+    },
+    {
+      "id": "MFG-14",
+      "title": "量产可行性",
+      "level": 2,
+      "kind": "manufacturing",
+      "owner": "工艺 / 供应链",
+      "criteria": "DFM 规则表给出违规数与成本量级，并标 unquoted=true；模具、SMT 产线、良率与认证只到方案层时必须逐项列出",
+      "gate": "G11",
+      "status": "partial",
+      "evidence": [
+        "work/atlas4/sim/dfm_report.json",
+        "work/atlas4/sim/DFM.md",
+        "work/atlas4/sim/mold_report.json"
+      ],
+      "note": "成本为规则表量级值，未询价；上壳已出模具可行性示意，其余外观件未出模具图。"
+    },
+    {
+      "id": "MFG-141",
+      "title": "量产门槛",
+      "level": 3,
+      "kind": "manufacturing",
+      "owner": "工艺 / 合规",
+      "criteria": "注塑模具（分型/拔模/收缩）、SMT 产线、无线电型号核准、锂电运输四条路径各写清所需文件、责任方与未完成项",
+      "gate": "G11 / F3",
+      "status": "partial",
+      "evidence": [
+        "output/drone-full/docs/MOLD.md",
+        "work/atlas4/sim/mold_report.json",
+        "work/atlas4/sim/mold_feasibility.svg",
+        "output/drone-full/docs/COMPLIANCE.md"
+      ],
+      "note": "注塑路径已出上壳可行性示意（分型/拔模/收缩/合模力）；SMT 产线节拍、无线电型号核准、锂电运输文件仍未做。"
+    },
+    {
+      "id": "TST-11",
+      "title": "板级测试",
+      "level": 2,
+      "kind": "test",
+      "owner": "硬件测试",
+      "criteria": "上电、电源轨、纹波、IMU 自检四步均有判据与记录表；FAI 模板覆盖关键尺寸与实测值；实物未执行时状态只能是 pending",
+      "gate": "G7 / G10",
+      "status": "partial",
+      "evidence": [
+        "work/atlas4/test/functional_test.json",
+        "output/drone-full/test/fai_template.csv"
+      ],
+      "note": "13 项已执行（主机/静态），5 项实物测试 pending。"
+    },
+    {
+      "id": "TST-111",
+      "title": "上电与功能测试",
+      "level": 3,
+      "kind": "test",
+      "owner": "硬件测试",
+      "criteria": "限流 100 mA 上电、5 V/3.3 V ±5%、3.3 V 纹波 ≤50 mV、IMU 零偏记录，每步有失败处理；记录表区分 executed / pending",
+      "gate": "G7",
+      "status": "partial",
+      "evidence": [
+        "work/atlas4/test/functional_test.json",
+        "work/atlas4/test/FUNCTIONAL_TEST.md"
+      ],
+      "note": "步骤与阈值已写；实物未上电。"
+    },
+    {
+      "id": "TST-13",
+      "title": "多端反馈与监测",
+      "level": 2,
+      "kind": "test",
+      "owner": "试飞 / 数据",
+      "criteria": "主观评分表（抖动/噪声/手感）与客观日志指标（振动 RMS/温升/电流峰值）各有 5 级量表与阈值；无实机数据时标 no_data",
+      "gate": "G7 / F2",
+      "status": "partial",
+      "evidence": [
+        "work/atlas4/test/functional_test.json",
+        "output/drone-full/test/fai_template.csv"
+      ],
+      "note": "指标与阈值已定，无试飞数据。"
+    },
+    {
+      "id": "TST-131",
+      "title": "主观反馈采集",
+      "level": 3,
+      "kind": "test",
+      "owner": "持证飞手",
+      "criteria": "试飞员评分表模板：抖动、噪声、手感各 1–5 分 + 备注；至少 3 名飞手、同一架次条件；未执行时表内为空并标 pending",
+      "gate": "F2 / G7",
+      "status": "open",
+      "evidence": [
+        "output/drone-full/test/fai_template.csv"
+      ],
+      "note": "只有模板，未组织试飞。"
+    },
+    {
+      "id": "TST-132",
+      "title": "客观监测指标",
+      "level": 3,
+      "kind": "test",
+      "owner": "数据 / 固件",
+      "criteria": "日志采集项（振动 RMS、温升、电流峰值）给出采样率、阈值与判定规则；无实机日志时写 no_data，不得用仿真值冒充",
+      "gate": "G7",
+      "status": "open",
+      "evidence": [
+        "work/atlas4/test/FUNCTIONAL_TEST.md"
+      ],
+      "note": "无实机日志；固件只跑主机测试。"
+    },
+    {
+      "id": "TST-14",
+      "title": "飞行与功能测试",
+      "level": 2,
+      "kind": "test",
+      "owner": "试飞",
+      "criteria": "悬停 5 min、低电返航、失控保护三项有前置检查、场地要求、判据与中止条件；未试飞时只写“地面判据”，不得写“已试飞”",
+      "gate": "G7 / F5",
+      "status": "partial",
+      "evidence": [
+        "work/atlas4/test/functional_test.json",
+        "output/drone-full/docs/TUTORIAL.md"
+      ],
+      "note": "地面判据与红线已写；空中测试未执行。"
+    },
+    {
+      "id": "TST-141",
+      "title": "悬停与失效保护测试",
+      "level": 3,
+      "kind": "test",
+      "owner": "持证飞手",
+      "criteria": "悬停 5 min、低电返航、失控保护各有记录表与通过阈值；未执行时保持 pending，并由 FAI/功能测试台账引用",
+      "gate": "G7 / F5",
+      "status": "open",
+      "evidence": [
+        "work/atlas4/test/fai_template.csv"
+      ],
+      "note": "未试飞；5 项 pending 里含悬停与返航。"
+    }
+  ],
+  "summary": {
+    "total": 14,
+    "with_owner": 14,
+    "with_criteria": 14,
+    "with_gate": 14,
+    "closed": 0,
+    "partial": 11,
+    "open": 3,
+    "errors": [],
+    "pass": true
+  },
+  "status_legend": {
+    "closed": "有产物且判据全过",
+    "partial": "有产物/判据但只覆盖一部分",
+    "open": "只有判据或方案，无可判产物"
+  }
+}

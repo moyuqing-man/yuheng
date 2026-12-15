@@ -1,0 +1,138 @@
+{
+  "schema": "designchain/gate@1",
+  "gate": "G10",
+  "name": "PCB 制造（原理图/ERC + 布线 + Gerber + 连通性 + KiCad + SI/PI）",
+  "pass": true,
+  "status": "pass",
+  "severity": "hard",
+  "stats": {
+    "board_mm": [
+      60.0,
+      45.0
+    ],
+    "dfm_pass": true,
+    "zip": true,
+    "dfm_violations": [],
+    "erc_pass": true,
+    "erc_hard": "10/10",
+    "route_pass": true,
+    "route_coverage": {
+      "pads_total": 141,
+      "pads_net": 133,
+      "pads_connected": 133,
+      "pads_nc": 8,
+      "nets_total": 33,
+      "nets_fully_routed": 33,
+      "length_total_mm": 1247.876
+    },
+    "route_vias": 124,
+    "route_len_mm": 1247.9,
+    "net_hard": "5/5",
+    "net_pads": 365,
+    "net_components": 45,
+    "net_isolated": 8,
+    "net_short_heuristic": 20,
+    "net_routed": 357,
+    "net_open_nets": 0,
+    "net_cross_net": 0,
+    "pcb_gates": [
+      "G1:pass",
+      "G2:pass",
+      "G3:pass",
+      "G4:pass",
+      "G5:pass",
+      "G6:pass"
+    ],
+    "lib_parts": 41,
+    "lib_hard": 0,
+    "render_pass": true,
+    "si_hard": "12/12",
+    "si_z0_025": 122.11,
+    "si_worst_drop_mv": 87.16,
+    "si_return_min": 0.8935,
+    "si_gnd_pour": 0.9266,
+    "si_gnd_pour_f": 0.6415,
+    "kicad": "10.0.8",
+    "kicad_drc_error": 0,
+    "kicad_drc_warning": 153,
+    "kicad_loopback": 8,
+    "kicad_pads": 141,
+    "nc_pass": true,
+    "nc_total": 58,
+    "nc_pads": 8,
+    "nc_unplaced": 50,
+    "nc_by_class": {
+      "悬空": 55,
+      "接固定电平": 1,
+      "内部复用": 2
+    },
+    "cam_pass": true,
+    "cam_pads": {
+      "netlist": 141,
+      "matched": 141,
+      "rate": 1.0,
+      "misses": []
+    },
+    "cam_arcs": 0,
+    "cam_macros": 0,
+    "cam_selftest": true,
+    "lceda": {
+      "installed": false,
+      "state": "not_installed",
+      "evidence": [],
+      "searched_roots": [
+        "C:\\Program Files",
+        "C:\\Program Files (x86)",
+        "C:\\Users\\29427\\AppData\\Local\\Programs",
+        "C:\\Users\\29427\\AppData\\Roaming",
+        "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs",
+        "C:\\Users\\29427\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs"
+      ],
+      "scope": "只查固定根目录（Program Files / AppData / 开始菜单）+ 卸载注册表键，不做全盘扫描"
+    },
+    "pad_verify": {
+      "pass": true,
+      "worst_delta_mm": 0.0,
+      "tolerance_mm": 0.005,
+      "footprints": 41,
+      "site": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "json": "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\pad_verify.json"
+    },
+    "apertures": {
+      "copper": 24,
+      "mask": 23,
+      "paste": 19
+    },
+    "tht_pads": 4,
+    "lib_kind": "vendor (KiCad official footprints, IPC-7351B nominal)"
+  },
+  "violations": [],
+  "artifacts": [
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\board",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\run\\fab-package.zip",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\netcheck\\netcheck_report.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\netcheck\\NETCHECK.md",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\kicad\\kicad_report.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\kicad\\KICAD.md",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\si\\si_report.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\si\\SI.md",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\parts.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\run\\lib_audit.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\pad_verify.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\run\\render\\render.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\nc\\nc_rationale.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\nc\\NC.md",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\cam\\cam_review.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\cam\\CAM.md",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\schematic\\schematic.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\schematic\\schematic.svg",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\schematic\\atlas4.net",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\netlist.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\route\\route.json"
+  ],
+  "checked_at": "2026-12-15T03:02:05+08:00"
+}

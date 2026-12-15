@@ -1,0 +1,14 @@
+{
+  "_comment": "下单后补全，与 manifest.json 一起归档；手工维护，不参与门禁判定。",
+  "order_no": "PO-2026-1207-001",
+  "fab": "示例板厂",
+  "qty": 10,
+  "layers": 2,
+  "surface_finish": "ENIG",
+  "assembly": "SMT-单面",
+  "ordered_at": "2026-12-07",
+  "manifest_sha256": "把 manifest.json 的哈希填进来",
+  "batch": "B20261207-01",
+  "ecn": [],
+  "notes": "首件需附阻抗/叠层确认单；到货后做外观与电测抽检"
+}

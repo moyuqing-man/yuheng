@@ -1,0 +1,24 @@
+{
+  "schema": "designchain/gate@1",
+  "gate": "G13",
+  "name": "交付包总检",
+  "pass": true,
+  "status": "pass",
+  "severity": "hard",
+  "stats": {
+    "gates": {
+      "G8": true,
+      "G9": true,
+      "G10": true,
+      "G11": true,
+      "G12": true
+    },
+    "files": 133,
+    "bytes": 6291271
+  },
+  "violations": [],
+  "artifacts": [
+    "C:\\Users\\29427\\Desktop\\参赛作品\\output\\luma-full"
+  ],
+  "checked_at": "2026-12-15T00:08:16+08:00"
+}

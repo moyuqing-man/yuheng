@@ -1,0 +1,4519 @@
+{
+  "schema": "productchain/schematic@1",
+  "generated_at": "2026-12-14T23:38:42+08:00",
+  "title": "ATL-FC4 功能原理图（引脚级网表导出，非标准图框）",
+  "board": {
+    "w_mm": 60.0,
+    "h_mm": 45.0
+  },
+  "modeling": "焊盘 = 引脚组：LQFP-64 / LGA-14 / USB-C 未逐脚展开（如 U1 的 \"1,2\" 是 VDD 两个脚）；未使用的脚写进 unplaced 并给出理由；网络用同名标签表达（KiCad 全局标签语义）。因此本图证明「引脚级网表自洽 + 布线可达」，不是可直接投产的标准原理图。",
+  "sources": {
+    "netlist": "netlist_source.py（COMPONENTS 引脚表 / NETS / pads() / net_table()）",
+    "row_schema": "sim_common.row / info_row / summarize"
+  },
+  "components": [
+    {
+      "ref": "U1",
+      "value": "LUM-S1 AI SoM",
+      "footprint": "LQFP-64_10x10mm_P0.5mm",
+      "x": 30.0,
+      "y": 24.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "dual",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1,2",
+          "name": "VDD",
+          "etype": "power_in",
+          "domain": "3V3",
+          "net": "VDD33",
+          "note": "",
+          "x": 28.0,
+          "y": 11.5
+        },
+        {
+          "pin": "3,4",
+          "name": "VSS",
+          "etype": "ground",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 28.0,
+          "y": 14.0
+        },
+        {
+          "pin": "5",
+          "name": "NRST",
+          "etype": "input",
+          "domain": "SIG",
+          "net": "NRST",
+          "note": "",
+          "x": 28.0,
+          "y": 16.5
+        },
+        {
+          "pin": "6",
+          "name": "BOOT",
+          "etype": "input",
+          "domain": "SIG",
+          "net": "BOOT0",
+          "note": "",
+          "x": 28.0,
+          "y": 19.0
+        },
+        {
+          "pin": "7",
+          "name": "OSC_IN",
+          "etype": "input",
+          "domain": "SIG",
+          "net": "OSC_IN",
+          "note": "",
+          "x": 28.0,
+          "y": 21.5
+        },
+        {
+          "pin": "8",
+          "name": "OSC_OUT",
+          "etype": "output",
+          "domain": "SIG",
+          "net": "OSC_OUT",
+          "note": "",
+          "x": 28.0,
+          "y": 24.0
+        },
+        {
+          "pin": "9",
+          "name": "SWDIO",
+          "etype": "bidir",
+          "domain": "SIG",
+          "net": "SWDIO",
+          "note": "",
+          "x": 28.0,
+          "y": 26.5
+        },
+        {
+          "pin": "10",
+          "name": "SWCLK",
+          "etype": "input",
+          "domain": "SIG",
+          "net": "SWCLK",
+          "note": "",
+          "x": 28.0,
+          "y": 29.0
+        },
+        {
+          "pin": "11",
+          "name": "USB_DP",
+          "etype": "bidir",
+          "domain": "SIG",
+          "net": "USB_DP",
+          "note": "",
+          "x": 28.0,
+          "y": 31.5
+        },
+        {
+          "pin": "12",
+          "name": "USB_DM",
+          "etype": "bidir",
+          "domain": "SIG",
+          "net": "USB_DM",
+          "note": "",
+          "x": 28.0,
+          "y": 34.0
+        },
+        {
+          "pin": "13",
+          "name": "SPI_SCLK",
+          "etype": "output",
+          "domain": "SIG",
+          "net": "SPI_SCLK",
+          "note": "",
+          "x": 28.0,
+          "y": 36.5
+        },
+        {
+          "pin": "14",
+          "name": "SPI_MOSI",
+          "etype": "output",
+          "domain": "SIG",
+          "net": "SPI_MOSI",
+          "note": "",
+          "x": 32.0,
+          "y": 11.5
+        },
+        {
+          "pin": "15",
+          "name": "SPI_MISO",
+          "etype": "input",
+          "domain": "SIG",
+          "net": "SPI_MISO",
+          "note": "",
+          "x": 32.0,
+          "y": 14.0
+        },
+        {
+          "pin": "16",
+          "name": "IMU_CS",
+          "etype": "output",
+          "domain": "SIG",
+          "net": "IMU_CS",
+          "note": "",
+          "x": 32.0,
+          "y": 16.5
+        },
+        {
+          "pin": "17",
+          "name": "ALS_CS",
+          "etype": "output",
+          "domain": "SIG",
+          "net": "ALS_CS",
+          "note": "",
+          "x": 32.0,
+          "y": 19.0
+        },
+        {
+          "pin": "18",
+          "name": "DISP_CS",
+          "etype": "output",
+          "domain": "SIG",
+          "net": "DISP_CS",
+          "note": "",
+          "x": 32.0,
+          "y": 21.5
+        },
+        {
+          "pin": "19",
+          "name": "DISP_DC",
+          "etype": "output",
+          "domain": "SIG",
+          "net": "DISP_DC",
+          "note": "",
+          "x": 32.0,
+          "y": 24.0
+        },
+        {
+          "pin": "20",
+          "name": "CAM_MCLK",
+          "etype": "output",
+          "domain": "SIG",
+          "net": "CAM_MCLK",
+          "note": "",
+          "x": 32.0,
+          "y": 26.5
+        },
+        {
+          "pin": "21",
+          "name": "CAM_PWDN",
+          "etype": "output",
+          "domain": "SIG",
+          "net": "CAM_PWDN",
+          "note": "",
+          "x": 32.0,
+          "y": 29.0
+        },
+        {
+          "pin": "22",
+          "name": "I2S_BCLK",
+          "etype": "output",
+          "domain": "SIG",
+          "net": "I2S_BCLK",
+          "note": "",
+          "x": 32.0,
+          "y": 31.5
+        },
+        {
+          "pin": "23",
+          "name": "I2S_LRCK",
+          "etype": "output",
+          "domain": "SIG",
+          "net": "I2S_LRCK",
+          "note": "",
+          "x": 32.0,
+          "y": 34.0
+        },
+        {
+          "pin": "24",
+          "name": "I2S_DIN",
+          "etype": "output",
+          "domain": "SIG",
+          "net": "I2S_DIN",
+          "note": "",
+          "x": 32.0,
+          "y": 36.5
+        }
+      ],
+      "_site_xy": {
+        "1,2": [
+          28.0,
+          11.5
+        ],
+        "3,4": [
+          28.0,
+          14.0
+        ],
+        "5": [
+          28.0,
+          16.5
+        ],
+        "6": [
+          28.0,
+          19.0
+        ],
+        "7": [
+          28.0,
+          21.5
+        ],
+        "8": [
+          28.0,
+          24.0
+        ],
+        "9": [
+          28.0,
+          26.5
+        ],
+        "10": [
+          28.0,
+          29.0
+        ],
+        "11": [
+          28.0,
+          31.5
+        ],
+        "12": [
+          28.0,
+          34.0
+        ],
+        "13": [
+          28.0,
+          36.5
+        ],
+        "14": [
+          32.0,
+          11.5
+        ],
+        "15": [
+          32.0,
+          14.0
+        ],
+        "16": [
+          32.0,
+          16.5
+        ],
+        "17": [
+          32.0,
+          19.0
+        ],
+        "18": [
+          32.0,
+          21.5
+        ],
+        "19": [
+          32.0,
+          24.0
+        ],
+        "20": [
+          32.0,
+          26.5
+        ],
+        "21": [
+          32.0,
+          29.0
+        ],
+        "22": [
+          32.0,
+          31.5
+        ],
+        "23": [
+          32.0,
+          34.0
+        ],
+        "24": [
+          32.0,
+          36.5
+        ]
+      },
+      "unplaced": [
+        {
+          "pins": "25-64",
+          "name": "LPDDR5X / UFS4 / NPU 供电与高速总线",
+          "reason": "SoM 内部已集成并做阻抗控制；本载板只引出 24 个功能脚，避免在 60×45 双层板上复现不可布通的 SoM 全引脚"
+        }
+      ]
+    },
+    {
+      "ref": "U2",
+      "value": "ICM-42688-P",
+      "footprint": "LGA-14_3x2.5mm_P0.5mm",
+      "x": 38.0,
+      "y": 14.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "dual",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "VDD",
+          "etype": "power_in",
+          "domain": "3V3",
+          "net": "VDD33",
+          "note": "",
+          "x": 36.0,
+          "y": 10.25
+        },
+        {
+          "pin": "2",
+          "name": "GND",
+          "etype": "ground",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 36.0,
+          "y": 12.75
+        },
+        {
+          "pin": "3",
+          "name": "SCLK",
+          "etype": "input",
+          "domain": "SIG",
+          "net": "SPI_SCLK",
+          "note": "",
+          "x": 36.0,
+          "y": 15.25
+        },
+        {
+          "pin": "4",
+          "name": "SDI",
+          "etype": "input",
+          "domain": "SIG",
+          "net": "SPI_MOSI",
+          "note": "",
+          "x": 36.0,
+          "y": 17.75
+        },
+        {
+          "pin": "5",
+          "name": "SDO",
+          "etype": "tristate",
+          "domain": "SIG",
+          "net": "SPI_MISO",
+          "note": "",
+          "x": 40.0,
+          "y": 10.25
+        },
+        {
+          "pin": "6",
+          "name": "CS",
+          "etype": "input",
+          "domain": "SIG",
+          "net": "IMU_CS",
+          "note": "",
+          "x": 40.0,
+          "y": 12.75
+        },
+        {
+          "pin": "7",
+          "name": "INT1",
+          "etype": "output",
+          "domain": "SIG",
+          "net": null,
+          "note": "IMU 中断未引出：固件用 200 Hz 轮询，下一版加 GPIO",
+          "x": 40.0,
+          "y": 15.25
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          36.0,
+          10.25
+        ],
+        "2": [
+          36.0,
+          12.75
+        ],
+        "3": [
+          36.0,
+          15.25
+        ],
+        "4": [
+          36.0,
+          17.75
+        ],
+        "5": [
+          40.0,
+          10.25
+        ],
+        "6": [
+          40.0,
+          12.75
+        ],
+        "7": [
+          40.0,
+          15.25
+        ]
+      },
+      "unplaced": [
+        {
+          "pins": "8-14",
+          "name": "VDDIO / INT2 / FSYNC / 保留",
+          "reason": "简化封装只引出 7 个功能脚；VDDIO 在本模型里与 VDD 同域"
+        }
+      ]
+    },
+    {
+      "ref": "U3",
+      "value": "LTR-308ALS",
+      "footprint": "LGA-8_2x2.5mm_P0.65mm",
+      "x": 38.0,
+      "y": 25.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "dual",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "VDD",
+          "etype": "power_in",
+          "domain": "3V3",
+          "net": "VDD33",
+          "note": "",
+          "x": 36.0,
+          "y": 22.5
+        },
+        {
+          "pin": "2",
+          "name": "GND",
+          "etype": "ground",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 36.0,
+          "y": 25.0
+        },
+        {
+          "pin": "3",
+          "name": "SCLK",
+          "etype": "input",
+          "domain": "SIG",
+          "net": "SPI_SCLK",
+          "note": "",
+          "x": 36.0,
+          "y": 27.5
+        },
+        {
+          "pin": "4",
+          "name": "SDI",
+          "etype": "input",
+          "domain": "SIG",
+          "net": "SPI_MOSI",
+          "note": "",
+          "x": 40.0,
+          "y": 22.5
+        },
+        {
+          "pin": "5",
+          "name": "SDO",
+          "etype": "tristate",
+          "domain": "SIG",
+          "net": "SPI_MISO",
+          "note": "",
+          "x": 40.0,
+          "y": 25.0
+        },
+        {
+          "pin": "6",
+          "name": "CSB",
+          "etype": "input",
+          "domain": "SIG",
+          "net": "ALS_CS",
+          "note": "",
+          "x": 40.0,
+          "y": 27.5
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          36.0,
+          22.5
+        ],
+        "2": [
+          36.0,
+          25.0
+        ],
+        "3": [
+          36.0,
+          27.5
+        ],
+        "4": [
+          40.0,
+          22.5
+        ],
+        "5": [
+          40.0,
+          25.0
+        ],
+        "6": [
+          40.0,
+          27.5
+        ]
+      },
+      "unplaced": [
+        {
+          "pins": "7,8",
+          "name": "INT / 保留",
+          "reason": "环境光中断未引出：按 1 Hz 轮询即可"
+        }
+      ]
+    },
+    {
+      "ref": "U4",
+      "value": "MP1584EN",
+      "footprint": "SOIC-8-1EP_3.9x4.9mm_P1.27mm",
+      "x": 14.0,
+      "y": 30.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "dual",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "SW",
+          "etype": "output",
+          "domain": "SW",
+          "net": "SW",
+          "note": "",
+          "x": 12.0,
+          "y": 26.25
+        },
+        {
+          "pin": "2",
+          "name": "EN",
+          "etype": "input",
+          "domain": "SIG",
+          "net": null,
+          "note": "EN 内部上拉即使能；本版不引 RC 延时，下一版加 100k+100nF 软启动",
+          "x": 12.0,
+          "y": 28.75
+        },
+        {
+          "pin": "3",
+          "name": "COMP",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "COMP",
+          "note": "",
+          "x": 12.0,
+          "y": 31.25
+        },
+        {
+          "pin": "4",
+          "name": "FB",
+          "etype": "input",
+          "domain": "SIG",
+          "net": "FB",
+          "note": "",
+          "x": 12.0,
+          "y": 33.75
+        },
+        {
+          "pin": "5",
+          "name": "GND",
+          "etype": "ground",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 16.0,
+          "y": 26.25
+        },
+        {
+          "pin": "6",
+          "name": "FREQ",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "FREQ",
+          "note": "",
+          "x": 16.0,
+          "y": 28.75
+        },
+        {
+          "pin": "7",
+          "name": "VIN",
+          "etype": "power_in",
+          "domain": "VBAT",
+          "net": "VBAT",
+          "note": "",
+          "x": 16.0,
+          "y": 31.25
+        },
+        {
+          "pin": "8",
+          "name": "BST",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "BST",
+          "note": "",
+          "x": 16.0,
+          "y": 33.75
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          12.0,
+          26.25
+        ],
+        "2": [
+          12.0,
+          28.75
+        ],
+        "3": [
+          12.0,
+          31.25
+        ],
+        "4": [
+          12.0,
+          33.75
+        ],
+        "5": [
+          16.0,
+          26.25
+        ],
+        "6": [
+          16.0,
+          28.75
+        ],
+        "7": [
+          16.0,
+          31.25
+        ],
+        "8": [
+          16.0,
+          33.75
+        ]
+      },
+      "unplaced": [
+        {
+          "pins": "9",
+          "name": "EP",
+          "reason": "热焊盘 2.29×3.00：需铺铜 + 过孔阵列；本版只留 GND 走线，EP 铜不落（首件前与 GND 铺铜一起补）"
+        }
+      ]
+    },
+    {
+      "ref": "U5",
+      "value": "AMS1117-3.3",
+      "footprint": "SOT-223-3_TabPin2",
+      "x": 22.5,
+      "y": 37.5,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "dual",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "GND",
+          "etype": "ground",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 20.5,
+          "y": 36.25
+        },
+        {
+          "pin": "2",
+          "name": "VOUT",
+          "etype": "power_out",
+          "domain": "3V3",
+          "net": "VDD33",
+          "note": "",
+          "x": 20.5,
+          "y": 38.75
+        },
+        {
+          "pin": "3",
+          "name": "VIN",
+          "etype": "power_in",
+          "domain": "5V",
+          "net": "+5V",
+          "note": "",
+          "x": 24.5,
+          "y": 36.25
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          20.5,
+          36.25
+        ],
+        "2": [
+          20.5,
+          38.75
+        ],
+        "3": [
+          24.5,
+          36.25
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "J1",
+      "value": "USB-C-16P",
+      "footprint": "USB_C_Receptacle_HRO_TYPE-C-31-M-12",
+      "x": 10.0,
+      "y": 7.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "dual",
+      "note": "",
+      "pins": [
+        {
+          "pin": "A4/B4",
+          "name": "VBUS",
+          "etype": "passive",
+          "domain": "5V",
+          "net": null,
+          "note": "充电走底座 J6；USB-C 只做数据，VBUS 保留铜焊盘供改版加 PD 受电",
+          "x": 8.0,
+          "y": 3.25
+        },
+        {
+          "pin": "A1/B1",
+          "name": "GND",
+          "etype": "ground",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 8.0,
+          "y": 5.75
+        },
+        {
+          "pin": "A5",
+          "name": "CC1",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "USB_CC1",
+          "note": "",
+          "x": 8.0,
+          "y": 8.25
+        },
+        {
+          "pin": "B5",
+          "name": "CC2",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "USB_CC2",
+          "note": "",
+          "x": 8.0,
+          "y": 10.75
+        },
+        {
+          "pin": "A6",
+          "name": "DP",
+          "etype": "bidir",
+          "domain": "SIG",
+          "net": "USB_DP",
+          "note": "",
+          "x": 12.0,
+          "y": 3.25
+        },
+        {
+          "pin": "A7",
+          "name": "DM",
+          "etype": "bidir",
+          "domain": "SIG",
+          "net": "USB_DM",
+          "note": "",
+          "x": 12.0,
+          "y": 5.75
+        },
+        {
+          "pin": "A8",
+          "name": "SBU1",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": null,
+          "note": "USB-C SBU1 本板不用",
+          "x": 12.0,
+          "y": 8.25
+        },
+        {
+          "pin": "B8",
+          "name": "SBU2",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": null,
+          "note": "USB-C SBU2 本板不用",
+          "x": 12.0,
+          "y": 10.75
+        }
+      ],
+      "_site_xy": {
+        "A4/B4": [
+          8.0,
+          3.25
+        ],
+        "A1/B1": [
+          8.0,
+          5.75
+        ],
+        "A5": [
+          8.0,
+          8.25
+        ],
+        "B5": [
+          8.0,
+          10.75
+        ],
+        "A6": [
+          12.0,
+          3.25
+        ],
+        "A7": [
+          12.0,
+          5.75
+        ],
+        "A8": [
+          12.0,
+          8.25
+        ],
+        "B8": [
+          12.0,
+          10.75
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "J2",
+      "value": "BAT-1S",
+      "footprint": "AMASS_XT60PW-M_1x02_P7.20mm_Horizontal",
+      "x": 6.0,
+      "y": 20.0,
+      "layer": "Top",
+      "rot": 90,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "VBAT",
+          "etype": "power_out",
+          "domain": "VBAT",
+          "net": "VBAT",
+          "note": "",
+          "x": 6.0,
+          "y": 18.75
+        },
+        {
+          "pin": "2",
+          "name": "GND",
+          "etype": "ground",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 6.0,
+          "y": 21.25
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          6.0,
+          18.75
+        ],
+        "2": [
+          6.0,
+          21.25
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "J3",
+      "value": "DISPLAY",
+      "footprint": "JST_GH_SM04B-GHS-TB_1x04-1MP_P1.25mm_Horizontal",
+      "x": 52.0,
+      "y": 8.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "dual",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "+5V",
+          "etype": "passive",
+          "domain": "5V",
+          "net": "+5V",
+          "note": "",
+          "x": 50.0,
+          "y": 6.75
+        },
+        {
+          "pin": "2",
+          "name": "GND",
+          "etype": "ground",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 50.0,
+          "y": 9.25
+        },
+        {
+          "pin": "3",
+          "name": "CS",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "DISP_CS",
+          "note": "",
+          "x": 54.0,
+          "y": 6.75
+        },
+        {
+          "pin": "4",
+          "name": "DC",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "DISP_DC",
+          "note": "",
+          "x": 54.0,
+          "y": 9.25
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          50.0,
+          6.75
+        ],
+        "2": [
+          50.0,
+          9.25
+        ],
+        "3": [
+          54.0,
+          6.75
+        ],
+        "4": [
+          54.0,
+          9.25
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "J4",
+      "value": "CAMERA",
+      "footprint": "JST_GH_SM04B-GHS-TB_1x04-1MP_P1.25mm_Horizontal",
+      "x": 52.0,
+      "y": 16.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "dual",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "3V3",
+          "etype": "passive",
+          "domain": "3V3",
+          "net": "VDD33",
+          "note": "",
+          "x": 50.0,
+          "y": 14.75
+        },
+        {
+          "pin": "2",
+          "name": "GND",
+          "etype": "ground",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 50.0,
+          "y": 17.25
+        },
+        {
+          "pin": "3",
+          "name": "MCLK",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "CAM_MCLK",
+          "note": "",
+          "x": 54.0,
+          "y": 14.75
+        },
+        {
+          "pin": "4",
+          "name": "PWDN",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "CAM_PWDN",
+          "note": "",
+          "x": 54.0,
+          "y": 17.25
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          50.0,
+          14.75
+        ],
+        "2": [
+          50.0,
+          17.25
+        ],
+        "3": [
+          54.0,
+          14.75
+        ],
+        "4": [
+          54.0,
+          17.25
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "J5",
+      "value": "AUDIO",
+      "footprint": "JST_GH_SM04B-GHS-TB_1x04-1MP_P1.25mm_Horizontal",
+      "x": 52.0,
+      "y": 25.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "dual",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "3V3",
+          "etype": "passive",
+          "domain": "3V3",
+          "net": "VDD33",
+          "note": "",
+          "x": 50.0,
+          "y": 23.75
+        },
+        {
+          "pin": "2",
+          "name": "GND",
+          "etype": "ground",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 50.0,
+          "y": 26.25
+        },
+        {
+          "pin": "3",
+          "name": "BCLK",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "I2S_BCLK",
+          "note": "",
+          "x": 54.0,
+          "y": 23.75
+        },
+        {
+          "pin": "4",
+          "name": "DIN",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "I2S_DIN",
+          "note": "",
+          "x": 54.0,
+          "y": 26.25
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          50.0,
+          23.75
+        ],
+        "2": [
+          50.0,
+          26.25
+        ],
+        "3": [
+          54.0,
+          23.75
+        ],
+        "4": [
+          54.0,
+          26.25
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "J6",
+      "value": "DOCK",
+      "footprint": "JST_GH_SM04B-GHS-TB_1x04-1MP_P1.25mm_Horizontal",
+      "x": 52.0,
+      "y": 33.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "dual",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "+5V",
+          "etype": "passive",
+          "domain": "5V",
+          "net": "+5V",
+          "note": "",
+          "x": 50.0,
+          "y": 31.75
+        },
+        {
+          "pin": "2",
+          "name": "GND",
+          "etype": "ground",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 50.0,
+          "y": 34.25
+        },
+        {
+          "pin": "3",
+          "name": "DET",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "DOCK_DET",
+          "note": "",
+          "x": 54.0,
+          "y": 31.75
+        },
+        {
+          "pin": "4",
+          "name": "VBAT",
+          "etype": "passive",
+          "domain": "VBAT",
+          "net": null,
+          "note": "底座内的充电器直接对电池包充电，载板只取 5 V；VBAT 备用焊盘本版不接",
+          "x": 54.0,
+          "y": 34.25
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          50.0,
+          31.75
+        ],
+        "2": [
+          50.0,
+          34.25
+        ],
+        "3": [
+          54.0,
+          31.75
+        ],
+        "4": [
+          54.0,
+          34.25
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "J7",
+      "value": "HAPTIC",
+      "footprint": "JST_GH_SM04B-GHS-TB_1x04-1MP_P1.25mm_Horizontal",
+      "x": 9.5,
+      "y": 39.25,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "dual",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "3V3",
+          "etype": "passive",
+          "domain": "3V3",
+          "net": "VDD33",
+          "note": "",
+          "x": 7.5,
+          "y": 38.0
+        },
+        {
+          "pin": "2",
+          "name": "GND",
+          "etype": "ground",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 7.5,
+          "y": 40.5
+        },
+        {
+          "pin": "3",
+          "name": "EN",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": null,
+          "note": "触觉使能本版常开；下一版加 GPIO 控制",
+          "x": 11.5,
+          "y": 38.0
+        },
+        {
+          "pin": "4",
+          "name": "LRCK",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "I2S_LRCK",
+          "note": "",
+          "x": 11.5,
+          "y": 40.5
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          7.5,
+          38.0
+        ],
+        "2": [
+          7.5,
+          40.5
+        ],
+        "3": [
+          11.5,
+          38.0
+        ],
+        "4": [
+          11.5,
+          40.5
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "J8",
+      "value": "SWD-1.27mm",
+      "footprint": "PinHeader_1x05_P1.27mm_Vertical_SMD_Pin1Left",
+      "x": 44.25,
+      "y": 6.25,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "dual",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "3V3",
+          "etype": "passive",
+          "domain": "3V3",
+          "net": "VDD33",
+          "note": "",
+          "x": 42.25,
+          "y": 3.75
+        },
+        {
+          "pin": "2",
+          "name": "SWDIO",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "SWDIO",
+          "note": "",
+          "x": 42.25,
+          "y": 6.25
+        },
+        {
+          "pin": "3",
+          "name": "SWCLK",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "SWCLK",
+          "note": "",
+          "x": 42.25,
+          "y": 8.75
+        },
+        {
+          "pin": "4",
+          "name": "NRST",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "NRST",
+          "note": "",
+          "x": 46.25,
+          "y": 3.75
+        },
+        {
+          "pin": "5",
+          "name": "GND",
+          "etype": "ground",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 46.25,
+          "y": 6.25
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          42.25,
+          3.75
+        ],
+        "2": [
+          42.25,
+          6.25
+        ],
+        "3": [
+          42.25,
+          8.75
+        ],
+        "4": [
+          46.25,
+          3.75
+        ],
+        "5": [
+          46.25,
+          6.25
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "Y1",
+      "value": "32.768kHz-3225",
+      "footprint": "Crystal_SMD_3225-4Pin_3.2x2.5mm",
+      "x": 27.25,
+      "y": 9.25,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "XIN",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "OSC_IN",
+          "note": "",
+          "x": 23.5,
+          "y": 9.25
+        },
+        {
+          "pin": "3",
+          "name": "XOUT",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "OSC_OUT",
+          "note": "",
+          "x": 26.0,
+          "y": 9.25
+        },
+        {
+          "pin": "2",
+          "name": "CASE1",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 28.5,
+          "y": 9.25
+        },
+        {
+          "pin": "4",
+          "name": "CASE2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 31.0,
+          "y": 9.25
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          23.5,
+          9.25
+        ],
+        "3": [
+          26.0,
+          9.25
+        ],
+        "2": [
+          28.5,
+          9.25
+        ],
+        "4": [
+          31.0,
+          9.25
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "C_Y1a",
+      "value": "20pF",
+      "footprint": "C_0603_1608Metric",
+      "x": 27.5,
+      "y": 6.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "OSC_IN",
+          "note": "",
+          "x": 26.25,
+          "y": 6.0
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 28.75,
+          "y": 6.0
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          26.25,
+          6.0
+        ],
+        "2": [
+          28.75,
+          6.0
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "C_Y1b",
+      "value": "20pF",
+      "footprint": "C_0603_1608Metric",
+      "x": 31.5,
+      "y": 9.5,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "OSC_OUT",
+          "note": "",
+          "x": 30.25,
+          "y": 9.5
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 32.75,
+          "y": 9.5
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          30.25,
+          9.5
+        ],
+        "2": [
+          32.75,
+          9.5
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "R_NRST",
+      "value": "10k",
+      "footprint": "R_0603_1608Metric",
+      "x": 23.5,
+      "y": 6.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "3V3",
+          "net": "VDD33",
+          "note": "",
+          "x": 22.25,
+          "y": 6.0
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "NRST",
+          "note": "",
+          "x": 24.75,
+          "y": 6.0
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          22.25,
+          6.0
+        ],
+        "2": [
+          24.75,
+          6.0
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "C_NRST",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "x": 23.5,
+      "y": 9.5,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "NRST",
+          "note": "",
+          "x": 22.25,
+          "y": 9.5
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 24.75,
+          "y": 9.5
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          22.25,
+          9.5
+        ],
+        "2": [
+          24.75,
+          9.5
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "R_BOOT",
+      "value": "10k",
+      "footprint": "R_0603_1608Metric",
+      "x": 19.0,
+      "y": 13.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "BOOT0",
+          "note": "",
+          "x": 17.75,
+          "y": 13.0
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 20.25,
+          "y": 13.0
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          17.75,
+          13.0
+        ],
+        "2": [
+          20.25,
+          13.0
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "R_CC1",
+      "value": "5.1k",
+      "footprint": "R_0603_1608Metric",
+      "x": 15.5,
+      "y": 6.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "USB_CC1",
+          "note": "",
+          "x": 14.25,
+          "y": 6.0
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 16.75,
+          "y": 6.0
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          14.25,
+          6.0
+        ],
+        "2": [
+          16.75,
+          6.0
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "R_CC2",
+      "value": "5.1k",
+      "footprint": "R_0603_1608Metric",
+      "x": 15.5,
+      "y": 9.5,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "USB_CC2",
+          "note": "",
+          "x": 14.25,
+          "y": 9.5
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 16.75,
+          "y": 9.5
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          14.25,
+          9.5
+        ],
+        "2": [
+          16.75,
+          9.5
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "R_LED",
+      "value": "1k",
+      "footprint": "R_0603_1608Metric",
+      "x": 38.0,
+      "y": 34.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "5V",
+          "net": "+5V",
+          "note": "",
+          "x": 36.75,
+          "y": 34.0
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "LED_A",
+          "note": "",
+          "x": 39.25,
+          "y": 34.0
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          36.75,
+          34.0
+        ],
+        "2": [
+          39.25,
+          34.0
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "D1",
+      "value": "LED-WHITE",
+      "footprint": "LED_0603_1608Metric",
+      "x": 38.0,
+      "y": 37.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "A",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "LED_A",
+          "note": "",
+          "x": 36.75,
+          "y": 37.0
+        },
+        {
+          "pin": "2",
+          "name": "K",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 39.25,
+          "y": 37.0
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          36.75,
+          37.0
+        ],
+        "2": [
+          39.25,
+          37.0
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "L1",
+      "value": "15uH",
+      "footprint": "L_Bourns_SRP5030T",
+      "x": 11.25,
+      "y": 23.5,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "L1",
+          "etype": "passive",
+          "domain": "SW",
+          "net": "SW",
+          "note": "",
+          "x": 10.0,
+          "y": 23.5
+        },
+        {
+          "pin": "2",
+          "name": "L2",
+          "etype": "passive",
+          "domain": "5V",
+          "net": "+5V",
+          "note": "",
+          "x": 12.5,
+          "y": 23.5
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          10.0,
+          23.5
+        ],
+        "2": [
+          12.5,
+          23.5
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "D2",
+      "value": "B5819W",
+      "footprint": "D_SOD-123",
+      "x": 11.0,
+      "y": 19.0,
+      "layer": "Top",
+      "rot": 90,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "K",
+          "etype": "passive",
+          "domain": "SW",
+          "net": "SW",
+          "note": "",
+          "x": 11.0,
+          "y": 17.75
+        },
+        {
+          "pin": "2",
+          "name": "A",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 11.0,
+          "y": 20.25
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          11.0,
+          17.75
+        ],
+        "2": [
+          11.0,
+          20.25
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "R1",
+      "value": "75k",
+      "footprint": "C_0603_1608Metric",
+      "x": 16.0,
+      "y": 20.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "5V",
+          "net": "+5V",
+          "note": "",
+          "x": 14.75,
+          "y": 20.0
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "FB",
+          "note": "",
+          "x": 17.25,
+          "y": 20.0
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          14.75,
+          20.0
+        ],
+        "2": [
+          17.25,
+          20.0
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "R2",
+      "value": "14.3k",
+      "footprint": "C_0603_1608Metric",
+      "x": 16.0,
+      "y": 17.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "FB",
+          "note": "",
+          "x": 14.75,
+          "y": 17.0
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 17.25,
+          "y": 17.0
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          14.75,
+          17.0
+        ],
+        "2": [
+          17.25,
+          17.0
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "C_bst",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "x": 21.0,
+      "y": 28.5,
+      "layer": "Top",
+      "rot": 90,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "BST",
+          "note": "",
+          "x": 21.0,
+          "y": 27.25
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "SW",
+          "net": "SW",
+          "note": "",
+          "x": 21.0,
+          "y": 29.75
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          21.0,
+          27.25
+        ],
+        "2": [
+          21.0,
+          29.75
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "R_c",
+      "value": "100k",
+      "footprint": "R_0603_1608Metric",
+      "x": 21.5,
+      "y": 33.5,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "COMP",
+          "note": "",
+          "x": 20.25,
+          "y": 33.5
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "COMP_RC",
+          "note": "",
+          "x": 22.75,
+          "y": 33.5
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          20.25,
+          33.5
+        ],
+        "2": [
+          22.75,
+          33.5
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "C_c",
+      "value": "150pF",
+      "footprint": "C_0603_1608Metric",
+      "x": 16.5,
+      "y": 35.25,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "COMP_RC",
+          "note": "",
+          "x": 15.25,
+          "y": 35.25
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 17.75,
+          "y": 35.25
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          15.25,
+          35.25
+        ],
+        "2": [
+          17.75,
+          35.25
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "R_FREQ",
+      "value": "100k",
+      "footprint": "R_0603_1608Metric",
+      "x": 24.0,
+      "y": 31.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "FREQ",
+          "note": "",
+          "x": 22.75,
+          "y": 31.0
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 25.25,
+          "y": 31.0
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          22.75,
+          31.0
+        ],
+        "2": [
+          25.25,
+          31.0
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "Cin",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "x": 5.75,
+      "y": 23.75,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "VBAT",
+          "net": "VBAT",
+          "note": "",
+          "x": 4.5,
+          "y": 23.75
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 7.0,
+          "y": 23.75
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          4.5,
+          23.75
+        ],
+        "2": [
+          7.0,
+          23.75
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "Cout",
+      "value": "22uF",
+      "footprint": "C_0805_2012Metric",
+      "x": 14.0,
+      "y": 37.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "5V",
+          "net": "+5V",
+          "note": "",
+          "x": 12.75,
+          "y": 37.0
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 15.25,
+          "y": 37.0
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          12.75,
+          37.0
+        ],
+        "2": [
+          15.25,
+          37.0
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "Cout2",
+      "value": "22uF",
+      "footprint": "C_0805_2012Metric",
+      "x": 19.5,
+      "y": 37.75,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "5V",
+          "net": "+5V",
+          "note": "",
+          "x": 18.25,
+          "y": 37.75
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 20.75,
+          "y": 37.75
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          18.25,
+          37.75
+        ],
+        "2": [
+          20.75,
+          37.75
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "C3",
+      "value": "470uF",
+      "footprint": "CP_Radial_D8.0mm_P3.50mm",
+      "x": 5.75,
+      "y": 30.5,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "VBAT",
+          "net": "VBAT",
+          "note": "",
+          "x": 4.5,
+          "y": 30.5
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 7.0,
+          "y": 30.5
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          4.5,
+          30.5
+        ],
+        "2": [
+          7.0,
+          30.5
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "R_DOCK",
+      "value": "100k",
+      "footprint": "R_0603_1608Metric",
+      "x": 24.0,
+      "y": 17.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "3V3",
+          "net": "VDD33",
+          "note": "",
+          "x": 22.75,
+          "y": 17.0
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "SIG",
+          "net": "DOCK_DET",
+          "note": "",
+          "x": 25.25,
+          "y": 17.0
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          22.75,
+          17.0
+        ],
+        "2": [
+          25.25,
+          17.0
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "C_d1",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "x": 33.5,
+      "y": 8.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "3V3",
+          "net": "VDD33",
+          "note": "",
+          "x": 32.25,
+          "y": 8.0
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 34.75,
+          "y": 8.0
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          32.25,
+          8.0
+        ],
+        "2": [
+          34.75,
+          8.0
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "C_d2",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "x": 44.0,
+      "y": 10.5,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "3V3",
+          "net": "VDD33",
+          "note": "",
+          "x": 42.75,
+          "y": 10.5
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 45.25,
+          "y": 10.5
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          42.75,
+          10.5
+        ],
+        "2": [
+          45.25,
+          10.5
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "C_d3",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "x": 44.0,
+      "y": 21.5,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "3V3",
+          "net": "VDD33",
+          "note": "",
+          "x": 42.75,
+          "y": 21.5
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 45.25,
+          "y": 21.5
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          42.75,
+          21.5
+        ],
+        "2": [
+          45.25,
+          21.5
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "C_d4",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "x": 19.0,
+      "y": 26.0,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "VBAT",
+          "net": "VBAT",
+          "note": "",
+          "x": 17.75,
+          "y": 26.0
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 20.25,
+          "y": 26.0
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          17.75,
+          26.0
+        ],
+        "2": [
+          20.25,
+          26.0
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "C_d5",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "x": 26.25,
+      "y": 40.5,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "5V",
+          "net": "+5V",
+          "note": "",
+          "x": 25.0,
+          "y": 40.5
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 27.5,
+          "y": 40.5
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          25.0,
+          40.5
+        ],
+        "2": [
+          27.5,
+          40.5
+        ]
+      },
+      "unplaced": []
+    },
+    {
+      "ref": "C_d6",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "x": 30.0,
+      "y": 39.5,
+      "layer": "Top",
+      "rot": 0,
+      "layout": "row",
+      "note": "",
+      "pins": [
+        {
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "domain": "3V3",
+          "net": "VDD33",
+          "note": "",
+          "x": 28.75,
+          "y": 39.5
+        },
+        {
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "domain": "GND",
+          "net": "GND",
+          "note": "",
+          "x": 31.25,
+          "y": 39.5
+        }
+      ],
+      "_site_xy": {
+        "1": [
+          28.75,
+          39.5
+        ],
+        "2": [
+          31.25,
+          39.5
+        ]
+      },
+      "unplaced": []
+    }
+  ],
+  "nets": [
+    {
+      "name": "VBAT",
+      "domain": "VBAT",
+      "role": "power",
+      "pins": [
+        "U4.7",
+        "J2.1",
+        "Cin.1",
+        "C3.1",
+        "C_d4.1"
+      ],
+      "nodes": [
+        {
+          "ref": "U4",
+          "pin": "7",
+          "name": "VIN",
+          "etype": "power_in",
+          "x": 16.0,
+          "y": 31.25
+        },
+        {
+          "ref": "J2",
+          "pin": "1",
+          "name": "VBAT",
+          "etype": "power_out",
+          "x": 6.0,
+          "y": 18.75
+        },
+        {
+          "ref": "Cin",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 4.5,
+          "y": 23.75
+        },
+        {
+          "ref": "C3",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 4.5,
+          "y": 30.5
+        },
+        {
+          "ref": "C_d4",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 17.75,
+          "y": 26.0
+        }
+      ],
+      "count": 5
+    },
+    {
+      "name": "GND",
+      "domain": "GND",
+      "role": "ground",
+      "pins": [
+        "U1.3,4",
+        "U2.2",
+        "U3.2",
+        "U4.5",
+        "U5.1",
+        "J1.A1/B1",
+        "J2.2",
+        "J3.2",
+        "J4.2",
+        "J5.2",
+        "J6.2",
+        "J7.2",
+        "J8.5",
+        "Y1.2",
+        "Y1.4",
+        "C_Y1a.2",
+        "C_Y1b.2",
+        "C_NRST.2",
+        "R_BOOT.2",
+        "R_CC1.2",
+        "R_CC2.2",
+        "D1.2",
+        "D2.2",
+        "R2.2",
+        "C_c.2",
+        "R_FREQ.2",
+        "Cin.2",
+        "Cout.2",
+        "Cout2.2",
+        "C3.2",
+        "C_d1.2",
+        "C_d2.2",
+        "C_d3.2",
+        "C_d4.2",
+        "C_d5.2",
+        "C_d6.2"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "3,4",
+          "name": "VSS",
+          "etype": "ground",
+          "x": 28.0,
+          "y": 14.0
+        },
+        {
+          "ref": "U2",
+          "pin": "2",
+          "name": "GND",
+          "etype": "ground",
+          "x": 36.0,
+          "y": 12.75
+        },
+        {
+          "ref": "U3",
+          "pin": "2",
+          "name": "GND",
+          "etype": "ground",
+          "x": 36.0,
+          "y": 25.0
+        },
+        {
+          "ref": "U4",
+          "pin": "5",
+          "name": "GND",
+          "etype": "ground",
+          "x": 16.0,
+          "y": 26.25
+        },
+        {
+          "ref": "U5",
+          "pin": "1",
+          "name": "GND",
+          "etype": "ground",
+          "x": 20.5,
+          "y": 36.25
+        },
+        {
+          "ref": "J1",
+          "pin": "A1/B1",
+          "name": "GND",
+          "etype": "ground",
+          "x": 8.0,
+          "y": 5.75
+        },
+        {
+          "ref": "J2",
+          "pin": "2",
+          "name": "GND",
+          "etype": "ground",
+          "x": 6.0,
+          "y": 21.25
+        },
+        {
+          "ref": "J3",
+          "pin": "2",
+          "name": "GND",
+          "etype": "ground",
+          "x": 50.0,
+          "y": 9.25
+        },
+        {
+          "ref": "J4",
+          "pin": "2",
+          "name": "GND",
+          "etype": "ground",
+          "x": 50.0,
+          "y": 17.25
+        },
+        {
+          "ref": "J5",
+          "pin": "2",
+          "name": "GND",
+          "etype": "ground",
+          "x": 50.0,
+          "y": 26.25
+        },
+        {
+          "ref": "J6",
+          "pin": "2",
+          "name": "GND",
+          "etype": "ground",
+          "x": 50.0,
+          "y": 34.25
+        },
+        {
+          "ref": "J7",
+          "pin": "2",
+          "name": "GND",
+          "etype": "ground",
+          "x": 7.5,
+          "y": 40.5
+        },
+        {
+          "ref": "J8",
+          "pin": "5",
+          "name": "GND",
+          "etype": "ground",
+          "x": 46.25,
+          "y": 6.25
+        },
+        {
+          "ref": "Y1",
+          "pin": "2",
+          "name": "CASE1",
+          "etype": "passive",
+          "x": 28.5,
+          "y": 9.25
+        },
+        {
+          "ref": "Y1",
+          "pin": "4",
+          "name": "CASE2",
+          "etype": "passive",
+          "x": 31.0,
+          "y": 9.25
+        },
+        {
+          "ref": "C_Y1a",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 28.75,
+          "y": 6.0
+        },
+        {
+          "ref": "C_Y1b",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 32.75,
+          "y": 9.5
+        },
+        {
+          "ref": "C_NRST",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 24.75,
+          "y": 9.5
+        },
+        {
+          "ref": "R_BOOT",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 20.25,
+          "y": 13.0
+        },
+        {
+          "ref": "R_CC1",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 16.75,
+          "y": 6.0
+        },
+        {
+          "ref": "R_CC2",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 16.75,
+          "y": 9.5
+        },
+        {
+          "ref": "D1",
+          "pin": "2",
+          "name": "K",
+          "etype": "passive",
+          "x": 39.25,
+          "y": 37.0
+        },
+        {
+          "ref": "D2",
+          "pin": "2",
+          "name": "A",
+          "etype": "passive",
+          "x": 11.0,
+          "y": 20.25
+        },
+        {
+          "ref": "R2",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 17.25,
+          "y": 17.0
+        },
+        {
+          "ref": "C_c",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 17.75,
+          "y": 35.25
+        },
+        {
+          "ref": "R_FREQ",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 25.25,
+          "y": 31.0
+        },
+        {
+          "ref": "Cin",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 7.0,
+          "y": 23.75
+        },
+        {
+          "ref": "Cout",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 15.25,
+          "y": 37.0
+        },
+        {
+          "ref": "Cout2",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 20.75,
+          "y": 37.75
+        },
+        {
+          "ref": "C3",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 7.0,
+          "y": 30.5
+        },
+        {
+          "ref": "C_d1",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 34.75,
+          "y": 8.0
+        },
+        {
+          "ref": "C_d2",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 45.25,
+          "y": 10.5
+        },
+        {
+          "ref": "C_d3",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 45.25,
+          "y": 21.5
+        },
+        {
+          "ref": "C_d4",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 20.25,
+          "y": 26.0
+        },
+        {
+          "ref": "C_d5",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 27.5,
+          "y": 40.5
+        },
+        {
+          "ref": "C_d6",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 31.25,
+          "y": 39.5
+        }
+      ],
+      "count": 36
+    },
+    {
+      "name": "+5V",
+      "domain": "5V",
+      "role": "power",
+      "pins": [
+        "U5.3",
+        "J3.1",
+        "J6.1",
+        "R_LED.1",
+        "L1.2",
+        "R1.1",
+        "Cout.1",
+        "Cout2.1",
+        "C_d5.1"
+      ],
+      "nodes": [
+        {
+          "ref": "U5",
+          "pin": "3",
+          "name": "VIN",
+          "etype": "power_in",
+          "x": 24.5,
+          "y": 36.25
+        },
+        {
+          "ref": "J3",
+          "pin": "1",
+          "name": "+5V",
+          "etype": "passive",
+          "x": 50.0,
+          "y": 6.75
+        },
+        {
+          "ref": "J6",
+          "pin": "1",
+          "name": "+5V",
+          "etype": "passive",
+          "x": 50.0,
+          "y": 31.75
+        },
+        {
+          "ref": "R_LED",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 36.75,
+          "y": 34.0
+        },
+        {
+          "ref": "L1",
+          "pin": "2",
+          "name": "L2",
+          "etype": "passive",
+          "x": 12.5,
+          "y": 23.5
+        },
+        {
+          "ref": "R1",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 14.75,
+          "y": 20.0
+        },
+        {
+          "ref": "Cout",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 12.75,
+          "y": 37.0
+        },
+        {
+          "ref": "Cout2",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 18.25,
+          "y": 37.75
+        },
+        {
+          "ref": "C_d5",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 25.0,
+          "y": 40.5
+        }
+      ],
+      "count": 9
+    },
+    {
+      "name": "VDD33",
+      "domain": "3V3",
+      "role": "power",
+      "pins": [
+        "U1.1,2",
+        "U2.1",
+        "U3.1",
+        "U5.2",
+        "J4.1",
+        "J5.1",
+        "J7.1",
+        "J8.1",
+        "R_NRST.1",
+        "R_DOCK.1",
+        "C_d1.1",
+        "C_d2.1",
+        "C_d3.1",
+        "C_d6.1"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "1,2",
+          "name": "VDD",
+          "etype": "power_in",
+          "x": 28.0,
+          "y": 11.5
+        },
+        {
+          "ref": "U2",
+          "pin": "1",
+          "name": "VDD",
+          "etype": "power_in",
+          "x": 36.0,
+          "y": 10.25
+        },
+        {
+          "ref": "U3",
+          "pin": "1",
+          "name": "VDD",
+          "etype": "power_in",
+          "x": 36.0,
+          "y": 22.5
+        },
+        {
+          "ref": "U5",
+          "pin": "2",
+          "name": "VOUT",
+          "etype": "power_out",
+          "x": 20.5,
+          "y": 38.75
+        },
+        {
+          "ref": "J4",
+          "pin": "1",
+          "name": "3V3",
+          "etype": "passive",
+          "x": 50.0,
+          "y": 14.75
+        },
+        {
+          "ref": "J5",
+          "pin": "1",
+          "name": "3V3",
+          "etype": "passive",
+          "x": 50.0,
+          "y": 23.75
+        },
+        {
+          "ref": "J7",
+          "pin": "1",
+          "name": "3V3",
+          "etype": "passive",
+          "x": 7.5,
+          "y": 38.0
+        },
+        {
+          "ref": "J8",
+          "pin": "1",
+          "name": "3V3",
+          "etype": "passive",
+          "x": 42.25,
+          "y": 3.75
+        },
+        {
+          "ref": "R_NRST",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 22.25,
+          "y": 6.0
+        },
+        {
+          "ref": "R_DOCK",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 22.75,
+          "y": 17.0
+        },
+        {
+          "ref": "C_d1",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 32.25,
+          "y": 8.0
+        },
+        {
+          "ref": "C_d2",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 42.75,
+          "y": 10.5
+        },
+        {
+          "ref": "C_d3",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 42.75,
+          "y": 21.5
+        },
+        {
+          "ref": "C_d6",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 28.75,
+          "y": 39.5
+        }
+      ],
+      "count": 14
+    },
+    {
+      "name": "SW",
+      "domain": "SW",
+      "role": "power",
+      "pins": [
+        "U4.1",
+        "L1.1",
+        "D2.1",
+        "C_bst.2"
+      ],
+      "nodes": [
+        {
+          "ref": "U4",
+          "pin": "1",
+          "name": "SW",
+          "etype": "output",
+          "x": 12.0,
+          "y": 26.25
+        },
+        {
+          "ref": "L1",
+          "pin": "1",
+          "name": "L1",
+          "etype": "passive",
+          "x": 10.0,
+          "y": 23.5
+        },
+        {
+          "ref": "D2",
+          "pin": "1",
+          "name": "K",
+          "etype": "passive",
+          "x": 11.0,
+          "y": 17.75
+        },
+        {
+          "ref": "C_bst",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 21.0,
+          "y": 29.75
+        }
+      ],
+      "count": 4
+    },
+    {
+      "name": "FREQ",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U4.6",
+        "R_FREQ.1"
+      ],
+      "nodes": [
+        {
+          "ref": "U4",
+          "pin": "6",
+          "name": "FREQ",
+          "etype": "passive",
+          "x": 16.0,
+          "y": 28.75
+        },
+        {
+          "ref": "R_FREQ",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 22.75,
+          "y": 31.0
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "FB",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U4.4",
+        "R1.2",
+        "R2.1"
+      ],
+      "nodes": [
+        {
+          "ref": "U4",
+          "pin": "4",
+          "name": "FB",
+          "etype": "input",
+          "x": 12.0,
+          "y": 33.75
+        },
+        {
+          "ref": "R1",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 17.25,
+          "y": 20.0
+        },
+        {
+          "ref": "R2",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 14.75,
+          "y": 17.0
+        }
+      ],
+      "count": 3
+    },
+    {
+      "name": "BST",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U4.8",
+        "C_bst.1"
+      ],
+      "nodes": [
+        {
+          "ref": "U4",
+          "pin": "8",
+          "name": "BST",
+          "etype": "passive",
+          "x": 16.0,
+          "y": 33.75
+        },
+        {
+          "ref": "C_bst",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 21.0,
+          "y": 27.25
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "COMP",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U4.3",
+        "R_c.1"
+      ],
+      "nodes": [
+        {
+          "ref": "U4",
+          "pin": "3",
+          "name": "COMP",
+          "etype": "passive",
+          "x": 12.0,
+          "y": 31.25
+        },
+        {
+          "ref": "R_c",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 20.25,
+          "y": 33.5
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "COMP_RC",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "R_c.2",
+        "C_c.1"
+      ],
+      "nodes": [
+        {
+          "ref": "R_c",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 22.75,
+          "y": 33.5
+        },
+        {
+          "ref": "C_c",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 15.25,
+          "y": 35.25
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "USB_DP",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.11",
+        "J1.A6"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "11",
+          "name": "USB_DP",
+          "etype": "bidir",
+          "x": 28.0,
+          "y": 31.5
+        },
+        {
+          "ref": "J1",
+          "pin": "A6",
+          "name": "DP",
+          "etype": "bidir",
+          "x": 12.0,
+          "y": 3.25
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "USB_DM",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.12",
+        "J1.A7"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "12",
+          "name": "USB_DM",
+          "etype": "bidir",
+          "x": 28.0,
+          "y": 34.0
+        },
+        {
+          "ref": "J1",
+          "pin": "A7",
+          "name": "DM",
+          "etype": "bidir",
+          "x": 12.0,
+          "y": 5.75
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "USB_CC1",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "J1.A5",
+        "R_CC1.1"
+      ],
+      "nodes": [
+        {
+          "ref": "J1",
+          "pin": "A5",
+          "name": "CC1",
+          "etype": "passive",
+          "x": 8.0,
+          "y": 8.25
+        },
+        {
+          "ref": "R_CC1",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 14.25,
+          "y": 6.0
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "USB_CC2",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "J1.B5",
+        "R_CC2.1"
+      ],
+      "nodes": [
+        {
+          "ref": "J1",
+          "pin": "B5",
+          "name": "CC2",
+          "etype": "passive",
+          "x": 8.0,
+          "y": 10.75
+        },
+        {
+          "ref": "R_CC2",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 14.25,
+          "y": 9.5
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "SPI_SCLK",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.13",
+        "U2.3",
+        "U3.3"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "13",
+          "name": "SPI_SCLK",
+          "etype": "output",
+          "x": 28.0,
+          "y": 36.5
+        },
+        {
+          "ref": "U2",
+          "pin": "3",
+          "name": "SCLK",
+          "etype": "input",
+          "x": 36.0,
+          "y": 15.25
+        },
+        {
+          "ref": "U3",
+          "pin": "3",
+          "name": "SCLK",
+          "etype": "input",
+          "x": 36.0,
+          "y": 27.5
+        }
+      ],
+      "count": 3
+    },
+    {
+      "name": "SPI_MOSI",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.14",
+        "U2.4",
+        "U3.4"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "14",
+          "name": "SPI_MOSI",
+          "etype": "output",
+          "x": 32.0,
+          "y": 11.5
+        },
+        {
+          "ref": "U2",
+          "pin": "4",
+          "name": "SDI",
+          "etype": "input",
+          "x": 36.0,
+          "y": 17.75
+        },
+        {
+          "ref": "U3",
+          "pin": "4",
+          "name": "SDI",
+          "etype": "input",
+          "x": 40.0,
+          "y": 22.5
+        }
+      ],
+      "count": 3
+    },
+    {
+      "name": "SPI_MISO",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.15",
+        "U2.5",
+        "U3.5"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "15",
+          "name": "SPI_MISO",
+          "etype": "input",
+          "x": 32.0,
+          "y": 14.0
+        },
+        {
+          "ref": "U2",
+          "pin": "5",
+          "name": "SDO",
+          "etype": "tristate",
+          "x": 40.0,
+          "y": 10.25
+        },
+        {
+          "ref": "U3",
+          "pin": "5",
+          "name": "SDO",
+          "etype": "tristate",
+          "x": 40.0,
+          "y": 25.0
+        }
+      ],
+      "count": 3
+    },
+    {
+      "name": "IMU_CS",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.16",
+        "U2.6"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "16",
+          "name": "IMU_CS",
+          "etype": "output",
+          "x": 32.0,
+          "y": 16.5
+        },
+        {
+          "ref": "U2",
+          "pin": "6",
+          "name": "CS",
+          "etype": "input",
+          "x": 40.0,
+          "y": 12.75
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "ALS_CS",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.17",
+        "U3.6"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "17",
+          "name": "ALS_CS",
+          "etype": "output",
+          "x": 32.0,
+          "y": 19.0
+        },
+        {
+          "ref": "U3",
+          "pin": "6",
+          "name": "CSB",
+          "etype": "input",
+          "x": 40.0,
+          "y": 27.5
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "DISP_CS",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.18",
+        "J3.3"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "18",
+          "name": "DISP_CS",
+          "etype": "output",
+          "x": 32.0,
+          "y": 21.5
+        },
+        {
+          "ref": "J3",
+          "pin": "3",
+          "name": "CS",
+          "etype": "passive",
+          "x": 54.0,
+          "y": 6.75
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "DISP_DC",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.19",
+        "J3.4"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "19",
+          "name": "DISP_DC",
+          "etype": "output",
+          "x": 32.0,
+          "y": 24.0
+        },
+        {
+          "ref": "J3",
+          "pin": "4",
+          "name": "DC",
+          "etype": "passive",
+          "x": 54.0,
+          "y": 9.25
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "CAM_MCLK",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.20",
+        "J4.3"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "20",
+          "name": "CAM_MCLK",
+          "etype": "output",
+          "x": 32.0,
+          "y": 26.5
+        },
+        {
+          "ref": "J4",
+          "pin": "3",
+          "name": "MCLK",
+          "etype": "passive",
+          "x": 54.0,
+          "y": 14.75
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "CAM_PWDN",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.21",
+        "J4.4"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "21",
+          "name": "CAM_PWDN",
+          "etype": "output",
+          "x": 32.0,
+          "y": 29.0
+        },
+        {
+          "ref": "J4",
+          "pin": "4",
+          "name": "PWDN",
+          "etype": "passive",
+          "x": 54.0,
+          "y": 17.25
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "I2S_BCLK",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.22",
+        "J5.3"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "22",
+          "name": "I2S_BCLK",
+          "etype": "output",
+          "x": 32.0,
+          "y": 31.5
+        },
+        {
+          "ref": "J5",
+          "pin": "3",
+          "name": "BCLK",
+          "etype": "passive",
+          "x": 54.0,
+          "y": 23.75
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "I2S_LRCK",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.23",
+        "J7.4"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "23",
+          "name": "I2S_LRCK",
+          "etype": "output",
+          "x": 32.0,
+          "y": 34.0
+        },
+        {
+          "ref": "J7",
+          "pin": "4",
+          "name": "LRCK",
+          "etype": "passive",
+          "x": 11.5,
+          "y": 40.5
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "I2S_DIN",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.24",
+        "J5.4"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "24",
+          "name": "I2S_DIN",
+          "etype": "output",
+          "x": 32.0,
+          "y": 36.5
+        },
+        {
+          "ref": "J5",
+          "pin": "4",
+          "name": "DIN",
+          "etype": "passive",
+          "x": 54.0,
+          "y": 26.25
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "DOCK_DET",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "J6.3",
+        "R_DOCK.2"
+      ],
+      "nodes": [
+        {
+          "ref": "J6",
+          "pin": "3",
+          "name": "DET",
+          "etype": "passive",
+          "x": 54.0,
+          "y": 31.75
+        },
+        {
+          "ref": "R_DOCK",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 25.25,
+          "y": 17.0
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "OSC_IN",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.7",
+        "Y1.1",
+        "C_Y1a.1"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "7",
+          "name": "OSC_IN",
+          "etype": "input",
+          "x": 28.0,
+          "y": 21.5
+        },
+        {
+          "ref": "Y1",
+          "pin": "1",
+          "name": "XIN",
+          "etype": "passive",
+          "x": 23.5,
+          "y": 9.25
+        },
+        {
+          "ref": "C_Y1a",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 26.25,
+          "y": 6.0
+        }
+      ],
+      "count": 3
+    },
+    {
+      "name": "OSC_OUT",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.8",
+        "Y1.3",
+        "C_Y1b.1"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "8",
+          "name": "OSC_OUT",
+          "etype": "output",
+          "x": 28.0,
+          "y": 24.0
+        },
+        {
+          "ref": "Y1",
+          "pin": "3",
+          "name": "XOUT",
+          "etype": "passive",
+          "x": 26.0,
+          "y": 9.25
+        },
+        {
+          "ref": "C_Y1b",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 30.25,
+          "y": 9.5
+        }
+      ],
+      "count": 3
+    },
+    {
+      "name": "NRST",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.5",
+        "J8.4",
+        "R_NRST.2",
+        "C_NRST.1"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "5",
+          "name": "NRST",
+          "etype": "input",
+          "x": 28.0,
+          "y": 16.5
+        },
+        {
+          "ref": "J8",
+          "pin": "4",
+          "name": "NRST",
+          "etype": "passive",
+          "x": 46.25,
+          "y": 3.75
+        },
+        {
+          "ref": "R_NRST",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 24.75,
+          "y": 6.0
+        },
+        {
+          "ref": "C_NRST",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 22.25,
+          "y": 9.5
+        }
+      ],
+      "count": 4
+    },
+    {
+      "name": "BOOT0",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.6",
+        "R_BOOT.1"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "6",
+          "name": "BOOT",
+          "etype": "input",
+          "x": 28.0,
+          "y": 19.0
+        },
+        {
+          "ref": "R_BOOT",
+          "pin": "1",
+          "name": "P1",
+          "etype": "passive",
+          "x": 17.75,
+          "y": 13.0
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "SWDIO",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.9",
+        "J8.2"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "9",
+          "name": "SWDIO",
+          "etype": "bidir",
+          "x": 28.0,
+          "y": 26.5
+        },
+        {
+          "ref": "J8",
+          "pin": "2",
+          "name": "SWDIO",
+          "etype": "passive",
+          "x": 42.25,
+          "y": 6.25
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "SWCLK",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "U1.10",
+        "J8.3"
+      ],
+      "nodes": [
+        {
+          "ref": "U1",
+          "pin": "10",
+          "name": "SWCLK",
+          "etype": "input",
+          "x": 28.0,
+          "y": 29.0
+        },
+        {
+          "ref": "J8",
+          "pin": "3",
+          "name": "SWCLK",
+          "etype": "passive",
+          "x": 42.25,
+          "y": 8.75
+        }
+      ],
+      "count": 2
+    },
+    {
+      "name": "LED_A",
+      "domain": "SIG",
+      "role": "signal",
+      "pins": [
+        "R_LED.2",
+        "D1.1"
+      ],
+      "nodes": [
+        {
+          "ref": "R_LED",
+          "pin": "2",
+          "name": "P2",
+          "etype": "passive",
+          "x": 39.25,
+          "y": 34.0
+        },
+        {
+          "ref": "D1",
+          "pin": "1",
+          "name": "A",
+          "etype": "passive",
+          "x": 36.75,
+          "y": 37.0
+        }
+      ],
+      "count": 2
+    }
+  ],
+  "nc": [
+    {
+      "ref": "U2",
+      "pin": "7",
+      "name": "INT1",
+      "reason": "IMU 中断未引出：固件用 200 Hz 轮询，下一版加 GPIO",
+      "x": 40.0,
+      "y": 15.25
+    },
+    {
+      "ref": "U4",
+      "pin": "2",
+      "name": "EN",
+      "reason": "EN 内部上拉即使能；本版不引 RC 延时，下一版加 100k+100nF 软启动",
+      "x": 11.525,
+      "y": 30.635
+    },
+    {
+      "ref": "J1",
+      "pin": "A4/B4",
+      "name": "VBUS",
+      "reason": "充电走底座 J6；USB-C 只做数据，VBUS 保留铜焊盘供改版加 PD 受电",
+      "x": 7.55,
+      "y": 11.045
+    },
+    {
+      "ref": "J1",
+      "pin": "A4/B4",
+      "name": "VBUS",
+      "reason": "充电走底座 J6；USB-C 只做数据，VBUS 保留铜焊盘供改版加 PD 受电",
+      "x": 12.45,
+      "y": 11.045
+    },
+    {
+      "ref": "J1",
+      "pin": "A8",
+      "name": "SBU1",
+      "reason": "USB-C SBU1 本板不用",
+      "x": 11.25,
+      "y": 11.045
+    },
+    {
+      "ref": "J1",
+      "pin": "B8",
+      "name": "SBU2",
+      "reason": "USB-C SBU2 本板不用",
+      "x": 8.25,
+      "y": 11.045
+    },
+    {
+      "ref": "J6",
+      "pin": "4",
+      "name": "VBAT",
+      "reason": "底座内的充电器直接对电池包充电，载板只取 5 V；VBAT 备用焊盘本版不接",
+      "x": 53.875,
+      "y": 34.85
+    },
+    {
+      "ref": "J7",
+      "pin": "3",
+      "name": "EN",
+      "reason": "触觉使能本版常开；下一版加 GPIO 控制",
+      "x": 10.125,
+      "y": 41.1
+    }
+  ],
+  "unplaced": [
+    {
+      "ref": "U1",
+      "pins": "25-64",
+      "name": "LPDDR5X / UFS4 / NPU 供电与高速总线",
+      "reason": "SoM 内部已集成并做阻抗控制；本载板只引出 24 个功能脚，避免在 60×45 双层板上复现不可布通的 SoM 全引脚"
+    },
+    {
+      "ref": "U2",
+      "pins": "8-14",
+      "name": "VDDIO / INT2 / FSYNC / 保留",
+      "reason": "简化封装只引出 7 个功能脚；VDDIO 在本模型里与 VDD 同域"
+    },
+    {
+      "ref": "U3",
+      "pins": "7,8",
+      "name": "INT / 保留",
+      "reason": "环境光中断未引出：按 1 Hz 轮询即可"
+    },
+    {
+      "ref": "U4",
+      "pins": "9",
+      "name": "EP",
+      "reason": "热焊盘 2.29×3.00：需铺铜 + 过孔阵列；本版只留 GND 走线，EP 铜不落（首件前与 GND 铺铜一起补）"
+    }
+  ],
+  "erc": [
+    {
+      "id": "ERC-0",
+      "group": "ERC",
+      "name": "建模口径",
+      "formula": "—",
+      "substitution": "42 器件 / 143 焊盘（其中 NC 8）/ 34 网络 / 未落焊盘脚 4 组",
+      "value": 143,
+      "unit": "个焊盘",
+      "limit": "—",
+      "status": "info",
+      "severity": "info",
+      "assumptions": [
+        "焊盘 = 引脚组：LQFP-64 / LGA-14 / USB-C 未逐脚展开（如 U1 的 \"1,2\" 是 VDD 两个脚）；未使用的脚写进 unplaced 并给出理由；网络用同名标签表达（KiCad 全局标签语义）。因此本图证明「引脚级网表自洽 + 布线可达」，不是可直接投产的标准原理图。",
+        "NC = 有铜焊盘但不接任何网络，必须在引脚表里写明理由",
+        "未落焊盘脚 = 引脚存在但不画铜焊盘，必须写明理由（焊盘数不足以在 60×45 双层板上布通）"
+      ],
+      "source": "netlist_source.py COMPONENTS 引脚表"
+    },
+    {
+      "id": "ERC-1",
+      "group": "ERC",
+      "name": "焊盘归属唯一且网络已登记",
+      "formula": "P_owned + P_nc = P_total；重复归属 0；未登记网络 0",
+      "substitution": "143 焊盘 = 135 接网 + 8 NC；重复 0、未登记网络 0",
+      "value": 135,
+      "unit": "个",
+      "limit": "= 135 且 NC 8 均有理由",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "焊盘全集由引脚表展开，网络成员由同一张表的 net 字段反推，天然一一对应；本条抓的是「网络名打错 / NC 忘记写理由 / 引脚被展开两次」"
+      ],
+      "source": "netlist_source.py pads() + net_table() + nc_pins()"
+    },
+    {
+      "id": "ERC-2",
+      "group": "ERC",
+      "name": "每个网络 ≥2 个焊盘",
+      "formula": "N_min = min(len(net.pins))",
+      "substitution": "34 网，最小 2 脚（FREQ=2, BST=2, COMP=2, COMP_RC=2, USB_DP=2…）",
+      "value": 2,
+      "unit": "个/网",
+      "limit": "≥ 2 个/网（少于 2 即悬空）",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "单端网络意味着该脚没有对端，物理上无法成网"
+      ],
+      "source": "netlist_source.py net_table() 计数"
+    },
+    {
+      "id": "ERC-3",
+      "group": "ERC",
+      "name": "引脚电压域 = 网络电压域",
+      "formula": "M = |{(pin,net) : domain(pin) ≠ domain(net)}|",
+      "substitution": "逐引脚比对 134 个节点；不一致 0 处",
+      "value": 0,
+      "unit": "处",
+      "limit": "= 0 处",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "GND 引脚只能落在 GND 网络；3V3 引脚不得挂到 5V/VBAT 网络；信号脚域为 SIG"
+      ],
+      "source": "netlist_source.py 引脚 domain vs NETS domain"
+    },
+    {
+      "id": "ERC-4",
+      "group": "ERC",
+      "name": "电源树：唯一输入源 + 全电源域可达",
+      "formula": "|sources| = 1 且 ∀D∈power: D ∈ reachable(source)",
+      "substitution": "电源网 +5V, SW, VBAT, VDD33；输入源 J2.1(VBAT)→VBAT；变换链 U4: VBAT→SW；U5: +5V→VDD33；L1: SW→+5V；可达 4/4 个电源网",
+      "value": 4,
+      "unit": "个网",
+      "limit": "= 4 且输入源唯一（连接器上的 power_out 脚）",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "输入源由「连接器 J* 上的 power_out 引脚」自动识别，不在代码里写死 VBAT",
+        "变换器/无源件把电源网连成图：buck 的 VIN→SW（U4）、电感 SW→+5V（L1）、LDO 的 VIN→VOUT（U5）；摘掉任一器件该网即不可达"
+      ],
+      "source": "netlist_source.py 引脚 etype + 网络域 + 器件互连图"
+    },
+    {
+      "id": "ERC-5",
+      "group": "ERC",
+      "name": "GND 覆盖所有 ground 引脚",
+      "formula": "C = |{pin : etype=ground} ∩ GND_net|",
+      "substitution": "声明 ground 引脚 13 个，落在 GND 上 13 个",
+      "value": 13,
+      "unit": "个",
+      "limit": "= 13 个",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "GND 网络以 role=ground 认定，不按网名匹配"
+      ],
+      "source": "netlist_source.py 引脚 etype=ground"
+    },
+    {
+      "id": "ERC-6",
+      "group": "ERC",
+      "name": "去耦与储能（按 IC 电源脚逐个核算）",
+      "formula": "∀power_in 脚: ∃C≤1µF 且曼哈顿距离 ≤15mm；∀电源轨: ∃C≥10µF",
+      "substitution": "5 个电源脚：U1.1,2→C_d1(7.75mm)、U2.1→C_d1(6.0mm)、U3.1→C_d3(7.75mm)、U4.7→C_d4(7.0mm)、U5.3→C_d5(4.75mm)；储能 +5V=['Cout(22uF)', 'Cout2(22uF)']、VBAT=['Cin(10uF)', 'C3(470uF)']、VDD33=['C_d6(10uF)']",
+      "value": 5,
+      "unit": "个脚",
+      "limit": "= 5 个脚（每个电源脚一颗去耦）且 3 条电源轨都有 ≥10µF",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "去耦判定：容值 ≤1µF、一端在电源网、另一端在 GND 的电容；距离按焊盘中心曼哈顿距离，阈值 15 mm",
+        "储能判定：同一电源网（SW 开关节点除外）至少一颗 ≥10 µF 的电容"
+      ],
+      "source": "netlist_source.py 容值字段 + 引脚坐标 + 网络成员"
+    },
+    {
+      "id": "ERC-7",
+      "group": "ERC",
+      "name": "无跨电源域短接",
+      "formula": "for each net: |set(power_domain(pin))| ≤ 1",
+      "substitution": "34 网中单网最大电源域数 1；无混域",
+      "value": 1,
+      "unit": "个域/网",
+      "limit": "≤ 1 个域/网",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "同一网络里出现两个 power 域即为短接（例如 VBAT 与 3V3 被连到一起）"
+      ],
+      "source": "netlist_source.py 网络成员 + 引脚域"
+    },
+    {
+      "id": "ERC-8",
+      "group": "ERC",
+      "name": "电源/地脚不得悬空或挂信号网",
+      "formula": "∀pin(etype∈{power_in,ground}): net ∈ power_nets / GND",
+      "substitution": "18 个电源/地脚逐个核对；非法 0 个",
+      "value": 0,
+      "unit": "个",
+      "limit": "= 0 个",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "电源脚声明为 NC 或落到 SIG 网络即为设计错误（器件不会工作）"
+      ],
+      "source": "netlist_source.py 引脚 etype + 网络域"
+    },
+    {
+      "id": "ERC-9",
+      "group": "ERC",
+      "name": "NC 必须显式声明理由",
+      "formula": "∀pad(net=None): reason ≠ '' 且不在任何网络内；∀unplaced: reason ≠ ''",
+      "substitution": "NC 焊盘 8 个（无理由 0、误入网络 0）；未落焊盘脚 4 组（无理由 0）",
+      "value": 0,
+      "unit": "处",
+      "limit": "= 0 处",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "NC 不是「忘了连」，而是设计决定；理由为空或同时出现在网络里都判失败",
+        "未落焊盘脚（unplaced）同样必须写理由，避免用「简化封装」当挡箭牌"
+      ],
+      "source": "netlist_source.py nc_pins() + unplaced_pins()"
+    },
+    {
+      "id": "ERC-10",
+      "group": "ERC",
+      "name": "信号网：驱动唯一、负载存在",
+      "formula": "∀sig_net: #output ≤ 1；若有 output 则 #load ≥ 1",
+      "substitution": "29 个信号网逐个核对；违规 0 个（多输出总线按 tristate 建模，如 SPI MISO 的两颗传感器 SDO）",
+      "value": 0,
+      "unit": "个",
+      "limit": "= 0 个",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "推挽输出并接会烧驱动；只判拓扑，不判驱动能力与上下拉取值"
+      ],
+      "source": "netlist_source.py 引脚 etype"
+    }
+  ],
+  "summary": {
+    "hard_total": 10,
+    "hard_pass": 10,
+    "soft_total": 0,
+    "soft_pass": 0,
+    "info_total": 1,
+    "pass": true,
+    "measured": true,
+    "note": "数据取自 netlist_source.py 唯一事实源，ERC 现算；引脚级网表（焊盘=引脚组），未做 SI/PI 与打样"
+  }
+}

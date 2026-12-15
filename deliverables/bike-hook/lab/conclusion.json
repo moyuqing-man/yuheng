@@ -1,0 +1,41 @@
+{
+  "asset": "bike-hook",
+  "profile": "shelf-rack",
+  "profile_name": "货架 / 承力支架 / 安装梁",
+  "pass": true,
+  "verdict": "整条物理链路通过：画像 → 定强 → 返工 → 有限元 → 混合环境 → 证据链",
+  "at": 1797324071.1209762,
+  "steps": [
+    {
+      "step": "profile",
+      "ok": true,
+      "detail": "货架 / 承力支架 / 安装梁（shelf-rack），风速 0 m/s、雨 0 mm/h、环温 40 ℃、振动 0.5 g、安全系数 ≥2.5"
+    },
+    {
+      "step": "spec",
+      "ok": true,
+      "detail": "定强工况与判据就绪；有限元过载与热耗取自分支树（0 W）"
+    },
+    {
+      "step": "rework",
+      "ok": true,
+      "detail": "2 次尝试后定在 aluminum6061 / 壳 0 层 / 筋 0 条 / 2.281 kg（预算 2.6114）"
+    },
+    {
+      "step": "fea",
+      "ok": true,
+      "detail": "控制方向 +y，应力 0.078 MPa，安全系数 999，一阶 17346.974 Hz，屈曲 999，疲劳 138888888.8889 h"
+    },
+    {
+      "step": "mix",
+      "ok": true,
+      "detail": "合成过载 1.5 g，最高温 40 ℃，振动放大 0.5 g（共振比 0.0006），浮力比 0"
+    },
+    {
+      "step": "evidence",
+      "ok": true,
+      "detail": "4/4 项就绪，缺口："
+    }
+  ],
+  "violation_count": 0
+}

@@ -1,0 +1,20 @@
+{
+  "schema": "tuzhu/skill@1",
+  "id": "generic.intake",
+  "name": "接手一个工程",
+  "version": "0.1.0",
+  "domain": "generic",
+  "summary": "列目录、建本机索引、按问题检索，先把工程摸清楚再动手",
+  "when": "用户第一次打开一个陌生目录，问「这是什么 / 从哪看起 / 有哪些东西」时",
+  "inputs": [
+    { "name": "question", "type": "string", "required": true, "desc": "你想弄清的问题" }
+  ],
+  "steps": [
+    { "id": "list", "tool": "fs.list", "args": { "path": ".", "limit": "80" }, "desc": "看根目录结构" },
+    { "id": "index", "tool": "rag.build", "args": {}, "desc": "建本机文档索引" },
+    { "id": "search", "tool": "rag.search", "args": { "query": "${question}", "k": "6" }, "desc": "按问题检索" }
+  ],
+  "expects": ["runs/rag/chunks.json"],
+  "gates": [],
+  "hint": "先说清这个工程是做什么的，再给三条最相关证据并带文件路径；没检索到就说没有，不要猜"
+}

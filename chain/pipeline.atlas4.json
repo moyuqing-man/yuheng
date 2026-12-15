@@ -1,0 +1,132 @@
+{
+  "schema": "designchain/pipeline@1",
+  "name": "atlas4-one-command",
+  "note": "E1 一条命令复跑：AI/人工只负责 runs/drone/annotations.json、verification.json 与已调参的 02c 结构线稿（这三项是判断型输入，脚本重跑不保证同一门禁）；其余步骤都是确定性脚本。",
+  "interpreter": "auto",
+  "steps": [
+    {
+      "id": "env",
+      "name": "锁版本环境自检（E2）",
+      "script": "chain/env_lock.py",
+      "args": ["--out", "work/atlas4/env_selfcheck.json", "--strict"],
+      "artifacts": ["work/atlas4/env_selfcheck.json"]
+    },
+    {
+      "id": "lineart_env",
+      "name": "线稿链环境记录",
+      "script": ".trae/skills/lineart-output/scripts/env_check.py",
+      "args": ["--model-name", "DeepSeek-V4.1-Flash", "--declare-video", "no",
+               "--declare-image", "yes", "--out", "runs/drone/env.json"],
+      "artifacts": ["runs/drone/env.json"]
+    },
+    {
+      "id": "annotate",
+      "name": "三级拆解标注（读 annotations.json）",
+      "script": ".trae/skills/lineart-output/scripts/annotate.py",
+      "args": ["--original", "runs/drone/lineart/01_original_subject.png",
+               "--lineart", "runs/drone/lineart/02c_lineart_abstract.png",
+               "--annotations", "runs/drone/annotations.json",
+               "--type", "artifact", "--out", "runs/drone/annotate"],
+      "requires": ["runs/drone/annotations.json",
+                   "runs/drone/lineart/02c_lineart_abstract.png"],
+      "artifacts": ["runs/drone/annotate/03_annotated_with_legend.png",
+                    "runs/drone/annotate/annotations.enriched.json"]
+    },
+    {
+      "id": "color",
+      "name": "色彩分析",
+      "script": ".trae/skills/lineart-output/scripts/color_analyze.py",
+      "args": ["--image", "runs/drone/lineart/01_original_subject.png",
+               "--lineart", "runs/drone/lineart/02c_lineart_abstract.png",
+               "--annotations", "runs/drone/annotations.json",
+               "--out", "runs/drone/color"],
+      "requires": ["runs/drone/annotations.json"],
+      "artifacts": ["runs/drone/color/color_report.json"]
+    },
+    {
+      "id": "geometry",
+      "name": "几何拆解",
+      "script": ".trae/skills/lineart-output/scripts/geometry.py",
+      "args": ["--lineart", "runs/drone/lineart/02c_lineart_abstract.png",
+               "--annotations", "runs/drone/annotations.json",
+               "--out", "runs/drone/geometry"],
+      "requires": ["runs/drone/annotations.json"],
+      "artifacts": ["runs/drone/geometry/geometry_params.json"]
+    },
+    {
+      "id": "verification_check",
+      "name": "查证记录校验",
+      "script": ".trae/skills/lineart-output/scripts/check_verification.py",
+      "args": ["--file", "runs/drone/verification.json",
+               "--out", "runs/drone/verification_check.json"],
+      "requires": ["runs/drone/verification.json"],
+      "artifacts": ["runs/drone/verification_check.json"]
+    },
+    {
+      "id": "verify_consistency",
+      "name": "一致性校验",
+      "script": ".trae/skills/lineart-output/scripts/verify_consistency.py",
+      "args": ["--original", "runs/drone/lineart/01_original_subject.png",
+               "--lineart", "runs/drone/lineart/02_lineart.png",
+               "--abstract", "runs/drone/lineart/02c_lineart_abstract.png",
+               "--abstract-report", "runs/drone/lineart/abstract_report.json",
+               "--annotated", "runs/drone/annotate/03_annotated_with_legend.png",
+               "--annotations", "runs/drone/annotations.json",
+               "--out", "runs/drone/verify_report.json"],
+      "requires": ["runs/drone/annotations.json"],
+      "artifacts": ["runs/drone/verify_report.json"]
+    },
+    {
+      "id": "mobile",
+      "name": "手机竖版重排",
+      "script": ".trae/skills/lineart-output/scripts/mobile_layout.py",
+      "args": ["--run-dir", "runs/drone", "--out", "runs/drone/mobile"],
+      "artifacts": ["runs/drone/mobile/03b_mobile_p1.png"]
+    },
+    {
+      "id": "package",
+      "name": "线稿交付打包",
+      "script": ".trae/skills/lineart-output/scripts/package_output.py",
+      "args": ["--run-dir", "runs/drone", "--out", "output/drone"],
+      "artifacts": ["output/drone/manifest.json"]
+    },
+    {
+      "id": "model3d",
+      "name": "3D 资产（建模/UV/烘焙/自检/导出）",
+      "script": ".trae/skills/model3d-output/scripts/mf.py",
+      "args": ["pipeline", "--run", "runs/drone", "--out", "deliverables/drone3d",
+               "--size", "640", "--fit", "auto"],
+      "artifacts": ["deliverables/drone3d/selfcheck.json",
+                    "deliverables/drone3d/drone_assembled.glb"],
+      "slow": true
+    },
+    {
+      "id": "audit",
+      "name": "旧链审计 G0–G7",
+      "script": "chain/run_chain.py",
+      "args": ["--run", "runs/drone", "--deliverable", "deliverables/drone3d",
+               "--out", "deliverables/drone-chain"],
+      "requires": ["runs/drone/annotate/annotations.enriched.json"],
+      "artifacts": ["deliverables/drone-chain/chain_report.json"]
+    },
+    {
+      "id": "product",
+      "name": "产品落地 G8–G13",
+      "script": ".trae/skills/product-chain/scripts/chain.py",
+      "args": ["--project", "deliverables/drone-chain/project.json",
+               "--image", "runs/drone/00_selected_frame.jpg",
+               "--brief", "work/atlas4/brief.md",
+               "--flow", "work/atlas4/evidence/flow_handwritten.md",
+               "--run", "work/atlas4", "--spec-repo", "spec/atlas4",
+               "--docs", "docs/atlas4", "--out", "deliverables/drone-product",
+               "--package", "output/drone-full",
+               "--name", "Atlas-4 四旋翼巡检无人机",
+               "--goal", "把一张产品照片编译成可制造、可验收、可改版的工程资产",
+               "--users", "持证飞手,巡检班组", "--sku", "atlas4",
+               "--request", "work/req_atlas4.json"],
+      "requires": ["deliverables/drone-chain/project.json"],
+      "artifacts": ["deliverables/drone-product/chain_report.json",
+                    "deliverables/drone-product/gates/index.json"]
+    }
+  ]
+}

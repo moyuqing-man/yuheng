@@ -1,0 +1,49 @@
+{
+  "schema": "productchain/domain@1",
+  "id": "coilgun",
+  "label": "电磁投射样机",
+  "note": "脉冲功率类手持样机：没有旋翼与气动，判据是储能/RLC 脉冲、线圈温升、导轨弯曲、换电与续航、机械复零精度、450 V 安全与脉冲 EMC；结构用简支梁代替机臂悬臂梁。",
+  "sim": {
+    "primary": {
+      "script": "sim_gauss.py",
+      "report": "sim_gauss_report.json",
+      "args": ["--nominal", "{nominal}", "--pcb", "{pcb}", "--print", "{print}",
+               "--si", "{si}", "--out", "{sim_dir}"],
+      "md": "SIM_GAUSS.md"
+    },
+    "extras": [
+      {"key": "dfm", "script": "sim_dfm.py", "report": "dfm_report.json",
+       "args": ["--nominal", "{nominal}", "--pcb", "{pcb}", "--out", "{sim_dir}"]},
+      {"key": "mold", "script": "sim_mold.py", "report": "mold_report.json",
+       "args": ["--print", "{print}", "--part", "shell_top_front", "--out", "{sim_dir}"]}
+    ],
+    "merge": {
+      "script": "sim_merge.py",
+      "primary": "sim_gauss_report.json",
+      "require_all": false,
+      "title": "仿真与工程分析（合并版 · 电磁投射样机域）"
+    },
+    "metrics": {
+      "e_stage_j": "sim.derived.e_stage_j",
+      "e_total_j": "sim.derived.e_total_j",
+      "i_pk_a": "sim.derived.i_pk_a",
+      "t_half_ms": "sim.derived.t_half_ms",
+      "v_mps": "sim.derived.v_mps",
+      "ke_j": "sim.derived.ke_j",
+      "momentum_ns": "sim.derived.momentum_ns",
+      "eta_pct": "sim.derived.eta_pct",
+      "dt_6_k": "sim.derived.dt_6_k",
+      "tj_c": "sim.derived.tj_c",
+      "charge_s": "sim.derived.charge_s",
+      "shots_per_pack": "sim.derived.shots_per_pack",
+      "defl_mm": "sim.derived.defl_mm",
+      "mass_no_batt_g": "sim.derived.mass_no_batt_g",
+      "mass_prod_g": "sim.derived.mass_prod_g",
+      "acc_moa": "sim.derived.acc_moa",
+      "acc_mm_25m": "sim.derived.acc_mm_25m",
+      "bleed_s": "sim.derived.bleed_s",
+      "emc_dbuv": "sim.derived.emc_dbuv",
+      "seam_db": "sim.derived.seam_db"
+    }
+  }
+}

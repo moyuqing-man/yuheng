@@ -1,0 +1,26 @@
+{
+  "schema": "designchain/gate@1",
+  "gate": "G8",
+  "name": "实现方案（spec v1 冻结 + gap 登记）",
+  "pass": true,
+  "status": "pass",
+  "severity": "hard",
+  "stats": {
+    "nodes": 112,
+    "confirmed": 13,
+    "inferred": 80,
+    "gap": 19,
+    "gap_registered": 19,
+    "gap_partial": 9,
+    "gap_open": 10,
+    "acceptance": 93
+  },
+  "violations": [],
+  "artifacts": [
+    "C:\\Users\\29427\\Desktop\\参赛作品\\spec\\luma\\spec.v1.json",
+    "docs/luma\\PLAN_v1.md",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\luma\\gap_register.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\output\\luma-full\\docs\\GAPS.md"
+  ],
+  "checked_at": "2026-12-15T00:08:16+08:00"
+}

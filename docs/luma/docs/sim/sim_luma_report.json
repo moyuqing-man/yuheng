@@ -1,0 +1,287 @@
+{
+  "schema": "productchain/sim@1",
+  "product": "LUMA One 掌上共生 AI 终端",
+  "generated_at": "2026-12-15T00:08:13+08:00",
+  "boundary": "解析估算：一维热阻 / 板条弯曲 / 能量守恒 / 腔模与缝隙屏蔽；不是三维 FE、不是显式动力学、不是电化学、不是全波；全部 measured=false",
+  "derived": {
+    "mass_g": 133.1,
+    "mass_prod_g": 91.1,
+    "tj_c": 50.2,
+    "skin_c": 41.3,
+    "impact_n": 323.0,
+    "frame_sf": 2.45,
+    "endurance_h": 8.2,
+    "standby_d": 14.2,
+    "charge_min": 16.2,
+    "f101_ghz": 2.912,
+    "se_db": 46.4
+  },
+  "checks": [
+    {
+      "id": "MS-1",
+      "group": "质量",
+      "name": "整机质量（样件口径）",
+      "formula": "m = Σ(ρ·V)_工程件 + Σm_打印件 + Σm_外购",
+      "substitution": "43.3 + 34.3 + 55.5",
+      "value": 133.13,
+      "unit": "g",
+      "limit": "≤ 150 g（FDM 样件口径；仅用于结构验证）",
+      "status": "pass",
+      "severity": "soft",
+      "assumptions": [
+        "打印件按 FDM 样件称重；量产注塑件壁厚 1.0–1.2 mm",
+        "外购件按公开规格的名义重量，未逐件称重"
+      ],
+      "source": "nominal.json + print_report.json"
+    },
+    {
+      "id": "MS-2",
+      "group": "质量",
+      "name": "量产目标质量（镁锂中框 1.5 g/cm³ + 1.0 mm 注塑壳）",
+      "formula": "m_prod = 0.37·m_eng + 0.57·m_shell + m_buy",
+      "substitution": "0.37×43.3 + 0.57×34.3 + 55.5",
+      "value": 91.0871,
+      "unit": "g",
+      "limit": "≤ 92 g",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "中框由 6061（2.7 g/cm³，2.6 mm）换镁锂（1.5 g/cm³，1.2 mm）并开减重窗",
+        "外壳由 FDM 样件换注塑 PC，壁厚 1.8→1.0 mm，去除打印填充差异",
+        "该目标依赖两处工艺换代，样件不达标不影响结构验证"
+      ],
+      "source": "mass budget 推算"
+    },
+    {
+      "id": "TH-1",
+      "group": "热",
+      "name": "SoC 结温（稳态）",
+      "formula": "Tj = Ta + P·(Rth_jc + Rth_ca)",
+      "substitution": "25 + 3.5×(1.2+6.0)",
+      "value": 50.2,
+      "unit": "℃",
+      "limit": "≤ 95 ℃",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "Rth_jc 取 SoM 规格 1.2 K/W；Rth_ca 取中框均热 + 自然对流 6 K/W",
+        "未计瞬时 burst 与热-电耦合"
+      ],
+      "source": "SoM 规格 + 中框热阻估算"
+    },
+    {
+      "id": "TH-2",
+      "group": "热",
+      "name": "外壳表面温度（握持面）",
+      "formula": "Tskin = Ta + 0.55P/(h·A)",
+      "substitution": "25 + 0.55×3.5/(8×0.0148)",
+      "value": 41.2703,
+      "unit": "℃",
+      "limit": "≤ 43 ℃（长时间握持）",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "55% 热量从外壳散出，其余从中框/背面",
+        "h=8 W/m²K 为自然对流 + 轻微气流"
+      ],
+      "source": "表面散热估算"
+    },
+    {
+      "id": "TH-3",
+      "group": "热",
+      "name": "电池包温度（1 A 工况）",
+      "formula": "ΔT = I²·R·Rth_pack",
+      "substitution": "1.0²×0.032×3.0",
+      "value": 25.096,
+      "unit": "℃",
+      "limit": "≤ 45 ℃",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "1S 平均电流 1 A；包内阻 32 mΩ（名义）",
+        "未计快充工况"
+      ],
+      "source": "电池规格"
+    },
+    {
+      "id": "DR-1",
+      "group": "跌落",
+      "name": "1.2 m 跌落中框弯曲应力",
+      "formula": "F = m·v/Δt；σ = 1.5FL/(Wt²)；SF = Sy/σ",
+      "substitution": "F=323 N, σ=112.8 MPa, SF=2.45",
+      "value": 2.447,
+      "unit": "—",
+      "limit": "SF ≥ 2.0",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "冲击持续 2 ms，载荷全由中框承担（保守）",
+        "板条弯曲模型，非三维显式动力学"
+      ],
+      "source": "冲量估算 + 板条弯曲"
+    },
+    {
+      "id": "DR-2",
+      "group": "跌落",
+      "name": "上壳冲击应力（30% 载荷）",
+      "formula": "σ_shell = 1.5·(0.3F)L/(W·t_shell²)",
+      "substitution": "σ=70.6 MPa",
+      "value": 70.5984,
+      "unit": "MPa",
+      "limit": "≤ 60 MPa（PC 屈服）",
+      "status": "fail",
+      "severity": "soft",
+      "assumptions": [
+        "胶条先着地，30% 载荷传到上壳；实际分配需跌落台标定",
+        "PC 壳体在 1.2 m 六面跌落下的开裂风险未实测"
+      ],
+      "source": "板条弯曲 + 载荷分配假设"
+    },
+    {
+      "id": "BAT-1",
+      "group": "电池",
+      "name": "混合使用续航",
+      "formula": "t = E·DoD/P",
+      "substitution": "18.24×0.9/2.0",
+      "value": 8.208,
+      "unit": "h",
+      "limit": "≥ 8 h",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "平均功耗 2.0 W（SoC 1.1 + 显示 0.45 + 感知/音频 0.45）",
+        "DoD 90%"
+      ],
+      "source": "电池 18.24 Wh + 功耗预算"
+    },
+    {
+      "id": "BAT-2",
+      "group": "电池",
+      "name": "待机天数",
+      "formula": "t = E·DoD/P_standby",
+      "substitution": "18.24×0.9/0.048/24",
+      "value": 14.25,
+      "unit": "d",
+      "limit": "≥ 14 d",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "待机 48 mW：SoM 深睡 18 mW + 感知 18 mW + 漏电 12 mW"
+      ],
+      "source": "功耗预算"
+    },
+    {
+      "id": "BAT-3",
+      "group": "电池",
+      "name": "0→80% 充电时间",
+      "formula": "t = 0.8E/(P·η)",
+      "substitution": "0.8×18.24/(60×0.9)×60",
+      "value": 16.2133,
+      "unit": "min",
+      "limit": "≤ 35 min",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "底座 60 W，链路效率 90%",
+        "固态电芯 1C 以上快充能力待验证"
+      ],
+      "source": "电源预算"
+    },
+    {
+      "id": "EMC-1",
+      "group": "EMC",
+      "name": "腔体最低谐振频率",
+      "formula": "f101 = c/2·√((1/a)²+(1/b)²)",
+      "substitution": "2.912 GHz",
+      "value": 2.9115,
+      "unit": "GHz",
+      "limit": "≥ 2.4 GHz（避开 WiFi 基频）",
+      "status": "pass",
+      "severity": "soft",
+      "assumptions": [
+        "矩形腔近似；内部电池/中框会改变模态",
+        "若低于 2.4 GHz，需加吸波或改腔"
+      ],
+      "source": "腔模公式"
+    },
+    {
+      "id": "EMC-2",
+      "group": "EMC",
+      "name": "0.3 mm 合缝在 2.4 GHz 的屏蔽效能",
+      "formula": "SE = 20log10(λ/2l)",
+      "substitution": "20log10(0.125/0.0006)",
+      "value": 46.3694,
+      "unit": "dB",
+      "limit": "≥ 30 dB",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "单缝、远场、无衬垫；加导电泡棉后按 40 dB 计",
+        "未做近场与多缝叠加"
+      ],
+      "source": "缝隙屏蔽公式"
+    },
+    {
+      "id": "EMC-3",
+      "group": "EMC",
+      "name": "60 GHz 感知与 WiFi 的频率隔离",
+      "formula": "Δf = f60 − f5",
+      "substitution": "60 − 5.8",
+      "value": 54.2,
+      "unit": "GHz",
+      "limit": "≥ 20 GHz（滤波器可实现）",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "频段天然分离；共存主要靠时分与滤波",
+        "未做共存仿真"
+      ],
+      "source": "频段规划"
+    },
+    {
+      "id": "SI-1",
+      "group": "电气",
+      "name": "载板 SI/PI 硬项",
+      "formula": "叠层/阻抗/压降/回流 12 条",
+      "substitution": "12/12",
+      "value": 12,
+      "unit": "条",
+      "limit": "12/12",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "几何 + 闭式解；无 TDR 与实测"
+      ],
+      "source": "pcb/si/si_report.json"
+    },
+    {
+      "id": "SI-2",
+      "group": "电气",
+      "name": "载板布线完整度",
+      "formula": "已布通网络 / 总网络",
+      "substitution": "34/34",
+      "value": 34,
+      "unit": "网",
+      "limit": "100%",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "两层迷宫布线，0 短路 / 0 孤立"
+      ],
+      "source": "pcb_build.json"
+    }
+  ],
+  "summary": {
+    "hard_total": 12,
+    "hard_pass": 12,
+    "soft_total": 3,
+    "soft_pass": 2,
+    "pass": true,
+    "measured": false
+  },
+  "open_items": [
+    "未打样、未上电、未跌落、未进暗室：全部实测为 pending",
+    "上壳 1.2 m 跌落应力为 soft 项：需胶条标定或加 TPU 包边",
+    "量产质量 92 g 依赖镁锂中框与注塑外壳，样件口径 118 g 仅作结构验证"
+  ]
+}

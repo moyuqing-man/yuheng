@@ -1,0 +1,296 @@
+{
+  "schema": "designchain/gaps@1",
+  "generated_at": "2026-12-14T23:52:09+08:00",
+  "spec": "C:\\Users\\29427\\Desktop\\参赛作品\\spec\\luma\\spec.v1.json",
+  "spec_sha256": "2180c4bde910fd2c8785bf9c7d4a8d66f32a6bb4c459bc437bac1e543122699d",
+  "gaps": [
+    {
+      "id": "PRD-14",
+      "title": "技术前置与 TRL 分层",
+      "level": 2,
+      "kind": "requirement",
+      "owner": "产品 / 系统架构",
+      "criteria": "TRL 表逐项写清「依赖什么科技 / 当前 TRL / 量产门槛 / 降级路线」，并与 BOM 的外购件一一对应",
+      "gate": "G8",
+      "status": "partial",
+      "evidence": [
+        "output/luma-full/docs/TECH_READINESS.md",
+        "output/luma-full/docs/BOM.csv"
+      ],
+      "note": "三项关键器件都只有外购/待成熟定义，没有实测参数。"
+    },
+    {
+      "id": "PRD-141",
+      "title": "3nm 异构 AI SoC（45 TOPS @ 8 W）",
+      "level": 3,
+      "kind": "requirement",
+      "owner": "计算平台",
+      "criteria": "给出 TDP、NPU 算力、内存带宽、封装尺寸与降级方案（4nm + 云端分流），并标 TRL",
+      "gate": "G8 / G11",
+      "status": "open",
+      "evidence": [
+        "output/luma-full/docs/TECH_READINESS.md"
+      ],
+      "note": "3nm SoC 为 TRL 6 工程样片；本包只定义接口与包络。"
+    },
+    {
+      "id": "PRD-142",
+      "title": "固态电池 4800 mAh（1S）",
+      "level": 3,
+      "kind": "requirement",
+      "owner": "电池 / 电源",
+      "criteria": "给出能量密度、循环寿命、膨胀率、低温放电与半固态降级方案，并标 TRL",
+      "gate": "G8 / G11",
+      "status": "open",
+      "evidence": [
+        "output/luma-full/docs/TECH_READINESS.md",
+        "output/luma-full/docs/sim/SIM_LUMA.md"
+      ],
+      "note": "固态电芯为 TRL 5 A 样；续航按名义容量估算，未实测。"
+    },
+    {
+      "id": "PRD-143",
+      "title": "2.1 英寸环形 microLED 光带",
+      "level": 3,
+      "kind": "requirement",
+      "owner": "显示",
+      "criteria": "给出亮度、像素密度、功耗、寿命与 AMOLED 降级方案，并标 TRL",
+      "gate": "G8 / G11",
+      "status": "open",
+      "evidence": [
+        "output/luma-full/docs/TECH_READINESS.md"
+      ],
+      "note": "microLED 光带为 TRL 6 小批样品；本包只定义包络与压圈间隙。"
+    },
+    {
+      "id": "STR-14",
+      "title": "仿真与校核",
+      "level": 2,
+      "kind": "structure",
+      "owner": "仿真负责人（结构/热/电磁/声学）",
+      "criteria": "四类专项各有一份可复算报告（公式 + 代入值 + 阈值）；未做的求解器能力逐条写明",
+      "gate": "G11",
+      "status": "partial",
+      "evidence": [
+        "work/luma/sim/sim_luma_report.json",
+        "output/luma-full/docs/sim/SIM_LUMA.md"
+      ],
+      "note": "本回合做热 / 跌落 / 电池 / 腔体 EMC 四类解析估算；声学与三维 FE 明确未做。"
+    },
+    {
+      "id": "STR-141",
+      "title": "结构有限元",
+      "level": 3,
+      "kind": "structure",
+      "owner": "结构仿真",
+      "criteria": "板弯曲与跌落冲击用闭式解给出应力与挠度，并与简支/悬臂边界对照；三维实体 FE 明确列为未做",
+      "gate": "G11",
+      "status": "partial",
+      "evidence": [
+        "work/luma/sim/sim_luma_report.json"
+      ],
+      "note": "闭式解 + 解析估算，不是三维实体有限元。"
+    },
+    {
+      "id": "STR-142",
+      "title": "热仿真",
+      "level": 3,
+      "kind": "structure",
+      "owner": "热设计",
+      "criteria": "集总热阻给出 SoC 结温与外壳温度，并写清自然对流与人体握持假设；热-电耦合未做时必须标注",
+      "gate": "G11",
+      "status": "partial",
+      "evidence": [
+        "work/luma/sim/sim_luma_report.json"
+      ],
+      "note": "结温按 3.5 W 稳态估算，未回灌器件参数。"
+    },
+    {
+      "id": "STR-143",
+      "title": "电磁兼容仿真",
+      "level": 3,
+      "kind": "structure",
+      "owner": "EMC",
+      "criteria": "腔模、孔径屏蔽、60 GHz 与 WiFi 共存估算有算例与限值比对；必须 measured=false",
+      "gate": "G11",
+      "status": "partial",
+      "evidence": [
+        "work/luma/sim/sim_luma_report.json",
+        "output/luma-full/docs/sim/EMC.md"
+      ],
+      "note": "腔模与孔径估算；无暗室实测。"
+    },
+    {
+      "id": "STR-144",
+      "title": "声学仿真",
+      "level": 3,
+      "kind": "structure",
+      "owner": "声学",
+      "criteria": "四麦阵列远场拾音与定向扬声器有算例或实测；未做时明确标 gap",
+      "gate": "G11",
+      "status": "open",
+      "evidence": [
+        "output/luma-full/docs/sim/SIM_LUMA.md"
+      ],
+      "note": "声学仿真本回合未做；只给指标与验收方法。"
+    },
+    {
+      "id": "MFG-14",
+      "title": "量产与成本",
+      "level": 2,
+      "kind": "manufacturing",
+      "owner": "工艺 / 供应链",
+      "criteria": "DFM 规则表给出违规数与成本量级，并标 unquoted=true；模具与产线只到方案层时逐项列出",
+      "gate": "G11",
+      "status": "partial",
+      "evidence": [
+        "work/luma/sim/dfm_report.json",
+        "output/luma-full/docs/sim/DFM.md"
+      ],
+      "note": "成本为规则表量级值，未询价；注塑模具未出图。"
+    },
+    {
+      "id": "MFG-141",
+      "title": "BOM 成本与模具",
+      "level": 3,
+      "kind": "manufacturing",
+      "owner": "工艺 / 合规",
+      "criteria": "注塑模具、SMT 产线、无线电型号核准、固态电池运输四条路径各写清文件、责任方与未完成项",
+      "gate": "G11 / G12",
+      "status": "open",
+      "evidence": [
+        "output/luma-full/docs/COMPLIANCE.md"
+      ],
+      "note": "四条路径都只有清单，无送测与报价记录。"
+    },
+    {
+      "id": "TST-11",
+      "title": "机械测试",
+      "level": 2,
+      "kind": "test",
+      "owner": "硬件测试",
+      "criteria": "跌落、按压、插拔三项有判据与记录表；实物未执行时状态只能是 pending",
+      "gate": "G12",
+      "status": "partial",
+      "evidence": [
+        "output/luma-full/test/fai_template.csv"
+      ],
+      "note": "FAI 模板已出，实测值留空。"
+    },
+    {
+      "id": "TST-111",
+      "title": "1.2 m 六面跌落",
+      "level": 3,
+      "kind": "test",
+      "owner": "可靠性测试",
+      "criteria": "1.2 m 六面跌落有解析估算与判据；跌落台实测未做时必须写 pending",
+      "gate": "G11",
+      "status": "partial",
+      "evidence": [
+        "work/luma/sim/sim_luma_report.json"
+      ],
+      "note": "解析估算；无跌落台。"
+    },
+    {
+      "id": "TST-12",
+      "title": "电气测试",
+      "level": 2,
+      "kind": "test",
+      "owner": "硬件测试",
+      "criteria": "上电、纹波、压降、SI 四项有判据；示波器波形未采集时必须写 pending",
+      "gate": "G10 / G12",
+      "status": "partial",
+      "evidence": [
+        "work/luma/pcb/si/si_report.json",
+        "output/luma-full/test/pcb_test.json"
+      ],
+      "note": "SI 为几何/闭式解计算；未打样、未上电。"
+    },
+    {
+      "id": "TST-121",
+      "title": "上电与纹波",
+      "level": 3,
+      "kind": "test",
+      "owner": "硬件测试",
+      "criteria": "5 V 纹波 ≤30 mV、3.3 V ≤15 mV，20 MHz 带宽记录并留波形截图",
+      "gate": "G12",
+      "status": "open",
+      "evidence": [
+        "output/luma-full/docs/PCB_TEST.md"
+      ],
+      "note": "只给测试规程与阈值，未执行。"
+    },
+    {
+      "id": "TST-13",
+      "title": "环境与可靠性",
+      "level": 2,
+      "kind": "test",
+      "owner": "可靠性",
+      "criteria": "高低温循环、湿热、寿命各有判据与记录表；无实测时标 no_data",
+      "gate": "G12",
+      "status": "open",
+      "evidence": [
+        "output/luma-full/docs/COMPLIANCE.md"
+      ],
+      "note": "无环境试验箱。"
+    },
+    {
+      "id": "TST-131",
+      "title": "高低温循环",
+      "level": 3,
+      "kind": "test",
+      "owner": "可靠性",
+      "criteria": "-10~45 ℃ 循环 20 次后光带无坏点、压圈间隙仍在 0.05–0.25 mm",
+      "gate": "G12",
+      "status": "open",
+      "evidence": [
+        "output/luma-full/docs/COMPLIANCE.md"
+      ],
+      "note": "只给判据，未执行。"
+    },
+    {
+      "id": "TST-14",
+      "title": "合规认证",
+      "level": 2,
+      "kind": "test",
+      "owner": "合规",
+      "criteria": "CE/FCC/3C、无线型号核准、固态电池运输各有标准号与送测路径；未取得写“未认证”",
+      "gate": "G12",
+      "status": "open",
+      "evidence": [
+        "output/luma-full/docs/COMPLIANCE.md"
+      ],
+      "note": "全部 path_only，certified=0。"
+    },
+    {
+      "id": "TST-141",
+      "title": "无线与电池认证",
+      "level": 3,
+      "kind": "test",
+      "owner": "合规",
+      "criteria": "WiFi/BT/UWB/60 GHz 与 1S 固态电池的适用标准、测试项与责任方逐项列出",
+      "gate": "G12",
+      "status": "open",
+      "evidence": [
+        "output/luma-full/docs/COMPLIANCE.md"
+      ],
+      "note": "未送测。"
+    }
+  ],
+  "summary": {
+    "total": 19,
+    "with_owner": 19,
+    "with_criteria": 19,
+    "with_gate": 19,
+    "closed": 0,
+    "partial": 9,
+    "open": 10,
+    "errors": [],
+    "pass": true
+  },
+  "status_legend": {
+    "closed": "有产物且判据全过",
+    "partial": "有产物/判据但只覆盖一部分",
+    "open": "只有判据或方案，无可判产物"
+  }
+}

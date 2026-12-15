@@ -1,0 +1,50 @@
+{
+  "schema": "productchain/domain@1",
+  "id": "handheld",
+  "label": "掌上终端",
+  "note": "掌上/穿戴类手持终端：没有旋翼与气动，判据是热、跌落、电池、腔模屏蔽与载板 SI；结构板条弯曲代替机臂悬臂梁。",
+  "sim": {
+    "primary": {
+      "script": "sim_luma.py",
+      "report": "sim_luma_report.json",
+      "args": ["--nominal", "{nominal}", "--pcb", "{pcb}", "--print", "{print}",
+               "--si", "{si}", "--out", "{sim_dir}"],
+      "md": "SIM_LUMA.md"
+    },
+    "extras": [
+      {"key": "dfm", "script": "sim_dfm.py", "report": "dfm_report.json",
+       "args": ["--nominal", "{nominal}", "--pcb", "{pcb}", "--out", "{sim_dir}"]},
+      {"key": "loop_spice", "script": "sim_loop_spice.py", "report": "loop_spice_report.json",
+       "args": ["--nominal", "{nominal}", "--pcb", "{pcb}", "--out", "{sim_dir}"]},
+      {"key": "timing", "script": "sim_timing.py", "report": "timing_report.json",
+       "args": ["--nominal", "{nominal}", "--pcb", "{pcb}", "--out", "{sim_dir}"]},
+      {"key": "mold", "script": "sim_mold.py", "report": "mold_report.json",
+       "args": ["--print", "{print}", "--part", "shell_bottom", "--out", "{sim_dir}"]}
+    ],
+    "xcheck": {
+      "script": "sim_ngspice_xcheck.py",
+      "report": "ngspice_xcheck.json",
+      "args": ["--loop", "{sim_dir}/loop_spice_report.json", "--out", "{sim_dir}/ngspice_xcheck.json"],
+      "blocked_status": "blocked"
+    },
+    "merge": {
+      "script": "sim_merge.py",
+      "primary": "sim_luma_report.json",
+      "require_all": false,
+      "title": "仿真与工程分析（合并版 · 掌上终端域）"
+    },
+    "metrics": {
+      "mass_g": "sim.derived.mass_g",
+      "mass_prod_g": "sim.derived.mass_prod_g",
+      "tj_c": "sim.derived.tj_c",
+      "skin_c": "sim.derived.skin_c",
+      "impact_n": "sim.derived.impact_n",
+      "frame_sf": "sim.derived.frame_sf",
+      "endurance_h": "sim.derived.endurance_h",
+      "standby_d": "sim.derived.standby_d",
+      "charge_min": "sim.derived.charge_min",
+      "f101_ghz": "sim.derived.f101_ghz",
+      "se_db": "sim.derived.se_db"
+    }
+  }
+}

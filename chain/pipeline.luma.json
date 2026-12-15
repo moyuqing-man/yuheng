@@ -1,0 +1,38 @@
+{
+  "schema": "designchain/pipeline@1",
+  "name": "luma-one-command",
+  "note": "LUMA One 的一条命令复跑：与 Atlas-4 共用同一套 G8–G13 骨架，只换产品档案（profile / netlist / domain / spec builder）。写 luma_chk 而不是 luma，避免覆盖已交付的 LUMA 产物。",
+  "interpreter": "auto",
+  "paths": {
+    "work": "work/luma_chk",
+    "gates": "deliverables/luma-chk/gates",
+    "onecmd_md": ["output/luma-chk/docs/ONECMD.md", "docs/luma_chk/ONECMD.md"]
+  },
+  "steps": [
+    {
+      "id": "product",
+      "name": "产品落地 G8–G13（LUMA One 掌上共生 AI 终端）",
+      "script": ".trae/skills/product-chain/scripts/chain.py",
+      "args": [
+        "--project", "work/luma/project.json",
+        "--brief", "work/luma/brief.md",
+        "--flow", "work/luma/evidence/flow_handwritten.md",
+        "--run", "work/luma_chk",
+        "--spec-repo", "spec/luma_chk",
+        "--docs", "docs/luma_chk",
+        "--out", "deliverables/luma-chk",
+        "--package", "output/luma-chk",
+        "--name", "LUMA One 掌上共生 AI 终端",
+        "--goal", "把一份设计稿与文字要求编译成可制造、可验收、可改版的概念工程资产",
+        "--users", "移动办公者,现场工程师",
+        "--sku", "luma",
+        "--tag", "v1"
+      ],
+      "env": {
+        "PRODUCTCHAIN_PROFILE": "work/luma/profile.json"
+      },
+      "artifacts": ["deliverables/luma-chk/chain_report.json",
+                    "deliverables/luma-chk/gates/index.json"]
+    }
+  ]
+}

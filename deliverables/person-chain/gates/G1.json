@@ -1,0 +1,101 @@
+{
+  "schema": "designchain/gate@1",
+  "gate": "G1",
+  "name": "结构线稿与主体掩码",
+  "pass": true,
+  "status": "pass",
+  "severity": "hard",
+  "rule_set": "lineart-output/abstract_report@covers>=0.95,long_line>=0.75",
+  "stats": {
+    "abstract_pass": true,
+    "checks": {
+      "silhouette_recall": {
+        "value": 1.0,
+        "threshold": 0.95,
+        "pass": true
+      },
+      "ink_density": {
+        "value": 0.0302,
+        "threshold": [
+          0.003,
+          0.15
+        ],
+        "pass": true
+      },
+      "long_line_ratio": {
+        "value": 0.8187,
+        "threshold": 0.75,
+        "pass": true
+      }
+    },
+    "mask": {
+      "source": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\person\\lineart\\01_original_subject.png",
+      "size": {
+        "width": 1680,
+        "height": 2090
+      },
+      "coverage": 0.52,
+      "valid": true,
+      "notes": [
+        "窗口框不足，改用多档内缩框 GrabCut 试分割",
+        "内缩 0.01: 覆盖=0.517 墨线召回=0.988",
+        "内缩 0.02: 覆盖=0.503 墨线召回=0.985",
+        "内缩 0.04: 覆盖=0.413 墨线召回=0.977",
+        "内缩 0.06: 覆盖=0.407 墨线召回=0.935",
+        "内缩 0.08: 覆盖=0.399 墨线召回=0.863",
+        "边缘补全掩码: 1816196 -> 1825796 px"
+      ]
+    },
+    "lineart_stats": {
+      "source": "c:\\Users\\29427\\Desktop\\参赛作品\\runs\\person\\source.jpg",
+      "size": {
+        "width": 1680,
+        "height": 2090
+      },
+      "crop": [
+        0,
+        65,
+        1680,
+        2155
+      ],
+      "detail": "high",
+      "preset": {
+        "sigmas": [
+          0.55,
+          1.25
+        ],
+        "k": 1.7,
+        "tau": 0.965,
+        "eps": 0.01,
+        "phi": 34.0,
+        "adaptive_block": 31,
+        "adaptive_c": 25.0,
+        "min_area": 2,
+        "bilateral": [
+          5,
+          22,
+          22
+        ],
+        "canny": [
+          45,
+          130
+        ]
+      },
+      "ink_pixels": 135228,
+      "ink_density": 0.0385,
+      "edge_recall": 0.9801,
+      "outside_residue": 0.0,
+      "notes": [
+        "按墨线紧裁: 1680x2090"
+      ]
+    }
+  },
+  "violations": [],
+  "artifacts": [
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\person\\lineart\\01_original_subject.png",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\person\\lineart\\02_lineart.png",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\person\\lineart\\02c_lineart_abstract.png",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\person\\lineart\\02_mask.png"
+  ],
+  "checked_at": "2026-12-07T13:30:27+08:00"
+}

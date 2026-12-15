@@ -1,0 +1,22 @@
+{
+  "lock_version": "1.0",
+  "versions": [
+    {
+      "tag": "v1",
+      "file": "spec.v1.json",
+      "sha256": "9359a29cfaf6efcb20c206d794b16c041b2c2a6170b1929a748eb8ca4e4efa54",
+      "created_at": "2026-12-08T12:24:52+08:00",
+      "cr": null,
+      "note": "impl-spec 首版：外观拆解 + 文字要求 + 手绘流程"
+    },
+    {
+      "tag": "v2",
+      "file": "spec.v2.json",
+      "sha256": "83c6a890d3fb72e540bdb10acf40bf93dbbf32edcd2981334751b4955ad6e740",
+      "created_at": "2026-12-10T17:42:36+08:00",
+      "cr": "CR-001",
+      "note": "G7 闭合：固件引脚映射/接线/主机测试/功能测试契约"
+    }
+  ],
+  "head": "v2"
+}

@@ -1,0 +1,37 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: cargo test (daemon)
+        working-directory: tuzhu-daemon
+        run: cargo test --locked
+
+      - name: frontend js syntax
+        shell: pwsh
+        run: |
+          $t = Get-Content ui\app\index.html -Raw
+          $i = $t.IndexOf('<script>')
+          $j = $t.IndexOf('</script>')
+          if ($i -lt 0 -or $j -le $i) { throw "index.html 里找不到 <script> 段" }
+          Set-Content -Path "$env:TEMP\app.js" -Value $t.Substring($i + 8, $j - $i - 8) -Encoding UTF8
+          node --check "$env:TEMP\app.js"
+
+      - name: data contracts (optional, needs demo data)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $exe = "tuzhu-daemon\target\debug\tuzhu.exe"
+          if (-not (Test-Path $exe)) { Write-Host "skip: no exe"; exit 0 }
+          & $exe tool gates.open | Out-Null
+          & $exe tool gate.brief | Out-Null
+          & $exe tool sim.list | Out-Null

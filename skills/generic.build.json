@@ -1,0 +1,21 @@
+{
+  "schema": "tuzhu/skill@1",
+  "id": "generic.build",
+  "name": "造一个交付包",
+  "version": "0.1.0",
+  "domain": "generic",
+  "summary": "起链路 → 看运行态 → 出交付包，产物落在指定 runs 目录",
+  "when": "用户说「做一个 / 出一版交付包 / 把方案落地」时",
+  "inputs": [
+    { "name": "mode", "type": "string", "required": false, "default": "all", "desc": "audit 只跑只读审计；all 跑全链" },
+    { "name": "run", "type": "string", "required": false, "default": "runs/build", "desc": "运行目录" }
+  ],
+  "steps": [
+    { "id": "doctor", "tool": "env.doctor", "args": {}, "desc": "先确认 Python / 脚本 / 报告是否就位" },
+    { "id": "run", "tool": "chain.run", "args": { "mode": "${mode}", "run": "${run}" }, "desc": "起链路（后台）" },
+    { "id": "state", "tool": "chain.state", "args": { "run": "${run}" }, "desc": "读当前运行态" }
+  ],
+  "expects": [],
+  "gates": ["G0", "G7", "G13"],
+  "hint": "说清链路是否已起、跑到哪一步、产物在哪；没跑完不许说完成"
+}

@@ -1,0 +1,2716 @@
+{
+  "schema": "designchain/project@1",
+  "project_id": "drone",
+  "generated_at": "2026-12-12T23:48:09+08:00",
+  "subject": {
+    "id": "drone",
+    "name": "四旋翼无人机",
+    "type": "artifact",
+    "taxonomy": {
+      "1": "模块",
+      "2": "子模块",
+      "3": "零件"
+    },
+    "source_run": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone",
+    "source_image": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\00_selected_frame.jpg",
+    "lineart_image": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\lineart\\02c_lineart_abstract.png",
+    "mask_image": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\lineart\\02_mask.png",
+    "image_size": [
+      1851,
+      1202
+    ]
+  },
+  "id_rules": {
+    "uid": "{project_id}/{part_id}",
+    "artifact_prefix": "M（模块→子模块→零件）",
+    "creature_prefix": "O（器官→器官内结构→可建模基元）",
+    "derived_prefix": "B（3D 合成的基体，不属于上游标注）"
+  },
+  "source_priority": [
+    "annotations.<field>：声明值（人工/AI 判断），保留原值",
+    "geometry.<field>：拟合值（脚本），旋转矩形用 size+angle 表达",
+    "asset.<field>：渲染值（脚本），材质基色可能与分析色不同角色",
+    "selfcheck.<field>：判定值（脚本），唯一是否通过的依据",
+    "冲突不覆盖，写入 parts[].conflicts 与 gates.G4.stats"
+  ],
+  "parts": [
+    {
+      "uid": "drone/M1",
+      "id": "M1",
+      "level": 1,
+      "parent": null,
+      "label": "机身",
+      "function": "承载电池、飞控与载荷",
+      "bbox_norm": [
+        0.21,
+        0.18,
+        0.59,
+        0.45
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#D3D3D3",
+        "report_family": "neutral",
+        "asset_material_hex": "#C8C8C8",
+        "asset_material_name": "mat_机身"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          934.5,
+          486.0
+        ],
+        "size_oriented_px": [
+          540.0,
+          1091.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          1091.0,
+          540.0
+        ],
+        "delta_norm": [
+          0.0001,
+          0.0007,
+          0.0006,
+          0.0007
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 13434,
+        "manifold_ratio": 0.9379,
+        "sockets": 0,
+        "tags": [
+          "decal",
+          "artifact",
+          "L1"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M1.1",
+      "id": "M1.1",
+      "level": 2,
+      "parent": "M1",
+      "label": "上壳",
+      "function": "保护内部电控",
+      "bbox_norm": [
+        0.28,
+        0.18,
+        0.44,
+        0.22
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#EBEBEB",
+        "report_family": "neutral",
+        "asset_material_hex": "#E6E6E6",
+        "asset_material_name": "mat_上壳"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          925.0,
+          348.0
+        ],
+        "size_oriented_px": [
+          264.0,
+          814.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          814.0,
+          264.0
+        ],
+        "delta_norm": [
+          0.0003,
+          0.0005,
+          0.0002,
+          0.0004
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 408,
+        "manifold_ratio": 0.7288,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M1.2",
+      "id": "M1.2",
+      "level": 2,
+      "parent": "M1",
+      "label": "底部电池仓",
+      "function": "固定电池与散热",
+      "bbox_norm": [
+        0.36,
+        0.5,
+        0.28,
+        0.12
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#D7D7D7",
+        "report_family": "neutral",
+        "asset_material_hex": "#D0D0D0",
+        "asset_material_name": "mat_底部电池仓"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          925.0,
+          672.5
+        ],
+        "size_oriented_px": [
+          143.0,
+          518.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          518.0,
+          143.0
+        ],
+        "delta_norm": [
+          0.0003,
+          0.0005,
+          0.0002,
+          0.001
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 4075,
+        "manifold_ratio": 0.9411,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M1.2.1",
+      "id": "M1.2.1",
+      "level": 3,
+      "parent": "M1.2",
+      "label": "电池仓长方体",
+      "function": "可建模基元",
+      "bbox_norm": [
+        0.5327,
+        0.5,
+        0.0805,
+        0.119
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#D8D8D8",
+        "report_family": "neutral",
+        "asset_material_hex": "#545454",
+        "asset_material_name": "mat_电池仓长方体"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          1060.0,
+          672.0
+        ],
+        "size_oriented_px": [
+          142.0,
+          148.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          148.0,
+          142.0
+        ],
+        "delta_norm": [
+          0.0003,
+          0.0004,
+          0.0005,
+          0.0009
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 1164,
+        "manifold_ratio": 0.925,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L3"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M2",
+      "id": "M2",
+      "level": 1,
+      "parent": null,
+      "label": "机臂",
+      "function": "连接机身与动力单元",
+      "bbox_norm": [
+        0.1,
+        0.17,
+        0.78,
+        0.42
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#DEDEDE",
+        "report_family": "neutral",
+        "asset_material_hex": "#BEBEBE",
+        "asset_material_name": "mat_机臂"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          906.5,
+          456.0
+        ],
+        "size_oriented_px": [
+          504.0,
+          1443.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          1443.0,
+          504.0
+        ],
+        "delta_norm": [
+          0.0003,
+          0.0006,
+          0.0004,
+          0.0007
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 16046,
+        "manifold_ratio": 0.9357,
+        "sockets": 0,
+        "tags": [
+          "decal",
+          "artifact",
+          "L1"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M2.1",
+      "id": "M2.1",
+      "level": 2,
+      "parent": "M2",
+      "label": "左机臂",
+      "function": "支撑左电机",
+      "bbox_norm": [
+        0.13,
+        0.37,
+        0.17,
+        0.09
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#333332",
+        "report_family": "neutral",
+        "asset_material_hex": "#4D4D4D",
+        "asset_material_name": "mat_左机臂"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          397.5,
+          498.5
+        ],
+        "size_oriented_px": [
+          107.0,
+          313.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          313.0,
+          107.0
+        ],
+        "delta_norm": [
+          0.0003,
+          0.0003,
+          0.0009,
+          0.001
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 833,
+        "manifold_ratio": 0.8348,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M2.2",
+      "id": "M2.2",
+      "level": 2,
+      "parent": "M2",
+      "label": "右机臂",
+      "function": "支撑右电机",
+      "bbox_norm": [
+        0.7,
+        0.27,
+        0.14,
+        0.12
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#E6E6E6",
+        "report_family": "neutral",
+        "asset_material_hex": "#555554",
+        "asset_material_name": "mat_右机臂"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          1425.0,
+          396.5
+        ],
+        "size_oriented_px": [
+          143.0,
+          258.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          258.0,
+          143.0
+        ],
+        "delta_norm": [
+          0.0001,
+          0.0001,
+          0.0006,
+          0.001
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 585,
+        "manifold_ratio": 0.8111,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M2.3",
+      "id": "M2.3",
+      "level": 2,
+      "parent": "M2",
+      "label": "后机臂",
+      "function": "支撑上电机",
+      "bbox_norm": [
+        0.4,
+        0.17,
+        0.13,
+        0.12
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#E9E9E9",
+        "report_family": "neutral",
+        "asset_material_hex": "#E4E3E3",
+        "asset_material_name": "mat_后机臂"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          860.0,
+          276.0
+        ],
+        "size_oriented_px": [
+          144.0,
+          240.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          240.0,
+          144.0
+        ],
+        "delta_norm": [
+          0.0004,
+          0.0004,
+          0.0003,
+          0.0002
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 437,
+        "manifold_ratio": 0.741,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M2.4",
+      "id": "M2.4",
+      "level": 2,
+      "parent": "M2",
+      "label": "前机臂",
+      "function": "支撑下电机",
+      "bbox_norm": [
+        0.45,
+        0.45,
+        0.2,
+        0.14
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#E0E0E0",
+        "report_family": "neutral",
+        "asset_material_hex": "#D9D9D9",
+        "asset_material_name": "mat_前机臂"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          1017.5,
+          624.5
+        ],
+        "size_oriented_px": [
+          167.0,
+          369.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          369.0,
+          167.0
+        ],
+        "delta_norm": [
+          0.0003,
+          0.0004,
+          0.0006,
+          0.0011
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 2402,
+        "manifold_ratio": 0.8913,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M2.1.1",
+      "id": "M2.1.1",
+      "level": 3,
+      "parent": "M2.1",
+      "label": "左机臂长方体",
+      "function": "可建模基元",
+      "bbox_norm": [
+        0.1086,
+        0.3769,
+        0.0805,
+        0.1073
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#40403F",
+        "report_family": "neutral",
+        "asset_material_hex": "#444443",
+        "asset_material_name": "mat_左机臂长方体"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          275.0,
+          517.0
+        ],
+        "size_oriented_px": [
+          128.0,
+          148.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          148.0,
+          128.0
+        ],
+        "delta_norm": [
+          0.0003,
+          0.0004,
+          0.0005,
+          0.0008
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 1379,
+        "manifold_ratio": 0.9441,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L3"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M3",
+      "id": "M3",
+      "level": 1,
+      "parent": null,
+      "label": "动力单元",
+      "function": "提供升力与姿态控制",
+      "bbox_norm": [
+        0.03,
+        0.02,
+        0.94,
+        0.56
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#DEDEDE",
+        "report_family": "neutral",
+        "asset_material_hex": "#B6B6B6",
+        "asset_material_name": "mat_动力单元"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          925.0,
+          360.0
+        ],
+        "size_oriented_px": [
+          672.0,
+          1738.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          1738.0,
+          672.0
+        ],
+        "delta_norm": [
+          0.0003,
+          0.0005,
+          0.001,
+          0.0009
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 20296,
+        "manifold_ratio": 0.9359,
+        "sockets": 0,
+        "tags": [
+          "decal",
+          "artifact",
+          "L1"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M3.1",
+      "id": "M3.1",
+      "level": 2,
+      "parent": "M3",
+      "label": "左电机",
+      "function": "驱动左桨",
+      "bbox_norm": [
+        0.09,
+        0.35,
+        0.06,
+        0.13
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#111112",
+        "report_family": "neutral",
+        "asset_material_hex": "#303030",
+        "asset_material_name": "mat_左电机"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          222.0,
+          498.5
+        ],
+        "size_oriented_px": [
+          155.0,
+          110.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          110.0,
+          155.0
+        ],
+        "delta_norm": [
+          0.0001,
+          0.0003,
+          0.0006,
+          0.001
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 1022,
+        "manifold_ratio": 0.9307,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M3.2",
+      "id": "M3.2",
+      "level": 2,
+      "parent": "M3",
+      "label": "左桨叶",
+      "function": "产生升力",
+      "bbox_norm": [
+        0.03,
+        0.26,
+        0.19,
+        0.22
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#424241",
+        "report_family": "neutral",
+        "asset_material_hex": "#4A4A49",
+        "asset_material_name": "mat_左桨叶"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          231.0,
+          444.5
+        ],
+        "size_oriented_px": [
+          263.0,
+          350.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          350.0,
+          263.0
+        ],
+        "delta_norm": [
+          0.0002,
+          0.0002,
+          0.0009,
+          0.0012
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 2112,
+        "manifold_ratio": 0.9253,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M3.3",
+      "id": "M3.3",
+      "level": 2,
+      "parent": "M3",
+      "label": "右电机",
+      "function": "驱动右桨",
+      "bbox_norm": [
+        0.8,
+        0.24,
+        0.06,
+        0.11
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#313131",
+        "report_family": "neutral",
+        "asset_material_hex": "#313130",
+        "asset_material_name": "mat_右电机"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          1536.0,
+          354.0
+        ],
+        "size_oriented_px": [
+          132.0,
+          110.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          110.0,
+          132.0
+        ],
+        "delta_norm": [
+          0.0002,
+          0.0005,
+          0.0006,
+          0.0002
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 744,
+        "manifold_ratio": 0.9142,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M3.4",
+      "id": "M3.4",
+      "level": 2,
+      "parent": "M3",
+      "label": "右桨叶",
+      "function": "产生升力",
+      "bbox_norm": [
+        0.81,
+        0.19,
+        0.16,
+        0.24
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#2E2F2E",
+        "report_family": "neutral",
+        "asset_material_hex": "#2E2E2E",
+        "asset_material_name": "mat_右桨叶"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          1646.5,
+          372.0
+        ],
+        "size_oriented_px": [
+          288.0,
+          295.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          295.0,
+          288.0
+        ],
+        "delta_norm": [
+          0.0005,
+          0.0005,
+          0.0006,
+          0.0004
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 2183,
+        "manifold_ratio": 0.9393,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M3.5",
+      "id": "M3.5",
+      "level": 2,
+      "parent": "M3",
+      "label": "上电机",
+      "function": "驱动后桨",
+      "bbox_norm": [
+        0.42,
+        0.07,
+        0.05,
+        0.1
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#101010",
+        "report_family": "neutral",
+        "asset_material_hex": "#383938",
+        "asset_material_name": "mat_上电机"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          823.0,
+          143.5
+        ],
+        "size_oriented_px": [
+          119.0,
+          92.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          92.0,
+          119.0
+        ],
+        "delta_norm": [
+          0.0004,
+          0.0006,
+          0.0003,
+          0.001
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 724,
+        "manifold_ratio": 0.9272,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M3.6",
+      "id": "M3.6",
+      "level": 2,
+      "parent": "M3",
+      "label": "上桨叶",
+      "function": "产生升力",
+      "bbox_norm": [
+        0.26,
+        0.02,
+        0.38,
+        0.13
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#151515",
+        "report_family": "neutral",
+        "asset_material_hex": "#2D2F2E",
+        "asset_material_name": "mat_上桨叶"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          832.5,
+          101.5
+        ],
+        "size_oriented_px": [
+          155.0,
+          703.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          703.0,
+          155.0
+        ],
+        "delta_norm": [
+          0.0002,
+          0.0006,
+          0.0002,
+          0.001
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 2910,
+        "manifold_ratio": 0.9276,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M3.1.1",
+      "id": "M3.1.1",
+      "level": 3,
+      "parent": "M3.1",
+      "label": "电机圆柱",
+      "function": "可建模基元",
+      "bbox_norm": [
+        0.09,
+        0.35,
+        0.06,
+        0.13
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#111112",
+        "report_family": "neutral",
+        "asset_material_hex": "#424241",
+        "asset_material_name": "mat_电机圆柱"
+      },
+      "geometry": {
+        "primitive": "ellipse",
+        "center_px": [
+          222.5,
+          498.5
+        ],
+        "size_oriented_px": [
+          155.0,
+          109.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          109.0,
+          155.0
+        ],
+        "delta_norm": [
+          0.0002,
+          0.0003,
+          0.0011,
+          0.001
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 1469,
+        "manifold_ratio": 0.9397,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L3"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M3.2.1",
+      "id": "M3.2.1",
+      "level": 3,
+      "parent": "M3.2",
+      "label": "左桨薄板",
+      "function": "可建模基元",
+      "bbox_norm": [
+        0.0351,
+        0.277,
+        0.1702,
+        0.203
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#414140",
+        "report_family": "neutral",
+        "asset_material_hex": "#818080",
+        "asset_material_name": "mat_左桨薄板"
+      },
+      "geometry": {},
+      "mesh": {
+        "triangles": 3301,
+        "manifold_ratio": 0.9308,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L3"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M4",
+      "id": "M4",
+      "level": 1,
+      "parent": null,
+      "label": "云台相机",
+      "function": "增稳拍摄",
+      "bbox_norm": [
+        0.4,
+        0.65,
+        0.15,
+        0.11
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#A6A6A6",
+        "report_family": "neutral",
+        "asset_material_hex": "#9D9D9D",
+        "asset_material_name": "mat_云台相机"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          878.5,
+          847.0
+        ],
+        "size_oriented_px": [
+          132.0,
+          277.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          277.0,
+          132.0
+        ],
+        "delta_norm": [
+          0.0004,
+          0.0003,
+          0.0004,
+          0.0002
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 2016,
+        "manifold_ratio": 0.9329,
+        "sockets": 0,
+        "tags": [
+          "decal",
+          "artifact",
+          "L1"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M4.1",
+      "id": "M4.1",
+      "level": 2,
+      "parent": "M4",
+      "label": "云台支架",
+      "function": "三轴增稳",
+      "bbox_norm": [
+        0.4,
+        0.55,
+        0.15,
+        0.13
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#E2E2E2",
+        "report_family": "neutral",
+        "asset_material_hex": "#CBCBCB",
+        "asset_material_name": "mat_云台支架"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          878.5,
+          738.5
+        ],
+        "size_oriented_px": [
+          155.0,
+          277.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          277.0,
+          155.0
+        ],
+        "delta_norm": [
+          0.0004,
+          0.0006,
+          0.0004,
+          0.001
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 2725,
+        "manifold_ratio": 0.9497,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M4.2",
+      "id": "M4.2",
+      "level": 2,
+      "parent": "M4",
+      "label": "镜头",
+      "function": "成像",
+      "bbox_norm": [
+        0.44,
+        0.688,
+        0.05,
+        0.062
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#8F8F8F",
+        "report_family": "neutral",
+        "asset_material_hex": "#8B8B8B",
+        "asset_material_name": "mat_镜头"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          860.0,
+          864.0
+        ],
+        "size_oriented_px": [
+          74.0,
+          92.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          92.0,
+          74.0
+        ],
+        "delta_norm": [
+          0.0004,
+          0.0002,
+          0.0003,
+          0.0004
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 462,
+        "manifold_ratio": 0.9038,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M4.2.1",
+      "id": "M4.2.1",
+      "level": 3,
+      "parent": "M4.2",
+      "label": "镜头圆",
+      "function": "可建模基元",
+      "bbox_norm": [
+        0.44,
+        0.688,
+        0.05,
+        0.062
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#1F1F1F",
+        "report_family": "neutral",
+        "asset_material_hex": "#868685",
+        "asset_material_name": "mat_镜头圆"
+      },
+      "geometry": {
+        "primitive": "ellipse",
+        "center_px": [
+          860.0,
+          864.0
+        ],
+        "size_oriented_px": [
+          74.0,
+          92.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          92.0,
+          74.0
+        ],
+        "delta_norm": [
+          0.0004,
+          0.0002,
+          0.0003,
+          0.0004
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 851,
+        "manifold_ratio": 0.9326,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L3"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M5",
+      "id": "M5",
+      "level": 1,
+      "parent": null,
+      "label": "起落架",
+      "function": "起降支撑与缓冲",
+      "bbox_norm": [
+        0.25,
+        0.47,
+        0.42,
+        0.45
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#EAEAEA",
+        "report_family": "neutral",
+        "asset_material_hex": "#D6D6D6",
+        "asset_material_name": "mat_起落架"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          851.0,
+          835.0
+        ],
+        "size_oriented_px": [
+          540.0,
+          776.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          776.0,
+          540.0
+        ],
+        "delta_norm": [
+          0.0002,
+          0.0003,
+          0.0008,
+          0.0007
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 15513,
+        "manifold_ratio": 0.949,
+        "sockets": 0,
+        "tags": [
+          "decal",
+          "artifact",
+          "L1"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M5.1",
+      "id": "M5.1",
+      "level": 2,
+      "parent": "M5",
+      "label": "左起落架",
+      "function": "左侧支撑",
+      "bbox_norm": [
+        0.26,
+        0.48,
+        0.06,
+        0.36
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#EDEDED",
+        "report_family": "neutral",
+        "asset_material_hex": "#E0E0E0",
+        "asset_material_name": "mat_左起落架"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          536.0,
+          793.0
+        ],
+        "size_oriented_px": [
+          432.0,
+          110.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          110.0,
+          432.0
+        ],
+        "delta_norm": [
+          0.0004,
+          0.0003,
+          0.0006,
+          0.0006
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 3054,
+        "manifold_ratio": 0.9519,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M5.2",
+      "id": "M5.2",
+      "level": 2,
+      "parent": "M5",
+      "label": "右起落架",
+      "function": "右侧支撑",
+      "bbox_norm": [
+        0.58,
+        0.47,
+        0.08,
+        0.44
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#E5E5E5",
+        "report_family": "neutral",
+        "asset_material_hex": "#CDCDCD",
+        "asset_material_name": "mat_右起落架"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          1147.5,
+          829.0
+        ],
+        "size_oriented_px": [
+          528.0,
+          147.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          147.0,
+          528.0
+        ],
+        "delta_norm": [
+          0.0001,
+          0.0003,
+          0.0006,
+          0.0007
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 1224,
+        "manifold_ratio": 0.8115,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M5.3",
+      "id": "M5.3",
+      "level": 2,
+      "parent": "M5",
+      "label": "左脚垫",
+      "function": "缓冲与防滑",
+      "bbox_norm": [
+        0.26,
+        0.8,
+        0.08,
+        0.04
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#B2B2B2",
+        "report_family": "neutral",
+        "asset_material_hex": "#ADADAD",
+        "asset_material_name": "mat_左脚垫"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          554.5,
+          985.5
+        ],
+        "size_oriented_px": [
+          47.0,
+          147.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          147.0,
+          47.0
+        ],
+        "delta_norm": [
+          0.0004,
+          0.0001,
+          0.0006,
+          0.0009
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": 75,
+        "manifold_ratio": 0.6917,
+        "sockets": 1,
+        "tags": [
+          "decal",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/M5.4",
+      "id": "M5.4",
+      "level": 2,
+      "parent": "M5",
+      "label": "右脚垫",
+      "function": "缓冲与防滑",
+      "bbox_norm": [
+        0.59,
+        0.87,
+        0.1,
+        0.04
+      ],
+      "visibility": "visible",
+      "inference": "front_view",
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": "#E4E4E4",
+        "report_family": "neutral",
+        "asset_material_hex": "#E6E6E6",
+        "asset_material_name": "mat_右脚垫"
+      },
+      "geometry": {
+        "primitive": "box",
+        "center_px": [
+          1184.0,
+          1069.5
+        ],
+        "size_oriented_px": [
+          47.0,
+          184.0
+        ],
+        "angle_deg": -90.0,
+        "axis_extent_px": [
+          184.0,
+          47.0
+        ],
+        "delta_norm": [
+          0.0003,
+          0.0002,
+          0.0006,
+          0.0009
+        ],
+        "aligned": true,
+        "raw_swapped": true
+      },
+      "mesh": {
+        "triangles": null,
+        "manifold_ratio": null,
+        "sockets": 0,
+        "tags": [
+          "shell_empty",
+          "artifact",
+          "L2"
+        ]
+      },
+      "status": "declared",
+      "derived": false
+    },
+    {
+      "uid": "drone/B0",
+      "id": "B0",
+      "level": 0,
+      "parent": null,
+      "label": "主体基体",
+      "function": "3D 阶段合成的基体 / 派生件",
+      "bbox_norm": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ],
+      "visibility": "visible",
+      "inference": null,
+      "confidence": 1.0,
+      "hypothesis": false,
+      "color": {
+        "report_hex": null,
+        "report_family": null,
+        "asset_material_hex": "#C1C1C1",
+        "asset_material_name": "mat_base_body"
+      },
+      "geometry": {},
+      "mesh": {
+        "triangles": 71372,
+        "manifold_ratio": 1.0,
+        "sockets": 0,
+        "tags": [
+          "base",
+          "relief",
+          "solid",
+          "artifact"
+        ]
+      },
+      "status": "derived",
+      "derived": true
+    }
+  ],
+  "geometry_contract": [
+    {
+      "id": "M1",
+      "primitive": "box",
+      "center_px": [
+        934.5,
+        486.0
+      ],
+      "size_oriented_px": [
+        540.0,
+        1091.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        1091.0,
+        540.0
+      ],
+      "delta_norm": [
+        0.0001,
+        0.0007,
+        0.0006,
+        0.0007
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M1.1",
+      "primitive": "box",
+      "center_px": [
+        925.0,
+        348.0
+      ],
+      "size_oriented_px": [
+        264.0,
+        814.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        814.0,
+        264.0
+      ],
+      "delta_norm": [
+        0.0003,
+        0.0005,
+        0.0002,
+        0.0004
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M1.2",
+      "primitive": "box",
+      "center_px": [
+        925.0,
+        672.5
+      ],
+      "size_oriented_px": [
+        143.0,
+        518.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        518.0,
+        143.0
+      ],
+      "delta_norm": [
+        0.0003,
+        0.0005,
+        0.0002,
+        0.001
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M1.2.1",
+      "primitive": "box",
+      "center_px": [
+        1060.0,
+        672.0
+      ],
+      "size_oriented_px": [
+        142.0,
+        148.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        148.0,
+        142.0
+      ],
+      "delta_norm": [
+        0.0003,
+        0.0004,
+        0.0005,
+        0.0009
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M2",
+      "primitive": "box",
+      "center_px": [
+        906.5,
+        456.0
+      ],
+      "size_oriented_px": [
+        504.0,
+        1443.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        1443.0,
+        504.0
+      ],
+      "delta_norm": [
+        0.0003,
+        0.0006,
+        0.0004,
+        0.0007
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M2.1",
+      "primitive": "box",
+      "center_px": [
+        397.5,
+        498.5
+      ],
+      "size_oriented_px": [
+        107.0,
+        313.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        313.0,
+        107.0
+      ],
+      "delta_norm": [
+        0.0003,
+        0.0003,
+        0.0009,
+        0.001
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M2.2",
+      "primitive": "box",
+      "center_px": [
+        1425.0,
+        396.5
+      ],
+      "size_oriented_px": [
+        143.0,
+        258.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        258.0,
+        143.0
+      ],
+      "delta_norm": [
+        0.0001,
+        0.0001,
+        0.0006,
+        0.001
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M2.3",
+      "primitive": "box",
+      "center_px": [
+        860.0,
+        276.0
+      ],
+      "size_oriented_px": [
+        144.0,
+        240.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        240.0,
+        144.0
+      ],
+      "delta_norm": [
+        0.0004,
+        0.0004,
+        0.0003,
+        0.0002
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M2.4",
+      "primitive": "box",
+      "center_px": [
+        1017.5,
+        624.5
+      ],
+      "size_oriented_px": [
+        167.0,
+        369.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        369.0,
+        167.0
+      ],
+      "delta_norm": [
+        0.0003,
+        0.0004,
+        0.0006,
+        0.0011
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M2.1.1",
+      "primitive": "box",
+      "center_px": [
+        275.0,
+        517.0
+      ],
+      "size_oriented_px": [
+        128.0,
+        148.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        148.0,
+        128.0
+      ],
+      "delta_norm": [
+        0.0003,
+        0.0004,
+        0.0005,
+        0.0008
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M3",
+      "primitive": "box",
+      "center_px": [
+        925.0,
+        360.0
+      ],
+      "size_oriented_px": [
+        672.0,
+        1738.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        1738.0,
+        672.0
+      ],
+      "delta_norm": [
+        0.0003,
+        0.0005,
+        0.001,
+        0.0009
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M3.1",
+      "primitive": "box",
+      "center_px": [
+        222.0,
+        498.5
+      ],
+      "size_oriented_px": [
+        155.0,
+        110.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        110.0,
+        155.0
+      ],
+      "delta_norm": [
+        0.0001,
+        0.0003,
+        0.0006,
+        0.001
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M3.2",
+      "primitive": "box",
+      "center_px": [
+        231.0,
+        444.5
+      ],
+      "size_oriented_px": [
+        263.0,
+        350.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        350.0,
+        263.0
+      ],
+      "delta_norm": [
+        0.0002,
+        0.0002,
+        0.0009,
+        0.0012
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M3.3",
+      "primitive": "box",
+      "center_px": [
+        1536.0,
+        354.0
+      ],
+      "size_oriented_px": [
+        132.0,
+        110.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        110.0,
+        132.0
+      ],
+      "delta_norm": [
+        0.0002,
+        0.0005,
+        0.0006,
+        0.0002
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M3.4",
+      "primitive": "box",
+      "center_px": [
+        1646.5,
+        372.0
+      ],
+      "size_oriented_px": [
+        288.0,
+        295.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        295.0,
+        288.0
+      ],
+      "delta_norm": [
+        0.0005,
+        0.0005,
+        0.0006,
+        0.0004
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M3.5",
+      "primitive": "box",
+      "center_px": [
+        823.0,
+        143.5
+      ],
+      "size_oriented_px": [
+        119.0,
+        92.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        92.0,
+        119.0
+      ],
+      "delta_norm": [
+        0.0004,
+        0.0006,
+        0.0003,
+        0.001
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M3.6",
+      "primitive": "box",
+      "center_px": [
+        832.5,
+        101.5
+      ],
+      "size_oriented_px": [
+        155.0,
+        703.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        703.0,
+        155.0
+      ],
+      "delta_norm": [
+        0.0002,
+        0.0006,
+        0.0002,
+        0.001
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M3.1.1",
+      "primitive": "ellipse",
+      "center_px": [
+        222.5,
+        498.5
+      ],
+      "size_oriented_px": [
+        155.0,
+        109.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        109.0,
+        155.0
+      ],
+      "delta_norm": [
+        0.0002,
+        0.0003,
+        0.0011,
+        0.001
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M4",
+      "primitive": "box",
+      "center_px": [
+        878.5,
+        847.0
+      ],
+      "size_oriented_px": [
+        132.0,
+        277.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        277.0,
+        132.0
+      ],
+      "delta_norm": [
+        0.0004,
+        0.0003,
+        0.0004,
+        0.0002
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M4.1",
+      "primitive": "box",
+      "center_px": [
+        878.5,
+        738.5
+      ],
+      "size_oriented_px": [
+        155.0,
+        277.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        277.0,
+        155.0
+      ],
+      "delta_norm": [
+        0.0004,
+        0.0006,
+        0.0004,
+        0.001
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M4.2",
+      "primitive": "box",
+      "center_px": [
+        860.0,
+        864.0
+      ],
+      "size_oriented_px": [
+        74.0,
+        92.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        92.0,
+        74.0
+      ],
+      "delta_norm": [
+        0.0004,
+        0.0002,
+        0.0003,
+        0.0004
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M4.2.1",
+      "primitive": "ellipse",
+      "center_px": [
+        860.0,
+        864.0
+      ],
+      "size_oriented_px": [
+        74.0,
+        92.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        92.0,
+        74.0
+      ],
+      "delta_norm": [
+        0.0004,
+        0.0002,
+        0.0003,
+        0.0004
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M5",
+      "primitive": "box",
+      "center_px": [
+        851.0,
+        835.0
+      ],
+      "size_oriented_px": [
+        540.0,
+        776.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        776.0,
+        540.0
+      ],
+      "delta_norm": [
+        0.0002,
+        0.0003,
+        0.0008,
+        0.0007
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M5.1",
+      "primitive": "box",
+      "center_px": [
+        536.0,
+        793.0
+      ],
+      "size_oriented_px": [
+        432.0,
+        110.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        110.0,
+        432.0
+      ],
+      "delta_norm": [
+        0.0004,
+        0.0003,
+        0.0006,
+        0.0006
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M5.2",
+      "primitive": "box",
+      "center_px": [
+        1147.5,
+        829.0
+      ],
+      "size_oriented_px": [
+        528.0,
+        147.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        147.0,
+        528.0
+      ],
+      "delta_norm": [
+        0.0001,
+        0.0003,
+        0.0006,
+        0.0007
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M5.3",
+      "primitive": "box",
+      "center_px": [
+        554.5,
+        985.5
+      ],
+      "size_oriented_px": [
+        47.0,
+        147.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        147.0,
+        47.0
+      ],
+      "delta_norm": [
+        0.0004,
+        0.0001,
+        0.0006,
+        0.0009
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    },
+    {
+      "id": "M5.4",
+      "primitive": "box",
+      "center_px": [
+        1184.0,
+        1069.5
+      ],
+      "size_oriented_px": [
+        47.0,
+        184.0
+      ],
+      "angle_deg": -90.0,
+      "axis_extent_px": [
+        184.0,
+        47.0
+      ],
+      "delta_norm": [
+        0.0003,
+        0.0002,
+        0.0006,
+        0.0009
+      ],
+      "aligned": true,
+      "raw_swapped": true
+    }
+  ],
+  "assets": {
+    "asset_json": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\asset.json",
+    "assembly_json": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\assembly.json",
+    "glb": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\drone_assembled.glb",
+    "glb_exploded": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\drone_assembled_exploded.glb",
+    "obj": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\drone_assembled.obj",
+    "stl": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\drone_assembled.stl",
+    "textures": [
+      "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_albedo.png",
+      "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_ao.png",
+      "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_curvature.png",
+      "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_height.png",
+      "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_metallic.png",
+      "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_normal.png",
+      "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_orm.png",
+      "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_roughness.png",
+      "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_thickness.png"
+    ],
+    "previews": [
+      "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\preview\\3d_front.png",
+      "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\preview\\3d_iso.png",
+      "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\preview\\3d_sheet.png",
+      "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\preview\\3d_vs_artwork.png"
+    ],
+    "units": 2.0,
+    "coordinate_system": "Y-up, +Z toward viewer, orthographic front view = source image",
+    "explode_axis": "radial"
+  },
+  "gates": {
+    "G0": {
+      "name": "输入与选帧",
+      "status": "pass",
+      "pass": true,
+      "severity": "hard",
+      "violations": 0
+    },
+    "G1": {
+      "name": "结构线稿与主体掩码",
+      "status": "pass",
+      "pass": true,
+      "severity": "hard",
+      "violations": 0
+    },
+    "G2": {
+      "name": "三级拆解标注",
+      "status": "pass",
+      "pass": true,
+      "severity": "hard",
+      "violations": 0
+    },
+    "G3": {
+      "name": "联网查证与一致性",
+      "status": "pass",
+      "pass": true,
+      "severity": "hard",
+      "violations": 0
+    },
+    "G4": {
+      "name": "色彩与几何属性",
+      "status": "pass",
+      "pass": true,
+      "severity": "soft",
+      "violations": 0
+    },
+    "G5": {
+      "name": "3D 资产与自检",
+      "status": "pass",
+      "pass": true,
+      "severity": "hard",
+      "violations": 0
+    },
+    "G6": {
+      "name": "交付包",
+      "status": "fail",
+      "pass": false,
+      "severity": "hard",
+      "violations": 6
+    },
+    "G7": {
+      "name": "功能闭环与变更",
+      "status": "skipped",
+      "pass": false,
+      "severity": "hard",
+      "violations": 4
+    }
+  },
+  "deliverables": {
+    "manifest": {
+      "path": "output\\drone\\manifest.json",
+      "exists": true,
+      "bytes": 9944
+    },
+    "lineart": [
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\lineart\\01_original_subject.png",
+        "exists": true,
+        "bytes": 875161
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\lineart\\02_lineart.png",
+        "exists": true,
+        "bytes": 66396
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\lineart\\02c_lineart_abstract.png",
+        "exists": true,
+        "bytes": 41635
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\lineart\\02_mask.png",
+        "exists": true,
+        "bytes": 17933
+      }
+    ],
+    "annotations": {
+      "path": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\annotate\\annotations.enriched.json",
+      "exists": true,
+      "bytes": 15900
+    },
+    "color_report": {
+      "path": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\color\\color_report.json",
+      "exists": true,
+      "bytes": 58440
+    },
+    "geometry_params": {
+      "path": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\geometry\\geometry_params.json",
+      "exists": true,
+      "bytes": 10801
+    },
+    "asset": {
+      "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\asset.json",
+      "exists": true,
+      "bytes": 78429
+    },
+    "assembly": {
+      "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\assembly.json",
+      "exists": true,
+      "bytes": 79401
+    },
+    "selfcheck": {
+      "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\selfcheck.json",
+      "exists": true,
+      "bytes": 1511
+    },
+    "pipeline_report": {
+      "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\pipeline_report.json",
+      "exists": true,
+      "bytes": 3283
+    },
+    "previews": [
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\preview\\3d_front.png",
+        "exists": true,
+        "bytes": 162149
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\preview\\3d_iso.png",
+        "exists": true,
+        "bytes": 223834
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\preview\\3d_sheet.png",
+        "exists": true,
+        "bytes": 136920
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\preview\\3d_vs_artwork.png",
+        "exists": true,
+        "bytes": 954363
+      }
+    ],
+    "textures": [
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_albedo.png",
+        "exists": true,
+        "bytes": 37737
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_ao.png",
+        "exists": true,
+        "bytes": 77744
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_curvature.png",
+        "exists": true,
+        "bytes": 183855
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_height.png",
+        "exists": true,
+        "bytes": 34859
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_metallic.png",
+        "exists": true,
+        "bytes": 5371
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_normal.png",
+        "exists": true,
+        "bytes": 337219
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_orm.png",
+        "exists": true,
+        "bytes": 65090
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_roughness.png",
+        "exists": true,
+        "bytes": 24509
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\textures\\drone_thickness.png",
+        "exists": true,
+        "bytes": 78744
+      }
+    ],
+    "missing_expected": [
+      "BOM.csv",
+      "*.step",
+      "user_manual.md",
+      "assembly_guide.md",
+      "install_video.mp4",
+      "delivery_receipt.md"
+    ]
+  },
+  "open_items": [
+    {
+      "level": "subject",
+      "priority": "P0",
+      "code": "GEOMETRY_BBOX_CONTRACT",
+      "detail": "27 个部位是旋转矩形口径（size+angle），不是轴对齐框；上游 selfcheck 直接比较原始 size 会误报 SOURCE_INCONSISTENT。统一以 project.json 的 geometry.axis_extent_px 为准。",
+      "evidence": "chain\\run_chain.py"
+    },
+    {
+      "level": "contract",
+      "priority": "P0",
+      "code": "INFERENCE_ENUM",
+      "detail": "实际产物使用 inference=['front_view']，规范枚举只定义了 ['anatomy', 'continuation', 'mechanism', 'none', 'symmetric']；需在 schema 中正式收录或改为 none+note。",
+      "evidence": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\annotate\\annotations.enriched.json"
+    },
+    {
+      "level": "product",
+      "priority": "P0",
+      "code": "SINGLE_ENTRY",
+      "detail": "已提供 chain/run_chain.py 作为统一入口；演示前把 11 步 SKILL 命令收敛为一条可重跑命令。",
+      "evidence": "chain/run_chain.py"
+    },
+    {
+      "level": "product",
+      "priority": "P0",
+      "code": "DEMO_EVIDENCE",
+      "detail": "比赛要求 ≥3 张截图 + ≥3 个 Session ID；项目内 .screenshots 为空，需在演示前归档。",
+      "evidence": ".screenshots/"
+    },
+    {
+      "level": "product",
+      "priority": "P1",
+      "code": "TRUE_3D",
+      "detail": "当前是正视浮雕（2.5D）：侧视图扁平、部分机臂缺失；需多视角输入/视角归一 + 真实体积建模。",
+      "evidence": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d\\preview\\3d_sheet.png"
+    },
+    {
+      "level": "product",
+      "priority": "P1",
+      "code": "STEP_EXPORT",
+      "detail": "只导出 GLB/OBJ/STL，缺 STEP；机械/装配下游无法直接接收。",
+      "evidence": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone3d"
+    },
+    {
+      "level": "product",
+      "priority": "P1",
+      "code": "BOM_AND_DOCS",
+      "detail": "缺 BOM 采购字段（数量/料号/单价/供应商/交期）、使用说明、装配说明、安装视频、交付回执。",
+      "evidence": "output\\drone\\manifest.json"
+    },
+    {
+      "level": "product",
+      "priority": "P1",
+      "code": "ELECTRICAL_AND_FIRMWARE",
+      "detail": "电气仅有 PCB 研究稿；无 KiCad 网表/ERC/DRC/DFM/Gerber，无固件、接口定义、功能测试。",
+      "evidence": "deliverables/pcb-research/pcb-research.html"
+    },
+    {
+      "level": "product",
+      "priority": "P2",
+      "code": "SPEC_CHANGE_CHAIN",
+      "detail": "spec.json 方案树、CR→diff→impact→patch→v2、profiles/patterns/指纹缓存仍是设计稿，未落代码。",
+      "evidence": ""
+    },
+    {
+      "level": "product",
+      "priority": "P2",
+      "code": "KNOWLEDGE_INDEX",
+      "detail": "知识层已有 SKILL references/查证 JSON/研究报告，但没有检索索引与版本冻结。",
+      "evidence": ".trae/skills/"
+    },
+    {
+      "level": "product",
+      "priority": "P2",
+      "code": "TEXT_SKETCH_INPUT",
+      "detail": "视频/图片输入已跑通；文字/手稿只作为选帧 query，尚未解析成需求 spec。",
+      "evidence": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\frames\\selection.json"
+    }
+  ]
+}

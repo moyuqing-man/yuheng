@@ -1,0 +1,28 @@
+{
+  "schema": "designchain/gate@1",
+  "gate": "G13",
+  "name": "交付包总检（含门禁 schema 校验）",
+  "pass": true,
+  "status": "pass",
+  "severity": "hard",
+  "stats": {
+    "gates": {
+      "G8": true,
+      "G9": true,
+      "G10": true,
+      "G11": true,
+      "G12": true
+    },
+    "files": 204,
+    "package_bytes": 12301001,
+    "schema_pass": true,
+    "schema_checked": 8,
+    "schema_errors": []
+  },
+  "violations": [],
+  "artifacts": [
+    "C:\\Users\\29427\\Desktop\\参赛作品\\output\\gauss-full",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\gauss\\gate_schema_check.json"
+  ],
+  "checked_at": "2026-12-15T19:51:10+08:00"
+}

@@ -1,0 +1,374 @@
+{
+  "asset": "bike-hook",
+  "pass": true,
+  "solver": "tuzhu.rigid/1+tuzhu.fea/1",
+  "attempts": 2,
+  "max_attempts": 4,
+  "attempt_log": [
+    {
+      "attempt": 1,
+      "material": "aluminum6061",
+      "material_name": "铝合金 6061-T6",
+      "wall_cells": 0,
+      "ribs": 0,
+      "contact_time_s": 0.004,
+      "accel_g": 100.1775,
+      "mass_kg": 2.1762,
+      "pass": false,
+      "rigid_pass": false,
+      "fea_pass": true,
+      "safety_factor": 999,
+      "max_stress_mpa": 0.0398,
+      "max_defl_mm": 0.0001,
+      "first_freq_hz": 17758.5869,
+      "max_temp_c": 40,
+      "rigid": [
+        {
+          "case": "drop_max",
+          "scenario": "drop",
+          "pass": false,
+          "peak_accel_g": 107.439,
+          "peak_contact_force_n": 2292.8811,
+          "max_penetration_m": 0.0039,
+          "touchdown_s": 0.318,
+          "criteria": [
+            {
+              "key": "peak_accel_g",
+              "label": "落地过载",
+              "unit": "g",
+              "op": "<=",
+              "limit": 80,
+              "actual": 107.439,
+              "pass": false
+            },
+            {
+              "key": "peak_contact_force_n",
+              "label": "峰值接触力",
+              "unit": "N",
+              "op": "<=",
+              "limit": 20000,
+              "actual": 2292.8811,
+              "pass": true
+            },
+            {
+              "key": "max_penetration_m",
+              "label": "地面侵入",
+              "unit": "m",
+              "op": "<=",
+              "limit": 0.03,
+              "actual": 0.0039,
+              "pass": true
+            }
+          ]
+        },
+        {
+          "case": "impact_max",
+          "scenario": "impact",
+          "pass": true,
+          "peak_accel_g": 172.5019,
+          "peak_contact_force_n": 3681.4026,
+          "max_penetration_m": 0.0086,
+          "touchdown_s": 0.268,
+          "criteria": [
+            {
+              "key": "peak_accel_g",
+              "label": "撞击过载",
+              "unit": "g",
+              "op": "<=",
+              "limit": 200,
+              "actual": 172.5019,
+              "pass": true
+            },
+            {
+              "key": "peak_contact_force_n",
+              "label": "峰值接触力",
+              "unit": "N",
+              "op": "<=",
+              "limit": 30000,
+              "actual": 3681.4026,
+              "pass": true
+            },
+            {
+              "key": "max_penetration_m",
+              "label": "地面侵入",
+              "unit": "m",
+              "op": "<=",
+              "limit": 0.04,
+              "actual": 0.0086,
+              "pass": true
+            }
+          ]
+        },
+        {
+          "case": "gust_max",
+          "scenario": "gust",
+          "pass": true,
+          "peak_accel_g": 1,
+          "peak_contact_force_n": 0,
+          "max_penetration_m": 0,
+          "touchdown_s": -1,
+          "criteria": [
+            {
+              "key": "peak_accel_g",
+              "label": "阵风载荷",
+              "unit": "g",
+              "op": "<=",
+              "limit": 6,
+              "actual": 1,
+              "pass": true
+            }
+          ]
+        }
+      ],
+      "fails": [
+        "drop_max/peak_accel_g=107.439g 超 80g"
+      ],
+      "score": 8.99
+    },
+    {
+      "attempt": 2,
+      "material": "aluminum6061",
+      "material_name": "铝合金 6061-T6",
+      "wall_cells": 0,
+      "ribs": 0,
+      "contact_time_s": 0.008,
+      "accel_g": 50.0888,
+      "mass_kg": 2.2807,
+      "pass": true,
+      "rigid_pass": true,
+      "fea_pass": true,
+      "safety_factor": 999,
+      "max_stress_mpa": 0.0208,
+      "max_defl_mm": 0,
+      "first_freq_hz": 17346.974,
+      "max_temp_c": 40,
+      "rigid": [
+        {
+          "case": "drop_max",
+          "scenario": "drop",
+          "pass": true,
+          "peak_accel_g": 53.7323,
+          "peak_contact_force_n": 1201.7553,
+          "max_penetration_m": 0.004,
+          "touchdown_s": 0.318,
+          "criteria": [
+            {
+              "key": "peak_accel_g",
+              "label": "落地过载",
+              "unit": "g",
+              "op": "<=",
+              "limit": 80,
+              "actual": 53.7323,
+              "pass": true
+            },
+            {
+              "key": "peak_contact_force_n",
+              "label": "峰值接触力",
+              "unit": "N",
+              "op": "<=",
+              "limit": 20000,
+              "actual": 1201.7553,
+              "pass": true
+            },
+            {
+              "key": "max_penetration_m",
+              "label": "地面侵入",
+              "unit": "m",
+              "op": "<=",
+              "limit": 0.03,
+              "actual": 0.004,
+              "pass": true
+            }
+          ]
+        },
+        {
+          "case": "impact_max",
+          "scenario": "impact",
+          "pass": true,
+          "peak_accel_g": 86.2985,
+          "peak_contact_force_n": 1930.1186,
+          "max_penetration_m": 0.0089,
+          "touchdown_s": 0.268,
+          "criteria": [
+            {
+              "key": "peak_accel_g",
+              "label": "撞击过载",
+              "unit": "g",
+              "op": "<=",
+              "limit": 200,
+              "actual": 86.2985,
+              "pass": true
+            },
+            {
+              "key": "peak_contact_force_n",
+              "label": "峰值接触力",
+              "unit": "N",
+              "op": "<=",
+              "limit": 30000,
+              "actual": 1930.1186,
+              "pass": true
+            },
+            {
+              "key": "max_penetration_m",
+              "label": "地面侵入",
+              "unit": "m",
+              "op": "<=",
+              "limit": 0.04,
+              "actual": 0.0089,
+              "pass": true
+            }
+          ]
+        },
+        {
+          "case": "gust_max",
+          "scenario": "gust",
+          "pass": true,
+          "peak_accel_g": 1,
+          "peak_contact_force_n": 0,
+          "max_penetration_m": 0,
+          "touchdown_s": -1,
+          "criteria": [
+            {
+              "key": "peak_accel_g",
+              "label": "阵风载荷",
+              "unit": "g",
+              "op": "<=",
+              "limit": 6,
+              "actual": 1,
+              "pass": true
+            }
+          ]
+        }
+      ],
+      "fails": [],
+      "score": 997.7193
+    }
+  ],
+  "best": {
+    "attempt": 2,
+    "material": "aluminum6061",
+    "material_name": "铝合金 6061-T6",
+    "wall_cells": 0,
+    "ribs": 0,
+    "contact_time_s": 0.008,
+    "accel_g": 50.0888,
+    "mass_kg": 2.2807,
+    "pass": true,
+    "rigid_pass": true,
+    "fea_pass": true,
+    "safety_factor": 999,
+    "max_stress_mpa": 0.0208,
+    "max_defl_mm": 0,
+    "first_freq_hz": 17346.974,
+    "max_temp_c": 40,
+    "rigid": [
+      {
+        "case": "drop_max",
+        "scenario": "drop",
+        "pass": true,
+        "peak_accel_g": 53.7323,
+        "peak_contact_force_n": 1201.7553,
+        "max_penetration_m": 0.004,
+        "touchdown_s": 0.318,
+        "criteria": [
+          {
+            "key": "peak_accel_g",
+            "label": "落地过载",
+            "unit": "g",
+            "op": "<=",
+            "limit": 80,
+            "actual": 53.7323,
+            "pass": true
+          },
+          {
+            "key": "peak_contact_force_n",
+            "label": "峰值接触力",
+            "unit": "N",
+            "op": "<=",
+            "limit": 20000,
+            "actual": 1201.7553,
+            "pass": true
+          },
+          {
+            "key": "max_penetration_m",
+            "label": "地面侵入",
+            "unit": "m",
+            "op": "<=",
+            "limit": 0.03,
+            "actual": 0.004,
+            "pass": true
+          }
+        ]
+      },
+      {
+        "case": "impact_max",
+        "scenario": "impact",
+        "pass": true,
+        "peak_accel_g": 86.2985,
+        "peak_contact_force_n": 1930.1186,
+        "max_penetration_m": 0.0089,
+        "touchdown_s": 0.268,
+        "criteria": [
+          {
+            "key": "peak_accel_g",
+            "label": "撞击过载",
+            "unit": "g",
+            "op": "<=",
+            "limit": 200,
+            "actual": 86.2985,
+            "pass": true
+          },
+          {
+            "key": "peak_contact_force_n",
+            "label": "峰值接触力",
+            "unit": "N",
+            "op": "<=",
+            "limit": 30000,
+            "actual": 1930.1186,
+            "pass": true
+          },
+          {
+            "key": "max_penetration_m",
+            "label": "地面侵入",
+            "unit": "m",
+            "op": "<=",
+            "limit": 0.04,
+            "actual": 0.0089,
+            "pass": true
+          }
+        ]
+      },
+      {
+        "case": "gust_max",
+        "scenario": "gust",
+        "pass": true,
+        "peak_accel_g": 1,
+        "peak_contact_force_n": 0,
+        "max_penetration_m": 0,
+        "touchdown_s": -1,
+        "criteria": [
+          {
+            "key": "peak_accel_g",
+            "label": "阵风载荷",
+            "unit": "g",
+            "op": "<=",
+            "limit": 6,
+            "actual": 1,
+            "pass": true
+          }
+        ]
+      }
+    ],
+    "fails": [],
+    "score": 997.7193
+  },
+  "final_material": "aluminum6061",
+  "final_wall_cells": 0,
+  "final_ribs": 0,
+  "final_contact_time_s": 0.008,
+  "final_mass_kg": 2.2807,
+  "mass_budget_kg": 2.6114,
+  "spec_file": "deliverables/bike-hook/spec/lab.json",
+  "strategy": "规则式候选梯子：基准档 → 同材料加壳 → 按比强度换材料；每次跑刚体+有限元并留档，到上限即停",
+  "verdict": "合格：在定强工况下找到可制造的材料+结构组合"
+}

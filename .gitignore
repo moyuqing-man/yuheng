@@ -1,0 +1,46 @@
+# ---- 依赖与构建产物 ----
+node_modules/
+__pycache__/
+*.pyc
+tuzhu-daemon/target/
+*.rlib
+*.rmeta
+*.pdb
+*.d
+
+# ---- 运行期与中间产物 ----
+runs/
+output/
+work/
+sandbox/
+.tuzhu/
+.trae/attachments/
+.trae/*/attachments/
+.trae-html-share-packages/
+.screenshots/
+logs/
+*.log
+
+# ---- 本地数据库与临时文件 ----
+*.db
+*.db-wal
+*.db-shm
+*.tmp
+
+# ---- 大体积二进制资产（3D 模型 / 视频 / 交付包） ----
+*.glb
+*.gltf
+*.obj
+*.stl
+*.step
+*.brep
+*.blend
+*.zip
+*.mp4
+*.mov
+*.7z
+*.npz
+
+# ---- 3D 渲染图与大图（保留文档与界面素材） ----
+deliverables/*/render/
+deliverables/*/preview/

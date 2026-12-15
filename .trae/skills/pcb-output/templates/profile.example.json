@@ -1,0 +1,20 @@
+{
+  "_comment": "复制到 <项目>/fab/profile.json，把所有值改成你选的板厂能力；不要留着示例值直接下单。",
+  "name": "jlc-2layer-1oz",
+  "layers": 2,
+  "units": "mm",
+  "min_trace_mm": 0.1524,
+  "min_space_mm": 0.1524,
+  "min_hole_mm": 0.2,
+  "min_annular_ring_mm": 0.13,
+  "min_mask_dam_mm": 0.1,
+  "edge_clearance_mm": 0.3,
+  "max_board_mm": [300, 300],
+  "max_holes": 400,
+  "surface_finish": "ENIG",
+  "copper_oz": 1,
+  "impedance": false,
+  "required_layers": ["top", "bottom", "mask_top", "mask_bottom", "silk_top", "outline", "drill"],
+  "delivery": ["top", "bottom", "outline", "drill", "bom", "cpl", "reports", "preview"],
+  "allow_missing_lib_audit": true
+}

@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://designchain.local/schema/gate-index.schema.json",
+  "title": "designchain gate index",
+  "description": "G0–G13 总账：两套链合并后的唯一索引；hard_blocking 必须能解释 fail。",
+  "type": "object",
+  "required": ["schema", "span", "pass", "new_chain_pass", "hard_blocking",
+               "counts", "entries"],
+  "properties": {
+    "schema": {"type": "string", "pattern": "^productchain/gate-index@[0-9]+$"},
+    "span": {"type": "string", "pattern": "^G[0-9]+–G[0-9]+$"},
+    "pass": {"type": "boolean"},
+    "new_chain_pass": {"type": "boolean"},
+    "hard_blocking": {"type": "array", "items": {"type": "string", "pattern": "^G[0-9]+$"}},
+    "counts": {
+      "type": "object",
+      "required": ["gates", "pass", "fail"],
+      "properties": {
+        "gates": {"type": "integer", "minimum": 1},
+        "pass": {"type": "integer", "minimum": 0},
+        "fail": {"type": "integer", "minimum": 0}
+      }
+    },
+    "entries": {
+      "type": "array",
+      "description": "条目数由流水线决定：双链（旧 G0–G7 + 新 G8–G13）为 14 条；只有产品链时是 G8–G13（外加同号复评的门）。不写死条数，避免把「没跑旧链」误判成 schema 违规。",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "severity", "original", "effective",
+                     "violations", "artifacts"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^G[0-9]{1,2}$"},
+          "severity": {"type": "string", "enum": ["hard", "soft"]},
+          "original": {"type": "object", "required": ["pass"]},
+          "effective": {"type": "object", "required": ["pass"]},
+          "violations": {"type": "array"},
+          "artifacts": {"type": "object", "required": ["total", "missing"]}
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

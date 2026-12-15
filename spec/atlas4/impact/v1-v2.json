@@ -1,0 +1,89 @@
+{
+  "impact_version": "1.0",
+  "created_at": "2026-12-10T17:42:51+08:00",
+  "from": "v1",
+  "to": "v2",
+  "changed": [
+    "FW-111",
+    "FW-112",
+    "FW-113",
+    "FW-114",
+    "TST-111",
+    "TST-112",
+    "TST-113"
+  ],
+  "direct": [],
+  "transitive": [],
+  "impacted": [
+    "FW-111",
+    "FW-112",
+    "FW-113",
+    "FW-114",
+    "TST-111",
+    "TST-112",
+    "TST-113"
+  ],
+  "acceptance_regression": [
+    {
+      "id": "AC-079",
+      "node": "FW-111",
+      "criterion": "阶跃响应超调 ≤ 20%，且参数有记录可复现",
+      "verify": "脚本",
+      "reason": "改动节点自身"
+    },
+    {
+      "id": "AC-080",
+      "node": "FW-112",
+      "criterion": "三类保护各有触发阈值与动作，可在台架复现",
+      "verify": "脚本",
+      "reason": "改动节点自身"
+    },
+    {
+      "id": "AC-085",
+      "node": "TST-111",
+      "criterion": "各电源轨电压在 ±5% 内，IMU 静止零偏在数据手册范围内",
+      "verify": "脚本",
+      "reason": "改动节点自身"
+    },
+    {
+      "id": "AC-097",
+      "node": "FW-113",
+      "criterion": "引脚映射与接线表与 netlist.json 逐网一致：22 焊盘 / 8 连接器 / 35 脚位 / 8 NC 有理由，不一致即阻断",
+      "verify": "脚本",
+      "reason": "改动节点自身"
+    },
+    {
+      "id": "AC-098",
+      "node": "FW-114",
+      "criterion": "固件核心主机编译通过；阶跃超调 ≤20%、稳定 ≤1 s，混控/失效保护/解锁/遥测测试全过",
+      "verify": "脚本",
+      "reason": "改动节点自身"
+    },
+    {
+      "id": "AC-099",
+      "node": "TST-112",
+      "criterion": "静态一致性测试 6/6 通过，记录阈值与实测值",
+      "verify": "脚本",
+      "reason": "改动节点自身"
+    },
+    {
+      "id": "AC-100",
+      "node": "TST-113",
+      "criterion": "主机单元测试 ≥10 例且 0 失败，失败即阻断",
+      "verify": "脚本",
+      "reason": "改动节点自身"
+    }
+  ],
+  "uncovered": [],
+  "risks": [
+    "TST-111: 改动依据置信度偏低（0.3）",
+    "TST-111: 仍标记为假设，改动后需要补齐证据或降级为 inferred"
+  ],
+  "counts": {
+    "changed": 7,
+    "direct": 0,
+    "transitive": 0,
+    "regression": 7,
+    "uncovered": 0
+  }
+}

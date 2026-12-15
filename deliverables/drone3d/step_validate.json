@@ -1,0 +1,505 @@
+{
+  "schema": "productchain/stepcheck@1",
+  "generated_at": "2026-12-15T03:02:46+08:00",
+  "reader": "step_validate.py（自建 ISO 10303-21 解析，无 FreeCAD/OCC/Blender）",
+  "files": [
+    {
+      "file": "arm_fl.step",
+      "pass": true,
+      "problems": [],
+      "schema_ok": true,
+      "units_mm": true,
+      "solids": 1,
+      "faces": 62,
+      "edges": 180,
+      "vertices": 120,
+      "volume_mm3": 7390.392,
+      "area_mm2": 10945.71,
+      "bbox_mm": [
+        60.9,
+        21.0,
+        21.0
+      ],
+      "bbox_lo_hi": [
+        [
+          -30.45,
+          -10.5,
+          -10.5
+        ],
+        [
+          30.45,
+          10.5,
+          10.5
+        ]
+      ],
+      "edges_paired": true,
+      "faces_planar": true,
+      "outward": true,
+      "dangling_refs": 0
+    },
+    {
+      "file": "arm_fr.step",
+      "pass": true,
+      "problems": [],
+      "schema_ok": true,
+      "units_mm": true,
+      "solids": 1,
+      "faces": 62,
+      "edges": 180,
+      "vertices": 120,
+      "volume_mm3": 6083.28,
+      "area_mm2": 9310.141,
+      "bbox_mm": [
+        50.2,
+        21.0,
+        21.0
+      ],
+      "bbox_lo_hi": [
+        [
+          -25.1,
+          -10.5,
+          -10.5
+        ],
+        [
+          25.1,
+          10.5,
+          10.5
+        ]
+      ],
+      "edges_paired": true,
+      "faces_planar": true,
+      "outward": true,
+      "dangling_refs": 0
+    },
+    {
+      "file": "arm_rl.step",
+      "pass": true,
+      "problems": [],
+      "schema_ok": true,
+      "units_mm": true,
+      "solids": 1,
+      "faces": 62,
+      "edges": 180,
+      "vertices": 120,
+      "volume_mm3": 5655.72,
+      "area_mm2": 8775.142,
+      "bbox_mm": [
+        46.7,
+        21.0,
+        21.0
+      ],
+      "bbox_lo_hi": [
+        [
+          -23.35,
+          -10.5,
+          -10.5
+        ],
+        [
+          23.35,
+          10.5,
+          10.5
+        ]
+      ],
+      "edges_paired": true,
+      "faces_planar": true,
+      "outward": true,
+      "dangling_refs": 0
+    },
+    {
+      "file": "arm_rr.step",
+      "pass": true,
+      "problems": [],
+      "schema_ok": true,
+      "units_mm": true,
+      "solids": 1,
+      "faces": 62,
+      "edges": 180,
+      "vertices": 120,
+      "volume_mm3": 8721.936,
+      "area_mm2": 12611.85,
+      "bbox_mm": [
+        71.8,
+        21.0,
+        21.0
+      ],
+      "bbox_lo_hi": [
+        [
+          -35.9,
+          -10.5,
+          -10.5
+        ],
+        [
+          35.9,
+          10.5,
+          10.5
+        ]
+      ],
+      "edges_paired": true,
+      "faces_planar": true,
+      "outward": true,
+      "dangling_refs": 0
+    },
+    {
+      "file": "battery_tray.step",
+      "pass": true,
+      "problems": [],
+      "schema_ok": true,
+      "units_mm": true,
+      "solids": 1,
+      "faces": 195,
+      "edges": 564,
+      "vertices": 376,
+      "volume_mm3": 10753.795,
+      "area_mm2": 26403.723,
+      "bbox_mm": [
+        100.7,
+        60.0,
+        4.0
+      ],
+      "bbox_lo_hi": [
+        [
+          -50.35,
+          -30.0,
+          -2.0
+        ],
+        [
+          50.35,
+          30.0,
+          2.0
+        ]
+      ],
+      "edges_paired": true,
+      "faces_planar": true,
+      "outward": true,
+      "dangling_refs": 0
+    },
+    {
+      "file": "body_frame.step",
+      "pass": true,
+      "problems": [],
+      "schema_ok": true,
+      "units_mm": true,
+      "solids": 1,
+      "faces": 35,
+      "edges": 86,
+      "vertices": 66,
+      "volume_mm3": 89108.983,
+      "area_mm2": 47078.035,
+      "bbox_mm": [
+        212.2,
+        105.0,
+        4.0
+      ],
+      "bbox_lo_hi": [
+        [
+          -106.1,
+          -52.5,
+          -2.0
+        ],
+        [
+          106.1,
+          52.5,
+          2.0
+        ]
+      ],
+      "edges_paired": true,
+      "faces_planar": true,
+      "outward": true,
+      "dangling_refs": 0
+    },
+    {
+      "file": "gimbal_bracket.step",
+      "pass": true,
+      "problems": [],
+      "schema_ok": true,
+      "units_mm": true,
+      "solids": 1,
+      "faces": 199,
+      "edges": 576,
+      "vertices": 384,
+      "volume_mm3": 6313.304,
+      "area_mm2": 9598.138,
+      "bbox_mm": [
+        53.9,
+        30.1,
+        8.0
+      ],
+      "bbox_lo_hi": [
+        [
+          -26.95,
+          -15.05,
+          -4.0
+        ],
+        [
+          26.95,
+          15.05,
+          4.0
+        ]
+      ],
+      "edges_paired": true,
+      "faces_planar": true,
+      "outward": true,
+      "dangling_refs": 0
+    },
+    {
+      "file": "leg_left.step",
+      "pass": true,
+      "problems": [],
+      "schema_ok": true,
+      "units_mm": true,
+      "solids": 1,
+      "faces": 84,
+      "edges": 240,
+      "vertices": 160,
+      "volume_mm3": 11747.73,
+      "area_mm2": 7594.945,
+      "bbox_mm": [
+        21.4,
+        84.0,
+        8.0
+      ],
+      "bbox_lo_hi": [
+        [
+          -10.7,
+          -42.0,
+          -4.0
+        ],
+        [
+          10.7,
+          42.0,
+          4.0
+        ]
+      ],
+      "edges_paired": true,
+      "faces_planar": true,
+      "outward": true,
+      "dangling_refs": 0
+    },
+    {
+      "file": "leg_right.step",
+      "pass": true,
+      "problems": [],
+      "schema_ok": true,
+      "units_mm": true,
+      "solids": 1,
+      "faces": 84,
+      "edges": 240,
+      "vertices": 160,
+      "volume_mm3": 18547.13,
+      "area_mm2": 12032.225,
+      "bbox_mm": [
+        28.6,
+        102.7,
+        8.0
+      ],
+      "bbox_lo_hi": [
+        [
+          -14.3,
+          -51.35,
+          -4.0
+        ],
+        [
+          14.3,
+          51.35,
+          4.0
+        ]
+      ],
+      "edges_paired": true,
+      "faces_planar": true,
+      "outward": true,
+      "dangling_refs": 0
+    },
+    {
+      "file": "pcb_board.step",
+      "pass": true,
+      "problems": [],
+      "schema_ok": true,
+      "units_mm": true,
+      "solids": 1,
+      "faces": 6,
+      "edges": 12,
+      "vertices": 8,
+      "volume_mm3": 4320.0,
+      "area_mm2": 5736.0,
+      "bbox_mm": [
+        60.0,
+        45.0,
+        1.6
+      ],
+      "bbox_lo_hi": [
+        [
+          -30.0,
+          -22.5,
+          -0.8
+        ],
+        [
+          30.0,
+          22.5,
+          0.8
+        ]
+      ],
+      "edges_paired": true,
+      "faces_planar": true,
+      "outward": true,
+      "dangling_refs": 0
+    }
+  ],
+  "assembly": {
+    "file": "atlas4_assembly.step",
+    "pass": true,
+    "problems": [],
+    "mapped_items": 10,
+    "nauo": 10,
+    "solids": 10,
+    "envelope_mm": [
+      255.39,
+      170.56,
+      21.0
+    ],
+    "expected_envelope_mm": [
+      255.39,
+      170.56,
+      21.0
+    ],
+    "parts": [
+      {
+        "offset_mm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "dims_mm": [
+          212.2,
+          105.0,
+          4.0
+        ]
+      },
+      {
+        "offset_mm": [
+          -1.85,
+          -36.27,
+          0.0
+        ],
+        "dims_mm": [
+          100.7,
+          60.0,
+          4.0
+        ]
+      },
+      {
+        "offset_mm": [
+          -104.44,
+          -2.43,
+          0.0
+        ],
+        "dims_mm": [
+          60.9,
+          21.0,
+          21.0
+        ]
+      },
+      {
+        "offset_mm": [
+          95.4,
+          17.41,
+          0.0
+        ],
+        "dims_mm": [
+          50.2,
+          21.0,
+          21.0
+        ]
+      },
+      {
+        "offset_mm": [
+          -14.49,
+          40.84,
+          0.0
+        ],
+        "dims_mm": [
+          46.7,
+          21.0,
+          21.0
+        ]
+      },
+      {
+        "offset_mm": [
+          16.14,
+          -26.94,
+          0.0
+        ],
+        "dims_mm": [
+          71.8,
+          21.0,
+          21.0
+        ]
+      },
+      {
+        "offset_mm": [
+          -77.5,
+          -59.71,
+          0.0
+        ],
+        "dims_mm": [
+          21.4,
+          84.0,
+          8.0
+        ]
+      },
+      {
+        "offset_mm": [
+          41.43,
+          -66.71,
+          0.0
+        ],
+        "dims_mm": [
+          28.6,
+          102.7,
+          8.0
+        ]
+      },
+      {
+        "offset_mm": [
+          -10.89,
+          -49.11,
+          0.0
+        ],
+        "dims_mm": [
+          53.9,
+          30.1,
+          8.0
+        ]
+      },
+      {
+        "offset_mm": [
+          0.0,
+          0.0,
+          4.8
+        ],
+        "dims_mm": [
+          60.0,
+          45.0,
+          1.6
+        ]
+      }
+    ],
+    "expect": 10
+  },
+  "preview": {
+    "svg": "C:\\Users\\29427\\Desktop\\参赛作品\\output\\drone-full\\media\\preview\\preview_step.svg",
+    "png": "C:\\Users\\29427\\Desktop\\参赛作品\\output\\drone-full\\media\\preview\\preview_step.png"
+  },
+  "summary": {
+    "files": 10,
+    "pass_files": 10,
+    "bad_files": [],
+    "assembly_pass": true,
+    "pass": true,
+    "volume_total_mm3": 168642.27,
+    "envelope_mm": [
+      255.39,
+      170.56,
+      21.0
+    ]
+  }
+}

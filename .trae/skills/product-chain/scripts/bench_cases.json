@@ -1,0 +1,148 @@
+{
+  "schema": "productchain/bench-cases@1",
+  "note": "公开案例注册表。每条必须有：公开参数（带来源）、独立参照值（实测/第三方发布）、容差。参照值与模型输入不得来自同一份数据。",
+  "cases": [
+    {
+      "id": "BC-01",
+      "tier": "validation",
+      "kind": "prop",
+      "object": "APC 10x4.7SF 两叶慢飞桨",
+      "model": "bemt_static",
+      "why": "叶素-动量只吃数字化几何（弦长/扭转），不碰实测 CT；拿风洞实测 CT/CP 做独立对照",
+      "params": {
+        "rpm": {"value": 4029, "unit": "rpm", "source": "UIUC Vol.1 apcsf_10x4.7_static_kt0835 静态扫描点"},
+        "diameter_in": {"value": 10.0, "unit": "in", "source": "桨型命名 10x4.7（UIUC PropDB）"},
+        "blades": {"value": 2, "unit": "-", "source": "APC SF 系列为两叶"},
+        "geom_file": {"value": "bench_data/apcsf_10x4.7_geom.txt", "unit": "-", "source": "UIUC 数字化几何表"},
+        "static_file": {"value": "bench_data/apcsf_10x4.7_static_kt0835.txt", "unit": "-", "source": "UIUC 风洞实测静态表"},
+        "polar_file": {"value": "bench_data/polar_sd7037_re99678.txt", "unit": "-", "source": "UIUC LSATs Vol.3 DRAG03.TXT 实测极曲线（SD7037，Re≈99700）"}
+      },
+      "reference": [
+        {"key": "ct", "value": 0.1158, "unit": "-", "tol_pct": 15.0,
+         "source": "UIUC Vol.1 KT0835 @4029 rpm"},
+        {"key": "cp", "value": 0.0466, "unit": "-", "tol_pct": 20.0,
+         "source": "UIUC Vol.1 KT0835 @4029 rpm"}
+      ]
+    },
+    {
+      "id": "BC-02",
+      "tier": "validation",
+      "kind": "prop",
+      "object": "APC 10x7SF 两叶慢飞桨",
+      "model": "bemt_static",
+      "why": "同一套叶型极曲线、同一套算法，换一副高螺距桨，检验不是对单副桨调出来的",
+      "params": {
+        "rpm": {"value": 4034, "unit": "rpm", "source": "UIUC Vol.1 apcsf_10x7_static_kt0827 静态扫描点"},
+        "diameter_in": {"value": 10.0, "unit": "in", "source": "桨型命名 10x7（UIUC PropDB）"},
+        "blades": {"value": 2, "unit": "-", "source": "APC SF 系列为两叶"},
+        "geom_file": {"value": "bench_data/apcsf_10x7_geom.txt", "unit": "-", "source": "UIUC 数字化几何表"},
+        "static_file": {"value": "bench_data/apcsf_10x7_static_kt0827.txt", "unit": "-", "source": "UIUC 风洞实测静态表"},
+        "polar_file": {"value": "bench_data/polar_sd7037_re99678.txt", "unit": "-", "source": "UIUC LSATs Vol.3 DRAG03.TXT 实测极曲线（SD7037，Re≈99700）"}
+      },
+      "reference": [
+        {"key": "ct", "value": 0.1512, "unit": "-", "tol_pct": 15.0,
+         "source": "UIUC Vol.1 KT0827 @4034 rpm"},
+        {"key": "cp", "value": 0.0725, "unit": "-", "tol_pct": 20.0,
+         "source": "UIUC Vol.1 KT0827 @4034 rpm"}
+      ]
+    },
+    {
+      "id": "BC-03",
+      "tier": "validation",
+      "kind": "prop",
+      "object": "APC 10x5E 两叶电动桨",
+      "model": "bemt_static",
+      "why": "换一个系列（E 薄电桨）与更小螺距，第三点独立检验",
+      "params": {
+        "rpm": {"value": 4176, "unit": "rpm", "source": "UIUC Vol.1 apce_10x5_static_pg0819 静态扫描点"},
+        "diameter_in": {"value": 10.0, "unit": "in", "source": "桨型命名 10x5E（UIUC PropDB）"},
+        "blades": {"value": 2, "unit": "-", "source": "APC E 系列为两叶"},
+        "geom_file": {"value": "bench_data/apce_10x5_geom.txt", "unit": "-", "source": "UIUC 数字化几何表"},
+        "static_file": {"value": "bench_data/apce_10x5_static_pg0819.txt", "unit": "-", "source": "UIUC 风洞实测静态表"},
+        "polar_file": {"value": "bench_data/polar_sd7037_re99678.txt", "unit": "-", "source": "UIUC LSATs Vol.3 DRAG03.TXT 实测极曲线（SD7037，Re≈99700）"}
+      },
+      "reference": [
+        {"key": "ct", "value": 0.0950, "unit": "-", "tol_pct": 15.0,
+         "source": "UIUC Vol.1 PG0819 @4176 rpm"},
+        {"key": "cp", "value": 0.0367, "unit": "-", "tol_pct": 20.0,
+         "source": "UIUC Vol.1 PG0819 @4176 rpm"}
+      ]
+    },
+    {
+      "id": "BC-04",
+      "tier": "cross_source",
+      "kind": "bolt",
+      "object": "M6×1.0 8.8 级六角螺栓",
+      "model": "bolt_metrics",
+      "why": "应力面积与保证载荷按 ISO 898-1 算，扭矩按 K=0.20 算；两组数分别对 RoyMech 公开表核对",
+      "params": {
+        "d_mm": {"value": 6.0, "unit": "mm", "source": "M6 粗牙"},
+        "pitch_mm": {"value": 1.0, "unit": "mm", "source": "ISO 261 粗牙螺距"},
+        "prop_class": {"value": "8.8", "unit": "-", "source": "ISO 898-1"},
+        "nut_factor": {"value": 0.20, "unit": "-", "source": "RoyMech 公布口径（干态钢件，K=0.20）"}
+      },
+      "reference": [
+        {"key": "fp_kn", "value": 11.6, "unit": "kN", "tol_pct": 3.0,
+         "source": "ISO 898-1 证明载荷表（M6/8.8）经 RoyMech 转载"},
+        {"key": "torque_nm", "value": 11.8, "unit": "N·m", "tol_pct": 3.0,
+         "source": "RoyMech 估算拧紧扭矩表（M6/8.8，K=0.20，Fm=0.85Fp）"}
+      ]
+    },
+    {
+      "id": "BC-05",
+      "tier": "validation",
+      "kind": "spring",
+      "object": "Lee Spring LHL 625D 03 压缩弹簧（音乐钢丝）",
+      "model": "spring_rate",
+      "why": "目录只公布「外径/线径/有效圈数/刚度」；用 k=Gd⁴/(8D³Na) 从几何反算刚度，对目录公布值算残差",
+      "params": {
+        "d_mm": {"value": 3.0, "unit": "mm", "source": "Lee Spring 产品页 LHL 625D 03：Wire Diameter 0.118 in / 3.00 mm"},
+        "od_mm": {"value": 15.24, "unit": "mm", "source": "同上：Outside Diameter 0.60 in / 15.24 mm"},
+        "active_coils": {"value": 6.55, "unit": "-", "source": "同上：Active Coils 6.55"},
+        "g_gpa": {"value": 79.3, "unit": "GPa", "source": "ASTM A228 音乐钢丝剪切模量常见取 79.3 GPa（材料手册量级）"}
+      },
+      "reference": [
+        {"key": "k_n_per_mm", "value": 66.551, "unit": "N/mm", "tol_pct": 5.0,
+         "source": "Lee Spring 产品页 Rate 380 lb/in = 66.551 N/mm"}
+      ]
+    },
+    {
+      "id": "BC-06",
+      "tier": "validation",
+      "kind": "leadscrew",
+      "object": "igus TR18x4 单头梯形丝杠（iglidur J 螺母，干运行）",
+      "model": "leadscrew_torque",
+      "why": "厂商公布 μ=0.15 下 η=32%；用 η=tanλ/tan(λ+φ) 复算，检验效率模型与其公布口径的差",
+      "params": {
+        "lead_mm": {"value": 4.0, "unit": "mm", "source": "igus 博客：TR18x4，P=4 mm"},
+        "d_mean_mm": {"value": 16.0, "unit": "mm", "source": "ISO 梯形螺纹中径 d2=d−0.5P=18−2=16 mm（本模型口径，非 igus 口径）"},
+        "d_nominal_mm": {"value": 18.0, "unit": "mm", "source": "igus 博客：d=18 mm（其算螺旋角用公称直径）"},
+        "mu": {"value": 0.15, "unit": "-", "source": "igus 博客：iglidur J 干运行 μ=0.15"},
+        "load_n": {"value": 500.0, "unit": "N", "source": "名义载荷（仅用于换算扭矩，参照值不依赖它）"}
+      },
+      "reference": [
+        {"key": "eff", "value": 0.32, "unit": "-", "tol_pct": 10.0,
+         "source": "igus 博客：TR18x4 + iglidur J，干运行 η=0.32"}
+      ]
+    },
+    {
+      "id": "BC-07",
+      "tier": "formula_check",
+      "kind": "leadscrew",
+      "object": "igus dryspin DS10x25 高螺旋丝杠",
+      "model": "leadscrew_torque",
+      "why": "同一公式在高螺旋角（λ≈38.5°）区间的复算，检验不是只在小螺旋角拟合过",
+      "params": {
+        "lead_mm": {"value": 25.0, "unit": "mm", "source": "igus 博客：DS10x25，P=25 mm"},
+        "d_mean_mm": {"value": 10.0, "unit": "mm", "source": "沿用 igus 口径（其用公称直径 10 mm 算螺旋角）；物理中径应另定"},
+        "d_nominal_mm": {"value": 10.0, "unit": "mm", "source": "igus 博客：d=10 mm"},
+        "mu": {"value": 0.15, "unit": "-", "source": "igus 博客：iglidur J 干运行 μ=0.15"},
+        "load_n": {"value": 500.0, "unit": "N", "source": "名义载荷（仅用于换算扭矩）"}
+      },
+      "reference": [
+        {"key": "eff", "value": 0.74, "unit": "-", "tol_pct": 5.0,
+         "source": "igus 博客：DS10x25 + iglidur J，干运行 η=0.74"}
+      ]
+    }
+  ]
+}

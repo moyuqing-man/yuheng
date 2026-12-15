@@ -1,0 +1,91 @@
+{
+  "schema": "designchain/gate@1",
+  "gate": "G3",
+  "name": "联网查证与一致性",
+  "pass": true,
+  "status": "pass",
+  "severity": "hard",
+  "rule_set": "lineart-output/verification-spec@source-required",
+  "stats": {
+    "verification_check": {
+      "pass": true,
+      "fail_reasons": [],
+      "stats": {
+        "queries": 2,
+        "claims": 4,
+        "verified": 3,
+        "refuted": 0,
+        "no_data": 1,
+        "modifications": 2
+      },
+      "advice": []
+    },
+    "verify_report": {
+      "pass": true,
+      "checks": {
+        "edge_recall": {
+          "value": 0.9923,
+          "threshold": 0.9,
+          "pass": true
+        },
+        "ink_density": {
+          "value": 0.0321,
+          "threshold": [
+            0.02,
+            0.35
+          ],
+          "pass": true
+        },
+        "outside_residue": {
+          "value": 0.0,
+          "threshold": 0.02,
+          "pass": true
+        },
+        "label_visibility": {
+          "value": 1.0,
+          "threshold": 0.9,
+          "pass": true
+        },
+        "label_collision": {
+          "value": 0,
+          "threshold": 0,
+          "pass": true
+        },
+        "abstract_density": {
+          "value": 0.0155,
+          "threshold": [
+            0.003,
+            0.15
+          ],
+          "pass": true
+        },
+        "abstract_anchor": {
+          "value": 0.9865,
+          "threshold": 0.98,
+          "pass": true
+        },
+        "abstract_gate": {
+          "value": true,
+          "threshold": true,
+          "pass": true
+        }
+      },
+      "metrics": {
+        "ink_pixels": 71467,
+        "subject_pixels": 2224902,
+        "annotated_scale": 1,
+        "covered_ink_pixels": 0
+      },
+      "suggestions": []
+    },
+    "claims": 4,
+    "modifications": 2
+  },
+  "violations": [],
+  "artifacts": [
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\verification.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\verification_check.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\verify_report.json"
+  ],
+  "checked_at": "2026-12-12T23:48:09+08:00"
+}

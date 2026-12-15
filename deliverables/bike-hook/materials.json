@@ -1,0 +1,11 @@
+{
+  "default": "pa12",
+  "parts": {
+    "W1": "steel304",
+    "S1": "steel304",
+    "F1": "steel304",
+    "P1": "tpu95",
+    "A1": "pa12",
+    "H1": "pa12"
+  }
+}

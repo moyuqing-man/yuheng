@@ -1,0 +1,617 @@
+{
+  "schema_version": "1.0",
+  "spec_version": "v1",
+  "branch": "lab",
+  "profile": "product-lab",
+  "asset": "bike-hook",
+  "product": {
+    "name": "bike-hook",
+    "goal": "在定强工况下通过刚体与连续体验收",
+    "users": [
+      "结构工程师",
+      "评审专家"
+    ]
+  },
+  "fixed": {
+    "note": "定强：这些是该定位产品使用过程中能达到的最高参数，返工只改材料与结构，不改这里",
+    "env": {
+      "profile": "shelf-rack",
+      "name": "货架 / 承力支架 / 安装梁",
+      "positioning": "静态承重结构，长期受恒载与偶发冲击",
+      "drop_h": 0.3,
+      "wind_ms": 0,
+      "gust": 1,
+      "rain_mm_h": 0,
+      "ambient_c": 40,
+      "altitude_m": 0,
+      "submerge_m": 0,
+      "current_ms": 0,
+      "vib_g": 0.5,
+      "vib_hz": 10,
+      "cycles_per_h": 300,
+      "power_w": 0,
+      "cd": 1,
+      "safety": 2.5,
+      "vib_limit_g": 2,
+      "temp_limit_c": 55
+    },
+    "base_material": "aluminum6061",
+    "base_mass_kg": 2.1762,
+    "mass_budget_kg": 2.6114,
+    "load_cases": [
+      {
+        "case": "drop_max",
+        "scenario": "drop",
+        "params": {
+          "drop_height_m": 0.5,
+          "wind_ms": 0
+        },
+        "criteria": [
+          {
+            "key": "peak_accel_g",
+            "label": "落地过载",
+            "unit": "g",
+            "op": "<=",
+            "value": 80
+          },
+          {
+            "key": "peak_contact_force_n",
+            "label": "峰值接触力",
+            "unit": "N",
+            "op": "<=",
+            "value": 20000
+          },
+          {
+            "key": "max_penetration_m",
+            "label": "地面侵入",
+            "unit": "m",
+            "op": "<=",
+            "value": 0.03
+          }
+        ]
+      },
+      {
+        "case": "impact_max",
+        "scenario": "impact",
+        "params": {
+          "impact_speed_ms": 2.4256937152080846,
+          "drop_height_m": 1
+        },
+        "criteria": [
+          {
+            "key": "peak_accel_g",
+            "label": "撞击过载",
+            "unit": "g",
+            "op": "<=",
+            "value": 200
+          },
+          {
+            "key": "peak_contact_force_n",
+            "label": "峰值接触力",
+            "unit": "N",
+            "op": "<=",
+            "value": 30000
+          },
+          {
+            "key": "max_penetration_m",
+            "label": "地面侵入",
+            "unit": "m",
+            "op": "<=",
+            "value": 0.04
+          }
+        ]
+      },
+      {
+        "case": "gust_max",
+        "scenario": "gust",
+        "params": {
+          "drop_height_m": 30,
+          "wind_ms": 0,
+          "gust_ms": 0
+        },
+        "criteria": [
+          {
+            "key": "peak_accel_g",
+            "label": "阵风载荷",
+            "unit": "g",
+            "op": "<=",
+            "value": 6
+          }
+        ]
+      }
+    ],
+    "fea": {
+      "accel_g": 165.6018,
+      "accel_from": "impact_max",
+      "margin": 1.2,
+      "load_dir": "x",
+      "cells": 8,
+      "power_w": 0,
+      "ambient_c": 40,
+      "h_conv": 10,
+      "note": "过载按 impact_max 的 2.43 m/s（shelf-rack 高度换算）与缓冲时间反算再留 20% 余量（基准缓冲 4 ms 时约 166 g）；热耗 0 W 按该定位整机电耗估"
+    },
+    "fea_criteria": [
+      {
+        "key": "safety_factor",
+        "label": "安全系数",
+        "unit": "",
+        "op": ">=",
+        "value": 2.5
+      },
+      {
+        "key": "max_defl_mm",
+        "label": "最大变形",
+        "unit": "mm",
+        "op": "<=",
+        "value": 9
+      },
+      {
+        "key": "first_freq_hz",
+        "label": "一阶频率",
+        "unit": "Hz",
+        "op": ">=",
+        "value": 20
+      },
+      {
+        "key": "max_temp_c",
+        "label": "最高温度",
+        "unit": "℃",
+        "op": "<=",
+        "value": 55
+      },
+      {
+        "key": "mesh_delta_pct",
+        "label": "网格偏差",
+        "unit": "%",
+        "op": "<=",
+        "value": 20
+      },
+      {
+        "key": "buckling_margin",
+        "label": "屈曲裕度",
+        "unit": "",
+        "op": ">=",
+        "value": 1.5
+      },
+      {
+        "key": "fatigue_life_h",
+        "label": "疲劳寿命",
+        "unit": "h",
+        "op": ">=",
+        "value": 1000
+      }
+    ]
+  },
+  "variables": {
+    "material": {
+      "value": "aluminum6061",
+      "domain": [
+        "aluminum6061",
+        "steel304",
+        "titanium_tc4",
+        "cfrp",
+        "pa12",
+        "abs",
+        "tpu95",
+        "fr4",
+        "epp_foam"
+      ],
+      "note": "返工只在这个域里选，越靠前比强度越高"
+    },
+    "structure": {
+      "wall_cells": {
+        "value": 0,
+        "domain": [
+          0,
+          1,
+          2
+        ],
+        "note": "0 = 实体，1/2 = 只留 1/2 层外壳：减重但刚度下降"
+      },
+      "ribs": {
+        "value": 0,
+        "domain": [
+          0,
+          1,
+          2
+        ],
+        "note": "竖向加强筋条数：把薄壁板格分小，屈曲裕度与刚度上升，质量小幅增加"
+      },
+      "contact_time_s": {
+        "value": 0.008,
+        "domain": [
+          0.004,
+          0.008,
+          0.014
+        ],
+        "note": "触地缓冲时间：加吸能结构把它拉长，过载成反比下降，代价是质量"
+      }
+    }
+  },
+  "nodes": [
+    {
+      "id": "LAB-00",
+      "parent": null,
+      "level": 1,
+      "title": "bike-hook 实验室分支",
+      "kind": "module",
+      "intent": "把定强工况、判据、可变设计变量和返工历史装在一棵树里，让每次返工可追溯",
+      "status": "confirmed",
+      "hypothesis": false,
+      "confidence": 1,
+      "acceptance": [
+        "AC-005",
+        "AC-006"
+      ],
+      "note": "分支树只描述实验口径，产品定义树仍在项目级 spec/ 下"
+    },
+    {
+      "id": "LAB-01",
+      "parent": "LAB-00",
+      "level": 2,
+      "title": "定强工况",
+      "kind": "test",
+      "intent": "跌落/撞击/阵风都取现实使用中能到的最高参数，返工不允许放松",
+      "status": "confirmed",
+      "hypothesis": false,
+      "confidence": 1,
+      "acceptance": [
+        "AC-001"
+      ],
+      "note": "frozen: true"
+    },
+    {
+      "id": "LAB-02",
+      "parent": "LAB-00",
+      "level": 2,
+      "title": "判据池",
+      "kind": "test",
+      "intent": "刚体看峰值过载/接触力/侵入，连续体看安全系数/变形/频率/温度",
+      "status": "confirmed",
+      "hypothesis": false,
+      "confidence": 1,
+      "acceptance": [
+        "AC-002"
+      ],
+      "note": "判据阈值全部落盘，结论不许口述"
+    },
+    {
+      "id": "MAT-01",
+      "parent": "LAB-00",
+      "level": 2,
+      "title": "材料",
+      "kind": "structure",
+      "intent": "在材料库里换牌号，同时改变密度（质量）与模量/强度（承载）",
+      "status": "inferred",
+      "hypothesis": true,
+      "confidence": 0.9,
+      "acceptance": [
+        "AC-003"
+      ],
+      "note": "变量：只允许换已有材料，不新增材料参数"
+    },
+    {
+      "id": "STR-01",
+      "parent": "LAB-00",
+      "level": 2,
+      "title": "结构（壁厚/壳体）",
+      "kind": "structure",
+      "intent": "改壁厚与挖空层数，改变刚度与质量分布",
+      "status": "inferred",
+      "hypothesis": true,
+      "confidence": 0.9,
+      "acceptance": [
+        "AC-004"
+      ],
+      "note": "变量：wall_cells"
+    },
+    {
+      "id": "TASK-01",
+      "parent": "LAB-00",
+      "level": 2,
+      "title": "返工策略",
+      "kind": "task",
+      "intent": "按比强度排序的候选梯子逐档试，每次跑完刚体 + 有限元并留档，超次数上限即停",
+      "status": "confirmed",
+      "hypothesis": false,
+      "confidence": 1,
+      "acceptance": [
+        "AC-006"
+      ],
+      "note": "规则式 + 网格枚举 + 次数上限，不做随机搜索"
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "AC-001",
+      "node": "LAB-01",
+      "criterion": "三个定强工况存在且参数与 fixed 一致，未被返工修改",
+      "verify": "脚本"
+    },
+    {
+      "id": "AC-002",
+      "node": "LAB-02",
+      "criterion": "每条判据都有 key/op/value，且能被求解器算出实际值",
+      "verify": "脚本"
+    },
+    {
+      "id": "AC-003",
+      "node": "MAT-01",
+      "criterion": "选中的材料在材料库 domain 内",
+      "verify": "脚本"
+    },
+    {
+      "id": "AC-004",
+      "node": "STR-01",
+      "criterion": "wall_cells 在 domain 内且小于网格层数一半",
+      "verify": "脚本"
+    },
+    {
+      "id": "AC-005",
+      "node": "LAB-00",
+      "criterion": "最终方案所有定强工况与有限元判据全部合格",
+      "verify": "脚本"
+    },
+    {
+      "id": "AC-006",
+      "node": "LAB-00",
+      "criterion": "每次尝试都写进 history（材料/结构/结果/超限项）",
+      "verify": "脚本"
+    }
+  ],
+  "history": [
+    {
+      "attempt": 1,
+      "material": "aluminum6061",
+      "material_name": "铝合金 6061-T6",
+      "wall_cells": 0,
+      "ribs": 0,
+      "contact_time_s": 0.004,
+      "accel_g": 100.1775,
+      "mass_kg": 2.1762,
+      "pass": false,
+      "rigid_pass": false,
+      "fea_pass": true,
+      "safety_factor": 999,
+      "max_stress_mpa": 0.0398,
+      "max_defl_mm": 0.0001,
+      "first_freq_hz": 17758.5869,
+      "max_temp_c": 40,
+      "rigid": [
+        {
+          "case": "drop_max",
+          "scenario": "drop",
+          "pass": false,
+          "peak_accel_g": 107.439,
+          "peak_contact_force_n": 2292.8811,
+          "max_penetration_m": 0.0039,
+          "touchdown_s": 0.318,
+          "criteria": [
+            {
+              "key": "peak_accel_g",
+              "label": "落地过载",
+              "unit": "g",
+              "op": "<=",
+              "limit": 80,
+              "actual": 107.439,
+              "pass": false
+            },
+            {
+              "key": "peak_contact_force_n",
+              "label": "峰值接触力",
+              "unit": "N",
+              "op": "<=",
+              "limit": 20000,
+              "actual": 2292.8811,
+              "pass": true
+            },
+            {
+              "key": "max_penetration_m",
+              "label": "地面侵入",
+              "unit": "m",
+              "op": "<=",
+              "limit": 0.03,
+              "actual": 0.0039,
+              "pass": true
+            }
+          ]
+        },
+        {
+          "case": "impact_max",
+          "scenario": "impact",
+          "pass": true,
+          "peak_accel_g": 172.5019,
+          "peak_contact_force_n": 3681.4026,
+          "max_penetration_m": 0.0086,
+          "touchdown_s": 0.268,
+          "criteria": [
+            {
+              "key": "peak_accel_g",
+              "label": "撞击过载",
+              "unit": "g",
+              "op": "<=",
+              "limit": 200,
+              "actual": 172.5019,
+              "pass": true
+            },
+            {
+              "key": "peak_contact_force_n",
+              "label": "峰值接触力",
+              "unit": "N",
+              "op": "<=",
+              "limit": 30000,
+              "actual": 3681.4026,
+              "pass": true
+            },
+            {
+              "key": "max_penetration_m",
+              "label": "地面侵入",
+              "unit": "m",
+              "op": "<=",
+              "limit": 0.04,
+              "actual": 0.0086,
+              "pass": true
+            }
+          ]
+        },
+        {
+          "case": "gust_max",
+          "scenario": "gust",
+          "pass": true,
+          "peak_accel_g": 1,
+          "peak_contact_force_n": 0,
+          "max_penetration_m": 0,
+          "touchdown_s": -1,
+          "criteria": [
+            {
+              "key": "peak_accel_g",
+              "label": "阵风载荷",
+              "unit": "g",
+              "op": "<=",
+              "limit": 6,
+              "actual": 1,
+              "pass": true
+            }
+          ]
+        }
+      ],
+      "fails": [
+        "drop_max/peak_accel_g=107.439g 超 80g"
+      ],
+      "score": 8.99
+    },
+    {
+      "attempt": 2,
+      "material": "aluminum6061",
+      "material_name": "铝合金 6061-T6",
+      "wall_cells": 0,
+      "ribs": 0,
+      "contact_time_s": 0.008,
+      "accel_g": 50.0888,
+      "mass_kg": 2.2807,
+      "pass": true,
+      "rigid_pass": true,
+      "fea_pass": true,
+      "safety_factor": 999,
+      "max_stress_mpa": 0.0208,
+      "max_defl_mm": 0,
+      "first_freq_hz": 17346.974,
+      "max_temp_c": 40,
+      "rigid": [
+        {
+          "case": "drop_max",
+          "scenario": "drop",
+          "pass": true,
+          "peak_accel_g": 53.7323,
+          "peak_contact_force_n": 1201.7553,
+          "max_penetration_m": 0.004,
+          "touchdown_s": 0.318,
+          "criteria": [
+            {
+              "key": "peak_accel_g",
+              "label": "落地过载",
+              "unit": "g",
+              "op": "<=",
+              "limit": 80,
+              "actual": 53.7323,
+              "pass": true
+            },
+            {
+              "key": "peak_contact_force_n",
+              "label": "峰值接触力",
+              "unit": "N",
+              "op": "<=",
+              "limit": 20000,
+              "actual": 1201.7553,
+              "pass": true
+            },
+            {
+              "key": "max_penetration_m",
+              "label": "地面侵入",
+              "unit": "m",
+              "op": "<=",
+              "limit": 0.03,
+              "actual": 0.004,
+              "pass": true
+            }
+          ]
+        },
+        {
+          "case": "impact_max",
+          "scenario": "impact",
+          "pass": true,
+          "peak_accel_g": 86.2985,
+          "peak_contact_force_n": 1930.1186,
+          "max_penetration_m": 0.0089,
+          "touchdown_s": 0.268,
+          "criteria": [
+            {
+              "key": "peak_accel_g",
+              "label": "撞击过载",
+              "unit": "g",
+              "op": "<=",
+              "limit": 200,
+              "actual": 86.2985,
+              "pass": true
+            },
+            {
+              "key": "peak_contact_force_n",
+              "label": "峰值接触力",
+              "unit": "N",
+              "op": "<=",
+              "limit": 30000,
+              "actual": 1930.1186,
+              "pass": true
+            },
+            {
+              "key": "max_penetration_m",
+              "label": "地面侵入",
+              "unit": "m",
+              "op": "<=",
+              "limit": 0.04,
+              "actual": 0.0089,
+              "pass": true
+            }
+          ]
+        },
+        {
+          "case": "gust_max",
+          "scenario": "gust",
+          "pass": true,
+          "peak_accel_g": 1,
+          "peak_contact_force_n": 0,
+          "max_penetration_m": 0,
+          "touchdown_s": -1,
+          "criteria": [
+            {
+              "key": "peak_accel_g",
+              "label": "阵风载荷",
+              "unit": "g",
+              "op": "<=",
+              "limit": 6,
+              "actual": 1,
+              "pass": true
+            }
+          ]
+        }
+      ],
+      "fails": [],
+      "score": 997.7193
+    }
+  ],
+  "meta": {
+    "created_at": 1797324070.379116,
+    "updated_at": 1797324071.1209762,
+    "generator": "tuzhu.lab/1",
+    "scale": 0.1,
+    "last_result": "pass",
+    "last_experiment": {
+      "pass": true,
+      "profile": "shelf-rack",
+      "at": 1797324071.1209762,
+      "verdict": "整条物理链路通过：画像 → 定强 → 返工 → 有限元 → 混合环境 → 证据链",
+      "violation_count": 0
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "v": 1,
+  "jobs": [
+    {
+      "id": "sch_ai_news",
+      "name": "每日 AI 大事",
+      "expr": "daily 09:00",
+      "tool": "rag.search",
+      "args": { "q": "AI 行业 大事 今天", "k": "8" },
+      "yield_kind": "schedule",
+      "relate_to_goal": true,
+      "notify_threshold": 0.6,
+      "enabled": true
+    },
+    {
+      "id": "sch_aesthetic",
+      "name": "每日审美调研",
+      "expr": "daily 19:00",
+      "tool": "rag.search",
+      "args": { "q": "工业设计 审美 趋势 配色 材质", "k": "8" },
+      "yield_kind": "schedule",
+      "relate_to_goal": true,
+      "notify_threshold": 0.5,
+      "enabled": true
+    }
+  ]
+}

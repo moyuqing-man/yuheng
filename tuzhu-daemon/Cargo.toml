@@ -1,0 +1,26 @@
+[package]
+name = "tuzhu-daemon"
+version = "0.3.0"
+edition = "2021"
+description = "图铸本地 agent 内核（零依赖）：agent 循环 / 工具注册 / HTTP / CLI；领域能力由插件提供"
+license = "MIT"
+
+[lib]
+name = "tuzhu_daemon"
+path = "src/lib.rs"
+
+# 通用内核：不含任何领域知识
+[[bin]]
+name = "tuzhu"
+path = "src/bin/tuzhu/main.rs"
+
+# 无人机交付链领域插件：内核按 tuzhu-*.exe 约定自动加载
+[[bin]]
+name = "tuzhu-drone"
+path = "src/bin/tuzhu_drone/main.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

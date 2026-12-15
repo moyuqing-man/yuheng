@@ -1,0 +1,13 @@
+# 核心只依赖 Python 标准库，以下均为可选增强；缺失时自动回退，不影响出包。
+# 安装：python -m pip install -r requirements-optional.txt
+
+pyyaml>=6.0     # 用 YAML 写 fab profile（默认用 JSON，不需要）
+pillow>=10.0    # 额外输出 PNG 预览（默认只出 SVG）
+
+# 外部命令行工具（不进 requirements，需单独安装）：
+#   kicad-cli  工程模式导出 Gerber / 钻孔 / DRC，并生成网表
+#   kikit      命令行拼板（本技能不调用，仅在注意事项中提示）
+#
+# 预留但未接入主链（当前内置解析器已覆盖常用子集）：
+#   gerbonara>=0.11   更完整的 Gerber/Excellon 几何运算
+#   pygerber>=3.0     Gerber X3 的 2D/3D 渲染对照

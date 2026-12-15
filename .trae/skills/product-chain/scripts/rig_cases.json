@@ -1,0 +1,89 @@
+{
+  "schema": "productchain/rig-cases@1",
+  "note": "实验台案例：fit 组用来标定台架读数模型，holdout 组不参与拟合（跨家族检验）；project 是本项目待测件，只允许出预期读数与记录模板，不许当实测。",
+  "calibration": {
+    "fit": ["RG-01", "RG-02"],
+    "holdout": ["RG-03"],
+    "fit_points": 4,
+    "bounds": {
+      "cl_exp": [0.0, 0.40],
+      "k_cd": [1.0, 4.0],
+      "cd_exp": [0.0, 0.60]
+    },
+    "tol_ct_pct": 15.0,
+    "tol_cp_pct": 20.0
+  },
+  "project": {
+    "case": "RG-04",
+    "prop": "PROP-9450（9.4×5.0 两叶自紧桨，split 采购件）",
+    "target_thrust_n": 3.3097,
+    "target_source": "m·g0/4 = 1.35×9.80665/4（brief 起飞重量上限 ÷ 四旋翼；与 sim_build 用 9.81 的 3.3109 N 差 0.04%）",
+    "geom": {
+      "diameter_m": 0.2388,
+      "blades": 2,
+      "pitch_m": 0.127,
+      "chord_m": 0.0142,
+      "chord_taper": 0.28,
+      "root_cut": 0.20,
+      "tip_cut": 0.985,
+      "source": "sim_cfd.py INPUTS（split 采购件 PROP-9450 名义值）"
+    },
+    "motor": {
+      "kv_rpm_per_v": 920,
+      "rm_ohm": 0.12,
+      "io_a": 0.6,
+      "source": "Kv 来自 split 采购件 MOT-2312；Rm/Io 为 2312 级电机名义值（0.10–0.15 Ω / 0.5–0.8 A），非实测"
+    },
+    "rpm_setpoints": [5000, 5500, 6000, 6500, 7000, 7500]
+  },
+  "cases": [
+    {
+      "id": "RG-01",
+      "rig": "WT-1",
+      "role": "fit",
+      "object": "APC 10x4.7SF 两叶慢飞桨",
+      "why": "同一台架、同一算法，用第 1 副桨标定「参考极曲线→实际桨叶剖面」的 Re 幂律与阻力水平",
+      "geom_file": "bench_data/apcsf_10x4.7_geom.txt",
+      "static_file": "bench_data/apcsf_10x4.7_static_kt0835.txt",
+      "polar_file": "bench_data/polar_sd7037_re99678.txt",
+      "diameter_in": 10.0,
+      "blades": 2,
+      "source": "UIUC Propeller Database Vol.1：数字化几何 + 风洞实测静态表；极曲线 UIUC LSATs Vol.3（SD7037，Re≈99700）"
+    },
+    {
+      "id": "RG-02",
+      "rig": "WT-1",
+      "role": "fit",
+      "object": "APC 10x7SF 两叶慢飞桨",
+      "why": "同族不同螺距：标定必须同时吃住两副，避免只对一副桨拟合",
+      "geom_file": "bench_data/apcsf_10x7_geom.txt",
+      "static_file": "bench_data/apcsf_10x7_static_kt0827.txt",
+      "polar_file": "bench_data/polar_sd7037_re99678.txt",
+      "diameter_in": 10.0,
+      "blades": 2,
+      "source": "UIUC Propeller Database Vol.1：数字化几何 + 风洞实测静态表"
+    },
+    {
+      "id": "RG-03",
+      "rig": "WT-1",
+      "role": "holdout",
+      "object": "APC 10x5E 两叶电动桨",
+      "why": "换桨族（E 薄电桨）做留出：检验标定能不能跨家族迁移，不能就如实写成迁移极限",
+      "geom_file": "bench_data/apce_10x5_geom.txt",
+      "static_file": "bench_data/apce_10x5_static_pg0819.txt",
+      "polar_file": "bench_data/polar_sd7037_re99678.txt",
+      "diameter_in": 10.0,
+      "blades": 2,
+      "source": "UIUC Propeller Database Vol.1：数字化几何 + 风洞实测静态表"
+    },
+    {
+      "id": "RG-04",
+      "rig": "GB-1",
+      "role": "project",
+      "object": "PROP-9450（本项目桨）",
+      "why": "本项目桨没有实测：台架只出预期读数、记录模板与关闭判据；填回实测后重跑本脚本即可判定",
+      "measured": false,
+      "source": "sim_cfd.py 的 9450 名义几何 + MOT-2312 名义电机参数（均未实测）"
+    }
+  ]
+}

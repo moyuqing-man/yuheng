@@ -1,0 +1,40 @@
+{
+  "queries": [
+    {
+      "query": "human eye anatomy eyelids iris pupil structure",
+      "tool": "WebSearch",
+      "result_count": 9,
+      "urls": ["https://example.org/eye-anatomy"]
+    },
+    {
+      "query": "hard surface modeling eyeball primitive sphere",
+      "tool": "WebSearch",
+      "result_count": 6,
+      "urls": ["https://example.org/eye-modeling"]
+    }
+  ],
+  "claims": [
+    {
+      "id": "C1",
+      "claim": "眼球可近似为球体，虹膜为眼球前部圆盘结构",
+      "status": "verified",
+      "sources": ["https://example.org/eye-anatomy"],
+      "note": "解剖学资料支持"
+    },
+    {
+      "id": "C2",
+      "claim": "睫毛可按毛发曲线簇拆解",
+      "status": "no_data",
+      "sources": [],
+      "note": "没有找到可靠的拆件惯例资料，保留为推测"
+    }
+  ],
+  "modifications": [
+    {
+      "target": "annotations.json#O2.2.1",
+      "change": "虹膜基元由平面改为圆柱",
+      "reason": "解剖资料确认虹膜有厚度"
+    }
+  ],
+  "self_affirmation": false
+}

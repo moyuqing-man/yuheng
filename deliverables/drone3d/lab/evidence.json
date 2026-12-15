@@ -1,0 +1,78 @@
+{
+  "asset": "drone3d",
+  "solver": "tuzhu.env/1",
+  "pass": true,
+  "checked": 4,
+  "total": 4,
+  "missing": [],
+  "items": [
+    {
+      "key": "spec",
+      "label": "实验分支树",
+      "present": true,
+      "pass": true,
+      "file": "deliverables/drone3d/spec/lab.json",
+      "detail": {
+        "history_attempts": 2,
+        "spec_version": "v1"
+      }
+    },
+    {
+      "key": "fea",
+      "label": "连续体（应力/模态/热）",
+      "present": true,
+      "pass": true,
+      "file": "deliverables/drone3d/lab/fea.json",
+      "detail": {
+        "max_stress_mpa": 0.0363,
+        "safety_factor": 999,
+        "max_defl_mm": 0,
+        "first_freq_hz": 77427.7529,
+        "buckling_margin": 999,
+        "fatigue_life_h": 138888888.8889
+      }
+    },
+    {
+      "key": "rework",
+      "label": "自动返工收敛",
+      "present": true,
+      "pass": true,
+      "file": "deliverables/drone3d/lab/rework.json",
+      "detail": {
+        "final_material": "aluminum6061",
+        "final_wall_cells": 0,
+        "final_mass_kg": 0.614,
+        "mass_budget_kg": 0.7031,
+        "attempts": 2
+      }
+    },
+    {
+      "key": "mix",
+      "label": "混合环境（风/雨/水/热/振动）",
+      "present": true,
+      "pass": true,
+      "file": "deliverables/drone3d/lab/mix.json",
+      "detail": {
+        "profile_name": "消费级航拍 / 巡检无人机",
+        "safety_factor": 999,
+        "max_temp_c": 38.2608,
+        "vib_ampl_g": 1.5,
+        "buoyancy_ratio": 0,
+        "fatigue_life_h": 69444444.4444
+      }
+    }
+  ],
+  "attach": {
+    "spec": "pass",
+    "fea": "pass",
+    "rework": "pass",
+    "mix": "pass",
+    "profile": "micro-drone",
+    "safety_factor": 999,
+    "mix_safety_factor": 999,
+    "verdict": "",
+    "experiment_pass": null,
+    "experiment_at": 0
+  },
+  "verdict": "证据链完整：分支树、有限元、返工、混合环境全部合格"
+}

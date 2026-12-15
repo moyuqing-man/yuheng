@@ -1,0 +1,28 @@
+{
+  "schema": "designchain/gate@1",
+  "gate": "G11",
+  "name": "仿真估算（热 / 跌落 / 电池 / EMC / DFM / 环路 / SI）",
+  "pass": true,
+  "status": "pass",
+  "severity": "hard",
+  "stats": {
+    "hard": "12/12",
+    "mass_g": 133.1,
+    "mass_prod_g": 91.1,
+    "tj_c": 50.2,
+    "frame_sf": 2.45,
+    "endurance_h": 8.2,
+    "standby_d": 14.2,
+    "se_db": 46.4,
+    "dfm_hard": "4/4",
+    "loop_hard": "16/16",
+    "measured": false
+  },
+  "violations": [],
+  "artifacts": [
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\luma\\sim\\sim_luma_report.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\output\\luma-full\\docs\\sim\\SIM_LUMA.md",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\output\\luma-full\\docs\\sim\\DFM.md"
+  ],
+  "checked_at": "2026-12-15T00:08:16+08:00"
+}

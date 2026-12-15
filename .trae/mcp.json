@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "designchain": {
+      "command": "py",
+      "args": ["-3.11", "chain/mcp_server.py"],
+      "env": {}
+    },
+    "meshforge": {
+      "command": "py",
+      "args": ["-3.11", ".trae/skills/model3d-output/scripts/mcp_server.py"],
+      "env": {}
+    }
+  }
+}

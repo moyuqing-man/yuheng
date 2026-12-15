@@ -1,0 +1,46 @@
+{
+  "pass": true,
+  "thresholds": {
+    "silhouette_iou": 0.75,
+    "silhouette_recall": 0.88,
+    "silhouette_precision": 0.55,
+    "part_center_err": 0.045,
+    "part_size_err": 0.35,
+    "color_delta_e_mean": 10.0,
+    "color_delta_e_max": 18.0,
+    "manifold_ratio": 0.98,
+    "uv_overlap": 0.02,
+    "uv_ratio_cv": 1.5,
+    "max_triangles": 600000,
+    "socket_coverage": 0.9,
+    "texture_coverage": 0.35
+  },
+  "metrics": {
+    "mask_source": "02_mask",
+    "silhouette_iou": 0.9955,
+    "silhouette_iou_tolerant": 0.9967,
+    "silhouette_recall": 0.9974,
+    "silhouette_precision": 0.9981,
+    "mask_coverage": 0.5196,
+    "ink_coverage": 0.9961,
+    "tolerance_px": 21.5,
+    "part_center_err_mean": 0.0266,
+    "part_size_err_max": 0.1548,
+    "color_delta_e_mean": 0.0,
+    "color_delta_e_max": 0.0,
+    "triangles": 468491,
+    "manifold_ratio_min": 1.0,
+    "degenerate_faces": 0,
+    "uv_overlap_max": 0.0,
+    "uv_ratio_cv_max": 0.2853,
+    "missing_parts": [],
+    "source_inconsistent_parts": 0,
+    "socket_coverage": 1.0,
+    "texture_coverage": 0.4953
+  },
+  "deficiencies": [],
+  "rework": [
+    "无需返工"
+  ],
+  "checked_at": "2026-12-11T09:25:21"
+}

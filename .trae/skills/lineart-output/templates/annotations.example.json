@@ -1,0 +1,71 @@
+{
+  "subject": {
+    "type": "creature",
+    "name": "人像示例",
+    "frame": "00_selected_frame.jpg"
+  },
+  "taxonomy": {"L1": "器官", "L2": "器官内结构", "L3": "几何基元"},
+  "_visibility_spec": {
+    "visibility": ["visible", "partial", "occluded"],
+    "inference": ["symmetric", "anatomy", "mechanism", "continuation", "none"],
+    "rule": "每个部位必填 visibility/inference/confidence/hypothesis；图片未展示的地方按 occlusion-spec.md 补出"
+  },
+  "parts": [
+    {
+      "id": "O1", "level": 1, "parent": null, "label": "面部", "function": "承载五官与表情",
+      "polygon": [[0.18,0.10],[0.82,0.10],[0.86,0.52],[0.50,0.66],[0.14,0.52]],
+      "color_family": "orange", "visibility": "visible", "inference": "none", "confidence": 1.0, "hypothesis": false
+    },
+    {
+      "id": "O1.1", "level": 2, "parent": "O1", "label": "面颊", "function": "表情与咀嚼肌覆盖",
+      "bbox": [0.18,0.34,0.22,0.20], "color_family": "orange",
+      "visibility": "visible", "inference": "none", "confidence": 1.0, "hypothesis": false
+    },
+    {
+      "id": "O1.2", "level": 2, "parent": "O1", "label": "右侧后脑", "function": "颅骨后侧体积",
+      "bbox": [0.66,0.12,0.20,0.34], "color_family": "orange",
+      "visibility": "occluded", "inference": "symmetric", "confidence": 0.7, "hypothesis": true,
+      "note": "图中只画到左侧发际线，右侧后脑按对称补体积"
+    },
+    {
+      "id": "O2", "level": 1, "parent": null, "label": "眼部", "function": "视觉",
+      "bbox": [0.22,0.24,0.56,0.12], "color_family": "blue",
+      "visibility": "visible", "inference": "none", "confidence": 1.0, "hypothesis": false
+    },
+    {
+      "id": "O2.1", "level": 2, "parent": "O2", "label": "左眼球", "function": "成像",
+      "bbox": [0.26,0.26,0.16,0.09], "color_family": "neutral",
+      "visibility": "visible", "inference": "none", "confidence": 1.0, "hypothesis": false
+    },
+    {
+      "id": "O2.1.1", "level": 3, "parent": "O2.1", "label": "左眼球球体", "function": "可建模基元",
+      "bbox": [0.27,0.27,0.14,0.07], "geometry_primitive": "ellipsoid",
+      "visibility": "visible", "inference": "anatomy", "confidence": 0.95, "hypothesis": false
+    },
+    {
+      "id": "O2.2", "level": 2, "parent": "O2", "label": "左虹膜", "function": "调节进光",
+      "bbox": [0.30,0.28,0.08,0.05], "color_family": "amber",
+      "visibility": "visible", "inference": "none", "confidence": 1.0, "hypothesis": false
+    },
+    {
+      "id": "O2.2.1", "level": 3, "parent": "O2.2", "label": "虹膜圆盘", "function": "可建模基元",
+      "bbox": [0.30,0.28,0.08,0.05], "geometry_primitive": "cylinder",
+      "visibility": "visible", "inference": "anatomy", "confidence": 0.95, "hypothesis": false
+    },
+    {
+      "id": "O3", "level": 1, "parent": null, "label": "口部", "function": "进食与发音",
+      "bbox": [0.34,0.46,0.32,0.12], "color_family": "red",
+      "visibility": "visible", "inference": "none", "confidence": 1.0, "hypothesis": false
+    },
+    {
+      "id": "O3.1", "level": 2, "parent": "O3", "label": "上唇", "function": "闭合口腔",
+      "bbox": [0.35,0.46,0.30,0.05], "color_family": "vermilion",
+      "visibility": "visible", "inference": "none", "confidence": 1.0, "hypothesis": false
+    },
+    {
+      "id": "O3.2", "level": 2, "parent": "O3", "label": "下唇", "function": "闭合口腔",
+      "bbox": [0.35,0.52,0.30,0.06], "color_family": "vermilion",
+      "visibility": "visible", "inference": "none", "confidence": 1.0, "hypothesis": false
+    }
+  ]
+}

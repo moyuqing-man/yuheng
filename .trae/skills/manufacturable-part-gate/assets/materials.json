@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "note": "E/MPa、rho/kg·m^-3、Sy/MPa、cte/1e-6·K^-1 为常温典型值，仅用于初筛；正式计算以材料证书或手册为准。",
+  "materials": {
+    "6061-t6": {"label": "铝合金 6061-T6", "E": 68900, "rho": 2700, "Sy": 276, "cte": 23.6, "max_temp_C": 150, "family": "metal"},
+    "7075-t6": {"label": "铝合金 7075-T6", "E": 71700, "rho": 2810, "Sy": 503, "cte": 23.4, "max_temp_C": 120, "family": "metal"},
+    "1045": {"label": "碳钢 1045", "E": 200000, "rho": 7850, "Sy": 310, "cte": 11.5, "max_temp_C": 400, "family": "metal"},
+    "304ss": {"label": "不锈钢 304", "E": 193000, "rho": 8000, "Sy": 215, "cte": 17.3, "max_temp_C": 400, "family": "metal"},
+    "ti6al4v": {"label": "钛合金 TC4", "E": 114000, "rho": 4430, "Sy": 880, "cte": 8.6, "max_temp_C": 400, "family": "metal"},
+    "pom": {"label": "POM 聚甲醛", "E": 3100, "rho": 1410, "Sy": 65, "cte": 110.0, "max_temp_C": 90, "family": "polymer"},
+    "pc": {"label": "PC 聚碳酸酯", "E": 2400, "rho": 1200, "Sy": 60, "cte": 65.0, "max_temp_C": 115, "family": "polymer"},
+    "pa12": {"label": "PA12 尼龙", "E": 1700, "rho": 1010, "Sy": 48, "cte": 100.0, "max_temp_C": 80, "family": "polymer"},
+    "pla": {"label": "PLA", "E": 3500, "rho": 1240, "Sy": 50, "cte": 68.0, "max_temp_C": 55, "family": "polymer"},
+    "petg": {"label": "PETG", "E": 2100, "rho": 1270, "Sy": 50, "cte": 68.0, "max_temp_C": 70, "family": "polymer"}
+  }
+}

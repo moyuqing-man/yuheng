@@ -1,0 +1,131 @@
+
+<!-- 设置 Modal -->
+<div class="modal" id="mSettings" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-label="设置">
+    <button class="x" type="button" data-close aria-label="关闭">✕</button>
+    <h3>设置</h3>
+    <p class="sub">模型 · 会话 · RAG · MCP · 用量</p>
+    <div class="field">
+      <label>外观</label>
+      <div id="themeSeg">
+        <button class="mchip" type="button" data-theme="auto">自动</button>
+        <button class="mchip" type="button" data-theme="night">黑夜</button>
+        <button class="mchip" type="button" data-theme="day">白昼</button>
+      </div>
+    </div>
+    <div class="field"><label>API Base URL</label><input type="text" id="apiBase" placeholder="https://api.example.com/v1"></div>
+    <div class="field"><label>模型名</label><input type="text" id="apiModel" placeholder="gpt-4o"></div>
+    <div class="field"><label>API Key</label><input type="password" id="apiKey" placeholder="••••••••"></div>
+    <div class="hint" id="agentHint">内核里还没有配置。</div>
+    <div class="rowbtns">
+      <button class="btn" id="btnClearKey" type="button">清空</button>
+      <button class="btn" id="btnTestKey" type="button">测试连接</button>
+      <button class="btn primary" id="btnSaveKey" type="button">保存到内核</button>
+    </div>
+    <div class="hint" id="keyHint"></div>
+    <div class="sb-split"></div>
+    <div class="field">
+      <label>MCP Servers</label>
+      <div id="mcpList" class="hint">读取中…</div>
+      <div class="rowbtns"><button class="btn" id="btnMcpRefresh" type="button">刷新</button></div>
+      <div class="hint" id="mcpHint"></div>
+    </div>
+    <div class="field">
+      <label>RAG · 本地索引</label>
+      <div id="ragOut" class="hint">读取中…</div>
+      <div class="rowbtns">
+        <button class="btn" id="btnRagBuild" type="button">重建索引</button>
+        <button class="btn" id="btnRagTest" type="button">检索</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Token 用量</label>
+      <div id="usageList" class="hint">读取中…</div>
+      <div class="rowbtns"><button class="btn" id="btnUsage" type="button">刷新</button></div>
+      <div class="hint" id="usageHint"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 首启向导 -->
+<div class="modal" id="mWizard" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-label="欢迎">
+    <button class="x" type="button" data-close aria-label="关闭">✕</button>
+    <h3>欢迎</h3>
+    <p class="sub">三步配好第一个项目。</p>
+    <div class="wz-head" id="wzHead">
+      <span class="wz-dot on"></span><span class="wz-dot"></span><span class="wz-dot"></span>
+    </div>
+    <div class="wz-step on" data-wz-step="1">
+      <h4>选择或新建项目</h4>
+      <div id="wzProjList" class="hint">读取中…</div>
+      <div class="field"><label>新建项目名</label><input type="text" id="wzProjName" placeholder="My Project"></div>
+      <button class="btn primary" id="wzProjCreate" type="button">创建并切换</button>
+      <div class="hint" id="wzProjHint"></div>
+    </div>
+    <div class="wz-step" data-wz-step="2">
+      <h4>模型路由</h4>
+      <div id="wzRouteList" class="hint">读取中…</div>
+      <div class="field"><label>Base URL</label><input type="text" id="wzBase"></div>
+      <div class="field"><label>模型名</label><input type="text" id="wzModel"></div>
+      <div class="field"><label>API Key</label><input type="password" id="wzKey"></div>
+      <div class="rowbtns">
+        <button class="btn" id="wzRouteAdd" type="button">添加</button>
+        <button class="btn" id="wzRouteTest" type="button">测试</button>
+      </div>
+      <div class="hint" id="wzRouteHint"></div>
+    </div>
+    <div class="wz-step" data-wz-step="3">
+      <h4>完成</h4>
+      <pre id="wzSummary" class="hint">—</pre>
+    </div>
+    <div class="wz-actions">
+      <button class="btn" id="wzSkip" type="button">跳过</button>
+      <span class="sp"></span>
+      <button class="btn" id="wzPrev" type="button" disabled>上一步</button>
+      <button class="btn primary" id="wzNext" type="button">下一步</button>
+    </div>
+  </div>
+</div>
+
+<!-- 本机配置 -->
+<div class="modal" id="mMachine" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-label="本机配置">
+    <button class="x" type="button" data-close aria-label="关闭">✕</button>
+    <h3>本机配置</h3>
+    <p class="sub">浏览器能看到什么。</p>
+    <dl id="machineKv"></dl>
+  </div>
+</div>
+
+<!-- 产物库 -->
+<div class="modal" id="mLibrary" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-label="产物库">
+    <button class="x" type="button" data-close aria-label="关闭">✕</button>
+    <h3>产物库</h3>
+    <p class="sub">真实文件树 · 产物数量 <b id="allFilesCount">—</b></p>
+    <div id="libBody" class="hint">读取中…</div>
+  </div>
+</div>
+
+<!-- 审计 -->
+<div class="modal" id="mAudit" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-label="审计">
+    <button class="x" type="button" data-close aria-label="关闭">✕</button>
+    <h3>审计日志</h3>
+    <div class="rowbtns">
+      <button class="btn" id="btnAudit" type="button">全部</button>
+      <button class="btn" id="btnAuditWrites" type="button">只看写入</button>
+    </div>
+    <div id="auditList" class="hint">读取中…</div>
+  </div>
+</div>
+
+<!-- 主管 -->
+<div class="modal" id="mOrch" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-label="主管">
+    <button class="x" type="button" data-close aria-label="关闭">✕</button>
+    <h3>主管编排</h3>
+    <div id="orchSummary" class="hint">等一轮对话后看汇总。</div>
+  </div>
+</div>

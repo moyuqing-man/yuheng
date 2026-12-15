@@ -1,0 +1,11 @@
+# 必需（几何体检与壁厚射线）
+numpy>=1.24
+
+# 可选：STEP / GLB / PLY 读取与更快的射线（缺失时仅支持 STL/OBJ）
+trimesh>=4.0
+
+# 可选：连通分量加速（缺失时回退纯 Python 并查集）
+scipy>=1.10
+
+# 可选：规格卡 JSON Schema 校验（缺失时走内置手写校验）
+jsonschema>=4.0

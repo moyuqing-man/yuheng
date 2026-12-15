@@ -1,0 +1,43 @@
+{
+  "cr_id": "CR-001",
+  "base": "v1",
+  "ops": [
+    {
+      "op": "update",
+      "id": "MOD-21",
+      "set": {
+        "intent": "填写标题、价格、成色并上传图片后提交；未提交内容自动存草稿",
+        "confidence": 0.86,
+        "spec.steps": ["录入标题与价格", "选择成色", "上传图片 ≤9 张", "自动存草稿", "提交或稍后继续"]
+      }
+    },
+    {
+      "op": "add",
+      "node": {
+        "id": "MOD-24",
+        "parent": "MOD-02",
+        "level": 2,
+        "title": "草稿箱",
+        "kind": "module",
+        "intent": "未提交的商品保存在本地，重新进入可继续编辑",
+        "spec": { "inputs": ["表单快照"], "outputs": ["草稿"], "steps": ["变更即存", "进入时提示继续编辑"] },
+        "evidence": [{ "kind": "text", "ref": "描述.md#L12", "note": "用户反馈" }],
+        "status": "inferred",
+        "hypothesis": true,
+        "inference": "mechanism",
+        "confidence": 0.7,
+        "depends_on": ["MOD-21"],
+        "acceptance": ["AC-013"]
+      }
+    },
+    {
+      "op": "acceptance.add",
+      "item": {
+        "id": "AC-013",
+        "node": "MOD-24",
+        "criterion": "填到一半退出后重新进入，能看到草稿并继续编辑",
+        "verify": "手动"
+      }
+    }
+  ]
+}

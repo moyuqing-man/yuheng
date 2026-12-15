@@ -1,0 +1,31 @@
+{
+  "part_id": "bracket-A01",
+  "function": "悬臂固定 200 g 相机模组，静态下垂不超过 50 um",
+  "model": "models/bracket.stl",
+  "material": "6061-t6",
+  "process": "cnc_aluminum",
+  "loads": {"static_N": 25.0, "torque_Nm": 1.2, "cycles": 0},
+  "accuracy": {"tolerance_mm": 0.05, "repeatability_um": 5.0, "allowable_drift_um": 20.0},
+  "environment": {"temp_min_C": 15, "temp_max_C": 35, "ingress": "IP54", "vibration": "0.5 g RMS"},
+  "batch": 5,
+  "cost_ceiling_cny": 800,
+  "interfaces": [
+    {"id": "IF1", "type": "plane", "constraints": ["Tz"], "mate": "base_plate"},
+    {"id": "IF2", "type": "pin", "constraints": ["Tx", "Ty"], "mate": "dowel"},
+    {"id": "IF3", "type": "screw", "constraints": ["Rx", "Ry", "Rz"], "mate": "M3x2"}
+  ],
+  "ctq": [
+    {"feature": "相机安装面平面度", "spec": "0.02 mm", "inspection": "CMM"},
+    {"feature": "两销孔中心距", "spec": "40 ± 0.02 mm", "inspection": "CMM"}
+  ],
+  "datums": ["A: 底面", "B: 左侧销孔", "C: 前侧销孔"],
+  "parts": [
+    {"name": "M3x10 内六角螺钉", "source": "step.parts", "part_id": "iso4762_m3x10", "license": "MIT", "stock": 12}
+  ],
+  "safety_factor_min": 2.0,
+  "error_budget": [
+    {"name": "结构变形", "value_um": 12, "type": "systematic"},
+    {"name": "热漂移", "value_um": 8, "type": "systematic"},
+    {"name": "装配重复性", "value_um": 5, "type": "random"}
+  ]
+}

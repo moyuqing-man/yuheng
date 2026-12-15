@@ -1,0 +1,29 @@
+{
+  "_comment": "料号是唯一主键；符号/封装/3D 路径相对于本文件所在目录。pins 必填，用于双向核对。",
+  "parts": [
+    {
+      "ref": "U1",
+      "mpn": "STM32F103C8T6",
+      "pins": 48,
+      "symbol": "lib/symbols/mcu.kicad_sym",
+      "symbol_name": "STM32F103C8Tx",
+      "footprint": "lib/footprints/LQFP-48_7x7mm_P0.5mm.kicad_mod",
+      "model": "lib/3d/LQFP-48.step",
+      "stock": 1200,
+      "moq": 1,
+      "lifecycle": "active",
+      "alternates": ["STM32F103C8T6TR", "GD32F103C8T6"]
+    },
+    {
+      "ref": "R1",
+      "mpn": "RC0402FR-0710KL",
+      "pins": 2,
+      "symbol": "lib/symbols/R.kicad_sym",
+      "symbol_name": "R",
+      "footprint": "lib/footprints/R_0402_1005Metric.kicad_mod",
+      "stock": 50000,
+      "moq": 100,
+      "lifecycle": "active"
+    }
+  ]
+}

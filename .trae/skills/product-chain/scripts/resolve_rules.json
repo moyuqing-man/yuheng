@@ -1,0 +1,65 @@
+{
+  "schema": "productchain/resolve-rules@1",
+  "ladder": [
+    {"id": "L0", "name": "归一化", "rule": "单位统一到 SI；能识别的字段直接入账"},
+    {"id": "L1", "name": "台账命中", "rule": "命中本地已核实条目（带 source/日期）才可直接用"},
+    {"id": "L2", "name": "权威检索", "rule": "未命中则输出检索计划；未拿到原文前该字段为待定，不得填数"},
+    {"id": "L3", "name": "图内比例反推", "rule": "图中须有同平面的已知尺度；只给一个方向的尺寸，其余按类别比例推，误差按 ±4% 记"},
+    {"id": "L4", "name": "类别区间合成", "rule": "只有类别时用公开统计区间 + 物理/制造约束反解，输出区间不输出点值"},
+    {"id": "L5", "name": "科幻降维", "rule": "保留功能意图，替换为现实载体；必须给出功率/能量/强度判据"},
+    {"id": "L5R", "name": "物理拒绝", "rule": "违反守恒或超出材料/能量极限的设定直接拒绝，并给出达到该指标所需的量级"}
+  ],
+  "registry": {
+    "APC 10x4.7SF": {"kind": "prop", "diameter_in": 10.0, "pitch_in": 4.7, "blades": 2,
+      "source": "UIUC PropDB Vol.1 静态实测表 KT0835", "verified": "2026-12-10"},
+    "SKF 608-2RSH": {"kind": "bearing", "d_mm": 8.0, "D_mm": 22.0, "B_mm": 7.0,
+      "C_kn": 3.45, "C0_kn": 1.37, "n_lim_rpm": 22000,
+      "source": "SKF 产品页 608-2RSH 计算数据", "verified": "2026-12-10"},
+    "ISO M6-8.8": {"kind": "bolt", "d_mm": 6.0, "pitch_mm": 1.0, "class": "8.8",
+      "source": "ISO 898-1:2013 + RoyMech 扭矩表", "verified": "2026-12-10"},
+    "T8x2 梯形丝杠": {"kind": "leadscrew", "d_mm": 8.0, "lead_mm": 2.0,
+      "source": "厂商规格（Tr8×2，单头）", "verified": "2026-12-10"}
+  },
+  "class_ranges": {
+    "hoverboard": {"mass_kg": [8.0, 15.0], "deck_m": [0.9, 1.2], "note": "公开产品区间，用于缺省值"},
+    "quadrotor": {"disk_loading_kg_m2": [8.0, 25.0], "fm": [0.6, 0.75]},
+    "battery": {"wh_per_kg": [150.0, 250.0], "note": "锂离子/锂聚合物公开能量密度区间"}
+  },
+  "sci_map": {
+    "antigravity": {
+      "triggers": ["反重力", "反重", "悬浮滑板", "hoverboard", "无工质", "force field lift"],
+      "physics": "升力必须来自向下加速的质量流（动量守恒）；无工质反重力不满足动量守恒",
+      "alternative": "多旋翼 / 涵道风扇 / 气垫（地面效应）",
+      "checks": ["rotor_hover", "plenum"],
+      "derate_rule": "电池质量 > 载具空重 × 0.5 或 电功率 > 15 kW → 降级为气垫"
+    },
+    "perpetual": {
+      "triggers": ["永动机", "无限能源", "free energy", "无源供电"],
+      "physics": "能量守恒；闭环效率 < 1",
+      "alternative": "电池 + 发电/太阳能，按能量预算选型",
+      "checks": ["energy_budget"],
+      "derate_rule": "要求输出 > 输入即拒绝"
+    },
+    "shield": {
+      "triggers": ["能量护盾", "力场护盾", "防护罩", "能量罩"],
+      "physics": "护盾需持续注入面能量密度以抵消来袭动能；所需功率随面密度线性上升",
+      "alternative": "装甲板 + 缓冲结构 + EMI 屏蔽层",
+      "checks": ["areal_energy"],
+      "derate_rule": "所需面功率密度 > 1 kW/cm² 视为不可实现"
+    },
+    "superluminal": {
+      "triggers": ["曲速", "超光速", "warp", "虫洞"],
+      "physics": "有静质量物体不能达到 c；所需负能量密度无已知材料承载",
+      "alternative": "常规推进（化学/电推），按 Δv 与推重比选型",
+      "checks": [],
+      "derate_rule": "任何 v ≥ c 直接拒绝"
+    },
+    "tractor": {
+      "triggers": ["牵引光束", "tractor beam", "念力", "遥控抓取"],
+      "physics": "远距离无接触施力需要场；磁场力随距离三次方衰减",
+      "alternative": "机械臂 / 电磁吸盘 / 绳索绞盘",
+      "checks": ["magnet_force"],
+      "derate_rule": "目标距离 > 3 倍磁体特征尺寸时磁力不足，改用机械臂"
+    }
+  }
+}

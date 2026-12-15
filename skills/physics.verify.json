@@ -1,0 +1,24 @@
+{
+  "schema": "tuzhu/skill@1",
+  "id": "physics.verify",
+  "name": "实物结构物理验证",
+  "version": "0.1.0",
+  "domain": "physics",
+  "summary": "任何实体结构（车模、外壳、支架、电池包、插板、机箱、板卡、机械臂…）产出来后，自动走一遍画像→定强→返工→有限元→混合环境→证据链",
+  "when": "用户只说想要一个东西（车模/外壳/支架/电池包/插板/机箱/结构/架构）并要把它做出来或交付时，不需要他先问「能不能扛」；以及用户明确问承重/跌落/散热/振动/寿命时",
+  "inputs": [
+    { "name": "asset", "type": "string", "required": true, "desc": "deliverables/<name>，没有就先建资产再跑" },
+    { "name": "profile", "type": "string", "required": false, "default": "", "desc": "产品画像 id（micro-drone/cargo-drone/handheld/outdoor-fixed/underwater/vehicle/auto-part/battery-pack/power-strip/enclosure/robot-arm/shelf-rack），留空按资产元数据自动识别" },
+    { "name": "material", "type": "string", "required": false, "default": "aluminum6061", "desc": "起始材料 id" },
+    { "name": "cells", "type": "int", "required": false, "default": "8", "desc": "返工阶段网格密度" },
+    { "name": "max_attempts", "type": "int", "required": false, "default": "6", "desc": "返工最多试几档" }
+  ],
+  "steps": [
+    { "id": "asset", "tool": "asset.get", "args": { "name": "${asset}" }, "on_error": "stop", "desc": "确认资产存在，并读出上次的实验结论（lab.verdict / lab.experiment_pass）" },
+    { "id": "experiment", "tool": "lab.experiment", "args": { "asset": "${asset}", "profile": "${profile}", "material": "${material}", "cells": "${cells}", "max_attempts": "${max_attempts}" }, "on_error": "stop", "desc": "一条命令跑完整链路：画像→定强分支树→自动返工→六向有限元→混合环境→证据链" },
+    { "id": "after", "tool": "asset.get", "args": { "name": "${asset}" }, "on_error": "continue", "desc": "回读结论，确认 verdict 与各关状态已落到资产上" }
+  ],
+  "expects": ["deliverables/<asset>/spec/lab.json", "deliverables/<asset>/lab/fea.json", "deliverables/<asset>/lab/mix.json", "deliverables/<asset>/lab/conclusion.json"],
+  "gates": [],
+  "hint": "汇报口径：一句话结论（过 / 哪一关没过）+ 最危险的三个数（应力或安全系数、最高温度、振动过载）+ 最终材料与质量 + 下一步改什么。不要说「未运行」「需要用户确认参数」这类推辞；画像留空让它自动识别，用户没提品类也不要追问。若 experiment 某步 ok=false，就只报那一步的 detail 与 violations 里的 key，不要编造其他数字。资产没建出来时，可以先调 lab.estimate 给用户一个量级预判，但那不是交付：几何必须照建（deliverables/<name>/），建完必须跑 lab.experiment 才叫验过；estimate 的 requires_geometry=true / deliverable=false 就是在提醒这一点"
+}

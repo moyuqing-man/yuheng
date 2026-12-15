@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "designchain": {
+      "command": "python",
+      "args": ["chain/mcp_server.py"],
+      "env": {}
+    },
+    "meshforge": {
+      "command": "python",
+      "args": [".trae/skills/model3d-output/scripts/mcp_server.py"],
+      "env": {}
+    }
+  },
+  "mcpReadOnly": {
+    "designchain": [
+      "designchain_gates",
+      "designchain_steps",
+      "designchain_gap_register",
+      "designchain_pmi"
+    ],
+    "meshforge": [
+      "mf_inspect_asset"
+    ]
+  }
+}

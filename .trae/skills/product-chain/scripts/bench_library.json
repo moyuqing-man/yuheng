@@ -1,0 +1,117 @@
+{
+  "schema": "productchain/bench-library@1",
+  "purpose": "案例库不追求覆盖世界，只追求「每个进库的模型都有公开参照、每个参照都能溯源」。模型先入库，案例再标定；没有参照的模型标 uncalibrated，不许在报告里当结论用。",
+  "models": [
+    {
+      "kind": "prop",
+      "model": "bemt_static",
+      "inputs": ["rpm", "diameter_in", "blades", "geom_file", "polar_file"],
+      "outputs": ["ct", "cp", "thrust_n", "p_shaft_w", "fm"],
+      "formula": "逐站解叶素-动量平衡 + Prandtl 叶尖损失；CT=T/(ρn²D⁴)，CP=P/(ρn³D⁵)",
+      "public_data": [
+        "UIUC Propeller Database Vol.1-4（风洞实测 CT/CP + 数字化几何）https://m-selig.ae.illinois.edu/props/propDB.html",
+        "UIUC LSATs（低雷诺数翼型实测极曲线）https://m-selig.web.engr.illinois.edu/pd/pub/lsat/volume03/DRAG03.TXT"
+      ],
+      "calibrated_by": ["BC-01", "BC-02", "BC-03"],
+      "status": "partial",
+      "known_bias": "CT 偏低 12–15%，CP 偏低 32%；极曲线仅单 Re 表，桨叶实际 Re 更低",
+      "next": "补 Re=3×10⁴ / 5×10⁴ 实测极曲线，按站做 Re 插值"
+    },
+    {
+      "kind": "momentum",
+      "model": "hover_power_augmented",
+      "inputs": ["thrust_n", "radius_m", "rotors", "fm"],
+      "outputs": ["v_h_mps", "p_ideal_w", "p_shaft_w"],
+      "formula": "v_h=sqrt(T/2ρA)；P_ideal=T·v_h；P_shaft=P_ideal/FM",
+      "public_data": ["动量理论（McCormick, Aerodynamics 2nd ed.）", "UIUC 实测 CT/CP 反推 FM 作量级校验"],
+      "calibrated_by": [],
+      "status": "reference_only",
+      "known_bias": "只给理想功率，实际依赖 FM 取值（0.6–0.75）",
+      "next": "用 BC-01..03 的实测 FM 反查该模型的 FM 取值带"
+    },
+    {
+      "kind": "plenum",
+      "model": "plenum_leak_power",
+      "inputs": ["weight_n", "area_m2", "gap_m", "perimeter_m"],
+      "outputs": ["dp_pa", "jet_v_mps", "q_m3s", "p_w"],
+      "formula": "Δp=W/A；v=Cd·sqrt(2Δp/ρ)；P=Δp·Q，Q=v·(间隙×周界)",
+      "public_data": ["孔口出流 Cd≈0.61（流体力学手册）"],
+      "calibrated_by": [],
+      "status": "uncalibrated",
+      "known_bias": "未含风阻、操纵余量与地面不平顺；仅用于量级对比",
+      "next": "找公开气垫船/悬浮产品功耗数据做量级校验"
+    },
+    {
+      "kind": "bolt",
+      "model": "bolt_metrics",
+      "inputs": ["d_mm", "pitch_mm", "prop_class", "nut_factor"],
+      "outputs": ["as_mm2", "fp_kn", "fm_kn", "torque_nm"],
+      "formula": "As=π/4·(d−0.9382P)²；Fp=As·Sp；T=K·F·d",
+      "public_data": [
+        "ISO 898-1:2013 证明载荷表（经 RoyMech 转载）https://www.roymech.co.uk/Useful_Tables/Screws/Screw_loads.htm"
+      ],
+      "calibrated_by": ["BC-04"],
+      "status": "calibrated",
+      "known_bias": "扭矩随摩擦系数大幅漂移（K=0.12–0.24），只作量级",
+      "next": "补 M3/M4/M8 三个规格，检验应力面积公式在全量程成立"
+    },
+    {
+      "kind": "bearing",
+      "model": "bearing_l10h",
+      "inputs": ["c_kn", "p_n", "rpm"],
+      "outputs": ["l10_rev", "l10h", "util"],
+      "formula": "L10=(C/P)^p·10⁶ 转；球轴承 p=3",
+      "public_data": ["SKF 产品页 608-2RSH：C=3.45 kN、C0=1.37 kN、n_lim=22000 rpm"],
+      "calibrated_by": [],
+      "status": "reference_only",
+      "known_bias": "只有额定值，没有实测寿命；L10 是统计口径不是单件预测",
+      "next": "如要标定需公开寿命试验数据（罕见），否则只作选型校核"
+    },
+    {
+      "kind": "spring",
+      "model": "spring_rate",
+      "inputs": ["d_mm", "od_mm", "active_coils", "g_gpa"],
+      "outputs": ["k_n_per_mm", "index", "mean_d_mm"],
+      "formula": "k=G·d⁴/(8·D³·Na)，D=OD−d",
+      "public_data": [
+        "Lee Spring 产品页 LHL 625D 03（外径/线径/有效圈数/刚度全公布）https://www.leespring.com/product/compression-spring-lhl625d03-music-wire",
+        "ASTM A228 音乐钢丝 G≈79.3 GPa"
+      ],
+      "calibrated_by": ["BC-05"],
+      "status": "calibrated",
+      "known_bias": "未计节距角、端部过渡与材料批次差异；残差 0.44%",
+      "next": "补不锈钢/铬硅两种材料的 G 值，检验材料项是否被 G 吸收"
+    },
+    {
+      "kind": "leadscrew",
+      "model": "leadscrew_torque",
+      "inputs": ["load_n", "lead_mm", "d_mean_mm", "mu"],
+      "outputs": ["eff", "torque_nm", "lead_angle_deg"],
+      "formula": "λ=atan(l/πd₂)；φ=atan(μ)；η=tanλ/tan(λ+φ)；T=F·l/(2πη)",
+      "public_data": [
+        "igus 效率公式与实例（TR18x4 η=0.32、DS10x25 η=0.74）https://blog.igus.ca/2021/04/13/efficiency-and-effectiveness/",
+        "ZIMM 梯形丝杠设计数据（单头 0.32–0.39 @μ=0.11）https://zimm.com/wiki/trapezoidal-screw-drive-or-ball-screw-drive-which-differences-are-relevant-for-the-za-i/"
+      ],
+      "calibrated_by": ["BC-06", "BC-07"],
+      "status": "calibrated",
+      "known_bias": "厂商用公称直径算螺旋角，本模型用中径；TR18x4 因此偏高 7%",
+      "next": "补螺母支承面摩擦项，并把中径口径写成显式开关"
+    }
+  ],
+  "coverage": [
+    {"domain": "旋转气动", "have": ["螺旋桨静态推力/功率", "动量理论功率"], "missing": ["涵道风扇", "旋翼-机身干扰", "非定常/前飞"]},
+    {"domain": "结构连接", "have": ["螺栓预紧与扭矩"], "missing": ["铆接", "粘接", "焊接热影响"]},
+    {"domain": "传动", "have": ["梯形丝杠效率与扭矩", "压缩弹簧刚度"], "missing": ["齿轮/同步带效率", "轴承寿命实测", "联轴器刚度"]},
+    {"domain": "热", "have": [], "missing": ["自然对流散热", "接触热阻", "电池热失控量级"]},
+    {"domain": "电", "have": ["buck 环路（本项目 sim_loop）"], "missing": ["电池内阻与压降", "电机效率 MAP"]},
+    {"domain": "流体", "have": ["气垫泄漏功率"], "missing": ["管路压损", "风扇 PQ 曲线"]}
+  ],
+  "add_rule": [
+    "1. 先定模型：公式必须能手算复核，输入输出单位固定；不能算的就不要进库。",
+    "2. 再找两组数：模型输入一组、参照值另一组，且必须来自不同文档（同一份文档里既给参数又给结果，只能算 formula_check，不能算 validation）。",
+    "3. 每条参数和参照都要写 source（文档名 + URL + 抓取日期），缺一个就不许进 cases.json。",
+    "4. 跑一遍再写下 known_bias 与 next；残差不许用调参消掉，只许换数据源或改模型结构。",
+    "5. 没有公开参照的模型标 uncalibrated / reference_only，报告里只作量级，不作结论。",
+    "6. 案例数不设目标：宁可 7 条都带参照，也不要 50 条只有名字。"
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "calcs": [
+    {
+      "name": "臂长 120 mm 的热漂移",
+      "type": "thermal_drift",
+      "inputs": {"cte_1e6": 23.6, "length_mm": 120, "dT_C": 15}
+    },
+    {
+      "name": "悬臂端部下垂",
+      "type": "cantilever_deflection",
+      "inputs": {"force_N": 25, "length_mm": 80, "E_MPa": 68900, "I_mm4": 4166.7}
+    },
+    {
+      "name": "悬臂一阶频率",
+      "type": "cantilever_freq",
+      "inputs": {"E_MPa": 68900, "I_mm4": 4166.7, "rho_kg_m3": 2700, "area_mm2": 300, "length_mm": 80}
+    },
+    {
+      "name": "误差预算合成",
+      "type": "error_budget",
+      "inputs": {
+        "allowance_um": 20,
+        "items": [
+          {"name": "结构变形", "value_um": 12},
+          {"name": "热漂移", "value_um": 8},
+          {"name": "装配重复性", "value_um": 5}
+        ]
+      }
+    },
+    {
+      "name": "轴承 L10 寿命",
+      "type": "bearing_l10",
+      "inputs": {"C_kN": 4.9, "P_kN": 0.6, "rpm": 600}
+    },
+    {
+      "name": "M3 8.8 级螺栓预紧",
+      "type": "bolt_preload",
+      "inputs": {"d_mm": 3, "grade": "8.8"}
+    }
+  ]
+}

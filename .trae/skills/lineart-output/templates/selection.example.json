@@ -1,0 +1,10 @@
+{
+  "input": "input.mp4",
+  "mode": "hybrid",
+  "query": "无人机主体",
+  "candidates": [
+    {"path": "frames/f_000120.png", "time": 4.0, "sharpness": 512.3, "salience": 0.61, "score": 0.78, "note": "主体完整、居中"}
+  ],
+  "selected": "frames/f_000120.png",
+  "reason": "该帧主体完整且清晰度最高，满足文字描述"
+}

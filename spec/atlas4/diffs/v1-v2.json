@@ -1,0 +1,220 @@
+{
+  "diff_version": "1.0",
+  "created_at": "2026-12-10T17:42:43+08:00",
+  "from": "v1",
+  "to": "v2",
+  "summary": {
+    "added": 4,
+    "removed": 0,
+    "modified": 3,
+    "acceptance_added": 4,
+    "acceptance_removed": 0,
+    "acceptance_modified": 0,
+    "product_changed": 0
+  },
+  "changed_ids": [
+    "FW-111",
+    "FW-112",
+    "FW-113",
+    "FW-114",
+    "TST-111",
+    "TST-112",
+    "TST-113"
+  ],
+  "nodes": {
+    "added": [
+      "FW-113",
+      "FW-114",
+      "TST-112",
+      "TST-113"
+    ],
+    "removed": [],
+    "modified": [
+      {
+        "id": "FW-111",
+        "title": "姿态控制回路",
+        "fields": {
+          "confidence": {
+            "before": 0.55,
+            "after": 0.65
+          },
+          "evidence": {
+            "before": [
+              {
+                "kind": "text",
+                "ref": "evidence/flow_handwritten.md",
+                "note": "手绘流程转录"
+              }
+            ],
+            "after": [
+              {
+                "kind": "text",
+                "ref": "evidence/flow_handwritten.md",
+                "note": "手绘流程转录"
+              },
+              {
+                "kind": "text",
+                "ref": "work/atlas4/firmware/include/flight_config.h",
+                "note": "增益与调度常量"
+              },
+              {
+                "kind": "text",
+                "ref": "work/atlas4/firmware/test_results.json",
+                "note": "主机阶跃测试"
+              }
+            ]
+          },
+          "intent": {
+            "before": "角速度内环 + 角度外环，400Hz",
+            "after": "角度外环 P + 角速度内环 PID，400 Hz 调度；增益与主机测试见固件仓"
+          },
+          "note": {
+            "before": "",
+            "after": "主机参考模型验证；实机未飞，台架项见 TST-111 与 functional_test"
+          },
+          "spec": {
+            "before": {
+              "inputs": [],
+              "outputs": [],
+              "steps": []
+            },
+            "after": {
+              "inputs": [],
+              "outputs": [],
+              "steps": [
+                "400 Hz 读 IMU 角速度与姿态",
+                "角度外环输出角速度设定，限幅 ±2 rad/s",
+                "角速度 PID：Kp 2.5 / Ki 12.0 / 积分限幅 0.5",
+                "输出到四路混控",
+                "主机阶跃：0.2 rad 超调 0.84%，稳定 0.52 s"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "FW-112",
+        "title": "失效保护",
+        "fields": {
+          "confidence": {
+            "before": 0.5,
+            "after": 0.6
+          },
+          "evidence": {
+            "before": [
+              {
+                "kind": "text",
+                "ref": "evidence/flow_handwritten.md",
+                "note": "手绘流程转录"
+              }
+            ],
+            "after": [
+              {
+                "kind": "text",
+                "ref": "evidence/flow_handwritten.md",
+                "note": "手绘流程转录"
+              },
+              {
+                "kind": "text",
+                "ref": "work/atlas4/firmware/include/flight_config.h",
+                "note": "失效保护阈值"
+              },
+              {
+                "kind": "text",
+                "ref": "work/atlas4/firmware/test_results.json",
+                "note": "失效保护单元测试"
+              }
+            ]
+          },
+          "intent": {
+            "before": "低电、失控、姿态发散三类保护",
+            "after": "低电、失联、姿态发散三类保护，阈值写入 flight_config.h"
+          },
+          "note": {
+            "before": "",
+            "after": "主机单元测试覆盖阈值与动作；台架复现未做"
+          },
+          "spec": {
+            "before": {
+              "inputs": [],
+              "outputs": [],
+              "steps": []
+            },
+            "after": {
+              "inputs": [],
+              "outputs": [],
+              "steps": [
+                "低电：单体 <3.50 V 持续 2 s → 油门上限 0.45；<3.20 V → 0.25",
+                "失联：链路超时 0.5 s → 返航，油门上限 0.50",
+                "姿态发散：倾角 >45° 或角速度 >500 dps 持续 1 s → 姿态保护，油门 0",
+                "三类状态写入遥测 flags"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "TST-111",
+        "title": "上电与功能测试",
+        "fields": {
+          "evidence": {
+            "before": [
+              {
+                "kind": "text",
+                "ref": "evidence/flow_handwritten.md",
+                "note": "手绘流程转录"
+              }
+            ],
+            "after": [
+              {
+                "kind": "text",
+                "ref": "evidence/flow_handwritten.md",
+                "note": "手绘流程转录"
+              },
+              {
+                "kind": "text",
+                "ref": "work/atlas4/test/functional_test.json",
+                "note": "FT-P01 / FT-P02 阈值与步骤"
+              }
+            ]
+          },
+          "note": {
+            "before": "无实物板与治具，测试未执行",
+            "after": "无实物板与治具，测试未执行；阈值见 functional_test.json FT-P01/P02"
+          },
+          "spec": {
+            "before": {
+              "inputs": [],
+              "outputs": [],
+              "steps": []
+            },
+            "after": {
+              "inputs": [],
+              "outputs": [],
+              "steps": [
+                "限流 100 mA 上电",
+                "测 +5V / VDD33，判 ±5%",
+                "测 3V3 纹波，判 ≤50 mV",
+                "板静止 60 s，读 IMU 零偏",
+                "记录原始数据并判定"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  "acceptance": {
+    "added": [
+      "AC-097",
+      "AC-098",
+      "AC-099",
+      "AC-100"
+    ],
+    "removed": [],
+    "modified": []
+  },
+  "product": {
+    "changed_fields": {}
+  }
+}

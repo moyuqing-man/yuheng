@@ -1,0 +1,52 @@
+{
+  "schema": "designchain/gate@1",
+  "gate": "G7",
+  "name": "功能闭环与变更（固件/接线/功能测试/spec 改版）",
+  "pass": true,
+  "status": "pass",
+  "severity": "hard",
+  "rule_set": "designchain/functional+change@firmware-wiring-tests-spec-v2",
+  "stats": {
+    "electrical_chain": true,
+    "firmware": "checked",
+    "functional_test": "checked",
+    "spec_change": "checked",
+    "firmware_files": 25,
+    "mcu_signals": 22,
+    "connectors": 8,
+    "connector_pins": 35,
+    "host_tests": {
+      "cases": 13,
+      "pass": 13,
+      "fail": 0
+    },
+    "functional_tests": {
+      "executed": 13,
+      "pass": true,
+      "fail": 0,
+      "pending": 5,
+      "coverage": "9/9"
+    },
+    "spec": {
+      "versions": 2,
+      "changed": 7,
+      "added": 4,
+      "modified": 3,
+      "downstream": 0,
+      "regression": 7,
+      "gate_pass": true
+    }
+  },
+  "violations": [],
+  "artifacts": [
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\firmware",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\test",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\spec\\atlas4\\spec.v2.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\spec\\atlas4\\gate.v2.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\spec\\atlas4\\diffs\\v1-v2.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\spec\\atlas4\\impact\\v1-v2.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\spec\\atlas4\\patches\\v1-v2.patch.json"
+  ],
+  "scope": "引脚/外设级固件、接线表、主机单元测试与脚本功能测试；未上电、未烧录、未试飞",
+  "checked_at": "2026-12-15T03:16:43+08:00"
+}

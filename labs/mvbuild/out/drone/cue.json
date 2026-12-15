@@ -1,0 +1,359 @@
+{
+  "image": "C:\\Users\\29427\\Desktop\\参赛作品\\output\\drone\\01_original_subject.png",
+  "size": [
+    1851,
+    1202
+  ],
+  "mask_source": "auto",
+  "params": {
+    "radius_px": 24,
+    "thr": 0.3565,
+    "robust_sigma": 0.2971,
+    "chroma_scale": 0.0
+  },
+  "coverage": {
+    "mask_ratio": 0.7591,
+    "dark_px_ratio": 0.01,
+    "line_px_ratio": 0.00231,
+    "bright_px_ratio": 0.01023
+  },
+  "line_marks": [
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.1994,
+        0.4892,
+        0.0389,
+        0.0141
+      ],
+      "area_px": 525,
+      "area_ratio": 0.00024,
+      "aspect": 4.24,
+      "depth_peak": 4.2214,
+      "confidence": 0.655
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.3922,
+        0.0998,
+        0.0313,
+        0.0175
+      ],
+      "area_px": 330,
+      "area_ratio": 0.00015,
+      "aspect": 2.76,
+      "depth_peak": 12.8413,
+      "confidence": 0.777
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.3879,
+        0.5449,
+        0.0508,
+        0.0266
+      ],
+      "area_px": 316,
+      "area_ratio": 0.00014,
+      "aspect": 2.94,
+      "depth_peak": 1.9733,
+      "confidence": 0.452
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.335,
+        0.4251,
+        0.107,
+        0.0308
+      ],
+      "area_px": 301,
+      "area_ratio": 0.00014,
+      "aspect": 5.35,
+      "depth_peak": 3.6313,
+      "confidence": 0.638
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.6224,
+        0.4101,
+        0.1253,
+        0.0183
+      ],
+      "area_px": 297,
+      "area_ratio": 0.00013,
+      "aspect": 10.55,
+      "depth_peak": 3.7373,
+      "confidence": 0.64
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.725,
+        0.4493,
+        0.0276,
+        0.0083
+      ],
+      "area_px": 278,
+      "area_ratio": 0.00012,
+      "aspect": 5.1,
+      "depth_peak": 4.2377,
+      "confidence": 0.982
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.5721,
+        0.6448,
+        0.0184,
+        0.0058
+      ],
+      "area_px": 153,
+      "area_ratio": 7e-05,
+      "aspect": 4.86,
+      "depth_peak": 5.1148,
+      "confidence": 0.82
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.7769,
+        0.4318,
+        0.0481,
+        0.0108
+      ],
+      "area_px": 152,
+      "area_ratio": 7e-05,
+      "aspect": 6.85,
+      "depth_peak": 3.9259,
+      "confidence": 0.659
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.4565,
+        0.7338,
+        0.007,
+        0.0383
+      ],
+      "area_px": 137,
+      "area_ratio": 6e-05,
+      "aspect": 3.54,
+      "depth_peak": 2.5772,
+      "confidence": 0.516
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.4192,
+        0.6631,
+        0.0162,
+        0.01
+      ],
+      "area_px": 134,
+      "area_ratio": 6e-05,
+      "aspect": 2.5,
+      "depth_peak": 2.9899,
+      "confidence": 0.608
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.8255,
+        0.4318,
+        0.0367,
+        0.0116
+      ],
+      "area_px": 128,
+      "area_ratio": 6e-05,
+      "aspect": 4.86,
+      "depth_peak": 2.6127,
+      "confidence": 0.424
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.4706,
+        0.5857,
+        0.02,
+        0.0075
+      ],
+      "area_px": 121,
+      "area_ratio": 5e-05,
+      "aspect": 4.11,
+      "depth_peak": 8.1279,
+      "confidence": 0.622
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.4668,
+        0.7271,
+        0.0054,
+        0.0225
+      ],
+      "area_px": 114,
+      "area_ratio": 5e-05,
+      "aspect": 2.7,
+      "depth_peak": 3.4678,
+      "confidence": 0.77
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.7207,
+        0.4559,
+        0.0184,
+        0.0058
+      ],
+      "area_px": 104,
+      "area_ratio": 5e-05,
+      "aspect": 4.86,
+      "depth_peak": 3.3968,
+      "confidence": 0.256
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.3976,
+        0.5774,
+        0.0276,
+        0.0158
+      ],
+      "area_px": 96,
+      "area_ratio": 4e-05,
+      "aspect": 2.68,
+      "depth_peak": 3.1935,
+      "confidence": 0.511
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.4484,
+        0.7072,
+        0.0049,
+        0.0183
+      ],
+      "area_px": 90,
+      "area_ratio": 4e-05,
+      "aspect": 2.44,
+      "depth_peak": 5.7568,
+      "confidence": 0.633
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.41,
+        0.5649,
+        0.0265,
+        0.015
+      ],
+      "area_px": 81,
+      "area_ratio": 4e-05,
+      "aspect": 2.72,
+      "depth_peak": 2.1328,
+      "confidence": 0.53
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.4754,
+        0.6123,
+        0.0103,
+        0.0058
+      ],
+      "area_px": 78,
+      "area_ratio": 4e-05,
+      "aspect": 2.71,
+      "depth_peak": 9.7644,
+      "confidence": 1.0
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.591,
+        0.4085,
+        0.0292,
+        0.0025
+      ],
+      "area_px": 73,
+      "area_ratio": 3e-05,
+      "aspect": 18.0,
+      "depth_peak": 3.6979,
+      "confidence": 0.321
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.1113,
+        0.4684,
+        0.0086,
+        0.0058
+      ],
+      "area_px": 73,
+      "area_ratio": 3e-05,
+      "aspect": 2.29,
+      "depth_peak": 1.2614,
+      "confidence": 0.244
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.1216,
+        0.5083,
+        0.0276,
+        0.0067
+      ],
+      "area_px": 73,
+      "area_ratio": 3e-05,
+      "aspect": 6.38,
+      "depth_peak": 5.8447,
+      "confidence": 1.0
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.7947,
+        0.3894,
+        0.0108,
+        0.0067
+      ],
+      "area_px": 69,
+      "area_ratio": 3e-05,
+      "aspect": 2.5,
+      "depth_peak": 1.6906,
+      "confidence": 0.218
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.1194,
+        0.5191,
+        0.0124,
+        0.0042
+      ],
+      "area_px": 66,
+      "area_ratio": 3e-05,
+      "aspect": 4.6,
+      "depth_peak": 4.2222,
+      "confidence": 0.493
+    },
+    {
+      "kind": "line",
+      "bbox_norm": [
+        0.8115,
+        0.4551,
+        0.0254,
+        0.0042
+      ],
+      "area_px": 62,
+      "area_ratio": 3e-05,
+      "aspect": 9.4,
+      "depth_peak": 3.2772,
+      "confidence": 0.861
+    }
+  ],
+  "blob_marks": []
+}

@@ -1,0 +1,32 @@
+{
+  "schema": "tuzhu/skill@1",
+  "id": "doc.plain",
+  "name": "术语白话化",
+  "version": "0.1.0",
+  "domain": "doc",
+  "summary": "把专业名词与判据翻成大白话：查一个词、给文档里每个术语首次出现补「（白话：…）」、把超限判据翻成「哪里超了 → 怎么改」。词表在 config/glossary.json。",
+  "when": "用户说「看不懂 / 什么意思 / 说人话」；或要出面向非工程读者的说明书、教学页、答辩材料。",
+  "inputs": [
+    { "name": "term", "type": "string", "required": false, "default": "", "desc": "要解释的词，如 安全系数 / G8 门禁" },
+    { "name": "file", "type": "string", "required": false, "default": "", "desc": "要加白话注解的 Markdown，工程根相对路径" },
+    { "name": "text", "type": "string", "required": false, "default": "", "desc": "要加白话注解的一段话（别带双引号）" },
+    { "name": "metrics", "type": "string", "required": false, "default": "0", "desc": "1 = 额外输出判据白话表" }
+  ],
+  "steps": [
+    {
+      "id": "plain",
+      "tool": "sandbox.run",
+      "args": {
+        "program": "python",
+        "args": "[\"../tools/plain_zh.py\",\"--term\",\"${term}\",\"--file\",\"${file}\",\"--text\",\"${text}\",\"--metrics\",\"${metrics}\"]",
+        "cwd": ".",
+        "timeout": "30"
+      },
+      "on_error": "stop",
+      "desc": "查词 / 注解文档 / 翻译判据，产物落 runs/plain/"
+    }
+  ],
+  "expects": [],
+  "gates": [],
+  "hint": "看 stdout 的 human 一句话转述给用户；白话稿在 runs/plain/<名字>.白话.md，判据表在 runs/plain/判据白话.md。词表里没有的词会被点名，先补 config/glossary.json 再翻。"
+}

@@ -1,0 +1,14 @@
+{
+  "lock_version": "1.0",
+  "versions": [
+    {
+      "tag": "v1",
+      "file": "spec.v1.json",
+      "sha256": "115c5eb5e20a724d9b2fb31393307f44b64f6d59176fac3a10446857e6fc877b",
+      "created_at": "2026-12-15T08:39:07+08:00",
+      "cr": null,
+      "note": "impl-spec 首版：外观拆解 + 文字要求 + 手绘流程"
+    }
+  ],
+  "head": "v1"
+}

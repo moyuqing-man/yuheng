@@ -1,0 +1,110 @@
+{
+  "name": "壁挂自行车挂架",
+  "subject_type": "artifact",
+  "meta": {
+    "note": "用于验证通用打包器的非标结构件示例：一件里同时含板材、薄壁打印件、机加回转体和标准件",
+    "scale_hint": "1 资产单位 = 0.1 m"
+  },
+  "stats": {
+    "name": "bike-hook",
+    "subject_type": "artifact",
+    "parts": 6,
+    "triangles": 84210,
+    "vertices": 42105,
+    "size": [4.5, 2.0, 1.4],
+    "bounds_min": [-2.25, -1.0, 0.0],
+    "bounds_max": [2.25, 1.0, 1.4]
+  },
+  "parts": [
+    {
+      "id": "W1",
+      "label": "墙板",
+      "level": 0,
+      "parent": null,
+      "material": { "name": "mat_wall_plate", "family": "metal", "metallic": 0.8, "roughness": 0.45 },
+      "mesh_stats": {
+        "vertices": 210,
+        "triangles": 416,
+        "size": [3.0, 2.0, 0.08],
+        "surface_area": 13.04,
+        "volume": 0.48,
+        "non_manifold": 0
+      }
+    },
+    {
+      "id": "A1",
+      "label": "主臂",
+      "level": 1,
+      "parent": "W1",
+      "material": { "name": "mat_arm_shell", "family": "neutral", "metallic": 0.0, "roughness": 0.6 },
+      "mesh_stats": {
+        "vertices": 18400,
+        "triangles": 36800,
+        "size": [4.5, 0.9, 0.7],
+        "surface_area": 3.02,
+        "volume": 0.22,
+        "non_manifold": 0
+      }
+    },
+    {
+      "id": "H1",
+      "label": "挂钩",
+      "level": 2,
+      "parent": "A1",
+      "material": { "name": "mat_hook_shell", "family": "neutral", "metallic": 0.0, "roughness": 0.6 },
+      "mesh_stats": {
+        "vertices": 9200,
+        "triangles": 18400,
+        "size": [1.2, 1.0, 0.6],
+        "surface_area": 1.21,
+        "volume": 0.06,
+        "non_manifold": 0
+      }
+    },
+    {
+      "id": "P1",
+      "label": "橡胶垫",
+      "level": 2,
+      "parent": "W1",
+      "material": { "name": "mat_rubber_pad", "family": "rubber", "metallic": 0.0, "roughness": 0.9 },
+      "mesh_stats": {
+        "vertices": 620,
+        "triangles": 1240,
+        "size": [0.9, 0.7, 0.06],
+        "surface_area": 0.51,
+        "volume": 0.02,
+        "non_manifold": 0
+      }
+    },
+    {
+      "id": "F1",
+      "label": "膨胀螺栓 M8",
+      "level": 1,
+      "parent": "W1",
+      "material": { "name": "mat_bolt_steel", "family": "metal", "metallic": 1.0, "roughness": 0.35 },
+      "mesh_stats": {
+        "vertices": 480,
+        "triangles": 960,
+        "size": [0.12, 0.12, 0.8],
+        "surface_area": 0.061,
+        "volume": 0.006,
+        "non_manifold": 0
+      }
+    },
+    {
+      "id": "S1",
+      "label": "转轴销",
+      "level": 2,
+      "parent": "A1",
+      "material": { "name": "mat_pin_steel", "family": "metal", "metallic": 1.0, "roughness": 0.3 },
+      "mesh_stats": {
+        "vertices": 900,
+        "triangles": 1794,
+        "size": [0.2, 0.2, 1.4],
+        "surface_area": 0.075,
+        "volume": 0.02,
+        "non_manifold": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "schema": "designchain/gate@1",
+  "gate": "G0",
+  "name": "输入与选帧",
+  "pass": true,
+  "status": "pass",
+  "severity": "hard",
+  "rule_set": "lineart-output/env+extract_frames+mask@0.02-0.95",
+  "stats": {
+    "selected_frame": {
+      "path": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\00_selected_frame.jpg",
+      "exists": true,
+      "bytes": 184870
+    },
+    "lineart": [
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\lineart\\01_original_subject.png",
+        "exists": true,
+        "bytes": 875161
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\lineart\\02_lineart.png",
+        "exists": true,
+        "bytes": 66396
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\lineart\\02c_lineart_abstract.png",
+        "exists": true,
+        "bytes": 41635
+      },
+      {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\lineart\\02_mask.png",
+        "exists": true,
+        "bytes": 17933
+      }
+    ],
+    "mask_coverage": 0.1843,
+    "mask_valid": true,
+    "abstract_pass": true,
+    "abstract": {
+      "silhouette_recall": {
+        "value": 1.0,
+        "threshold": 0.95,
+        "pass": true
+      },
+      "ink_density": {
+        "value": 0.0155,
+        "threshold": [
+          0.003,
+          0.15
+        ],
+        "pass": true
+      },
+      "long_line_ratio": {
+        "value": 0.8403,
+        "threshold": 0.75,
+        "pass": true
+      }
+    },
+    "lineart_stats": {
+      "source": "c:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\source.jpg",
+      "size": {
+        "width": 1851,
+        "height": 1202
+      },
+      "crop": [
+        250,
+        262,
+        2101,
+        1464
+      ],
+      "detail": "high",
+      "preset": {
+        "sigmas": [
+          0.55,
+          1.25
+        ],
+        "k": 1.7,
+        "tau": 0.965,
+        "eps": 0.01,
+        "phi": 34.0,
+        "adaptive_block": 31,
+        "adaptive_c": 25.0,
+        "min_area": 2,
+        "bilateral": [
+          5,
+          22,
+          22
+        ],
+        "canny": [
+          45,
+          130
+        ]
+      },
+      "ink_pixels": 71467,
+      "ink_density": 0.0321,
+      "edge_recall": 0.9923,
+      "outside_residue": 0.0,
+      "notes": [
+        "按墨线紧裁: 1851x1202"
+      ]
+    },
+    "env_present": true
+  },
+  "violations": [],
+  "artifacts": [
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\00_selected_frame.jpg",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\lineart\\01_original_subject.png",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\lineart\\02_lineart.png",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\lineart\\02c_lineart_abstract.png",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\runs\\drone\\lineart\\02_mask.png"
+  ],
+  "checked_at": "2026-12-12T23:48:09+08:00"
+}

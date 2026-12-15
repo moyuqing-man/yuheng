@@ -1,0 +1,48 @@
+﻿item_id,category,part,characteristic,nominal,tolerance,unit,method,sample,measured,verdict,evidence
+FAI-001,工程件,main_frame,外形 L×W×T,96.0×61.0×2.6,±0.10,mm,数显卡尺 / 三坐标,首件,,pending,parts/main_frame/gate-report.json
+FAI-002,工程件,main_frame,孔数与孔位,7 孔（assumed）,±0.05（孔位）,个/mm,卡尺 + 销规 / 三坐标,首件,,pending,work/atlas4/parts/nominal.json
+FAI-003,工程件,main_frame,质量,35.3,±5%,g,电子秤（0.1 g）,首件,,pending,work/atlas4/parts/nominal.json
+FAI-004,工程件,battery_tray,外形 L×W×T,64.0×42.0×4.4,±0.25,mm,数显卡尺 / 三坐标,首件,,pending,parts/battery_tray/gate-report.json
+FAI-005,工程件,battery_tray,孔数与孔位,6 孔（adjustable）,±0.05（孔位）,个/mm,卡尺 + 销规 / 三坐标,首件,,pending,work/atlas4/parts/nominal.json
+FAI-006,工程件,battery_tray,质量,5.2,±5%,g,电子秤（0.1 g）,首件,,pending,work/atlas4/parts/nominal.json
+FAI-007,工程件,camera_bracket,外形 L×W×T,22.0×16.0×2.0,±0.10,mm,数显卡尺 / 三坐标,首件,,pending,parts/camera_bracket/gate-report.json
+FAI-008,工程件,camera_bracket,孔数与孔位,4 孔（assumed）,±0.05（孔位）,个/mm,卡尺 + 销规 / 三坐标,首件,,pending,work/atlas4/parts/nominal.json
+FAI-009,工程件,camera_bracket,质量,1.8,±5%,g,电子秤（0.1 g）,首件,,pending,work/atlas4/parts/nominal.json
+FAI-010,工程件,pogo_bracket,外形 L×W×T,30.0×12.0×2.4,±0.25,mm,数显卡尺 / 三坐标,首件,,pending,parts/pogo_bracket/gate-report.json
+FAI-011,工程件,pogo_bracket,孔数与孔位,5 孔（assumed）,±0.05（孔位）,个/mm,卡尺 + 销规 / 三坐标,首件,,pending,work/atlas4/parts/nominal.json
+FAI-012,工程件,pogo_bracket,质量,0.7,±5%,g,电子秤（0.1 g）,首件,,pending,work/atlas4/parts/nominal.json
+FAI-013,工程件,button_bracket,外形 L×W×T,24.0×8.0×1.8,±0.25,mm,数显卡尺 / 三坐标,首件,,pending,parts/button_bracket/gate-report.json
+FAI-014,工程件,button_bracket,孔数与孔位,2 孔（adjustable）,±0.05（孔位）,个/mm,卡尺 + 销规 / 三坐标,首件,,pending,work/atlas4/parts/nominal.json
+FAI-015,工程件,button_bracket,质量,0.3,±5%,g,电子秤（0.1 g）,首件,,pending,work/atlas4/parts/nominal.json
+FAI-016,工程件,dock_base,外形 L×W×T,88.0×56.0×8.0,±0.25,mm,数显卡尺 / 三坐标,首件,,pending,parts/dock_base/gate-report.json
+FAI-017,工程件,dock_base,孔数与孔位,4 孔（assumed）,±0.05（孔位）,个/mm,卡尺 + 销规 / 三坐标,首件,,pending,work/atlas4/parts/nominal.json
+FAI-018,工程件,dock_base,质量,15.0,±5%,g,电子秤（0.1 g）,首件,,pending,work/atlas4/parts/nominal.json
+FAI-019,打印件,shell_top,外形 L×W×H,96.0×61.0×5.6,±0.3（FDM）,mm,数显卡尺,首件,,pending,print/gates/shell_top/gate-report.json
+FAI-020,打印件,shell_top,壁厚（1% 分位）,1.59,≥1.2（设计 1.8）,mm,超声测厚 / 切片剖切,首件,,pending,print/gates/shell_top/gate-report.json
+FAI-021,打印件,shell_top,质量,14.0,±5%,g,电子秤（0.1 g）,首件,,pending,work/atlas4/print/print_report.json
+FAI-022,打印件,shell_bottom,外形 L×W×H,96.0×61.0×4.4,±0.3（FDM）,mm,数显卡尺,首件,,pending,print/gates/shell_bottom/gate-report.json
+FAI-023,打印件,shell_bottom,壁厚（1% 分位）,1.59,≥1.2（设计 1.8）,mm,超声测厚 / 切片剖切,首件,,pending,print/gates/shell_bottom/gate-report.json
+FAI-024,打印件,shell_bottom,质量,13.1,±5%,g,电子秤（0.1 g）,首件,,pending,work/atlas4/print/print_report.json
+FAI-025,打印件,display_bezel,外形 L×W×H,46.0×46.0×1.4,±0.3（FDM）,mm,数显卡尺,首件,,pending,print/gates/display_bezel/gate-report.json
+FAI-026,打印件,display_bezel,壁厚（1% 分位）,1.39,≥1.2（设计 1.8）,mm,超声测厚 / 切片剖切,首件,,pending,print/gates/display_bezel/gate-report.json
+FAI-027,打印件,display_bezel,质量,1.9,±5%,g,电子秤（0.1 g）,首件,,pending,work/atlas4/print/print_report.json
+FAI-028,打印件,bumper_left,外形 L×W×H,12.0×58.0×3.0,±0.3（FDM）,mm,数显卡尺,首件,,pending,print/gates/bumper_left/gate-report.json
+FAI-029,打印件,bumper_left,壁厚（1% 分位）,2.99,≥1.2（设计 1.8）,mm,超声测厚 / 切片剖切,首件,,pending,print/gates/bumper_left/gate-report.json
+FAI-030,打印件,bumper_left,质量,2.6,±5%,g,电子秤（0.1 g）,首件,,pending,work/atlas4/print/print_report.json
+FAI-031,打印件,bumper_right,外形 L×W×H,12.0×58.0×3.0,±0.3（FDM）,mm,数显卡尺,首件,,pending,print/gates/bumper_right/gate-report.json
+FAI-032,打印件,bumper_right,壁厚（1% 分位）,2.99,≥1.2（设计 1.8）,mm,超声测厚 / 切片剖切,首件,,pending,print/gates/bumper_right/gate-report.json
+FAI-033,打印件,bumper_right,质量,2.6,±5%,g,电子秤（0.1 g）,首件,,pending,work/atlas4/print/print_report.json
+FAI-034,打印件,lanyard_lug,外形 L×W×H,14.0×9.0×1.8,±0.3（FDM）,mm,数显卡尺,首件,,pending,print/gates/lanyard_lug/gate-report.json
+FAI-035,打印件,lanyard_lug,壁厚（1% 分位）,1.46,≥1.2（设计 1.8）,mm,超声测厚 / 切片剖切,首件,,pending,print/gates/lanyard_lug/gate-report.json
+FAI-036,打印件,lanyard_lug,质量,0.2,±5%,g,电子秤（0.1 g）,首件,,pending,work/atlas4/print/print_report.json
+FAI-037,飞控板,pcb,外形 L×W,60.0×45.0,±0.2,mm,卡尺,首件,,pending,pcb/pcb_build.json
+FAI-038,飞控板,pcb,板厚,1.6,±0.16（10%）,mm,千分尺,首件,,pending,pcb/pcb_build.json
+FAI-039,飞控板,pcb,VCC–GND 电阻,>10,不短路,kΩ,万用表（断电）,首件,,pending,docs/NETCHECK.md
+FAI-040,飞控板,pcb,5V / 3.3V 电源轨,5.0 / 3.3,±5%,V,万用表（限流 0.5 A）,首件,,pending,docs/TUTORIAL.md
+FAI-041,飞控板,pcb,3.3V 纹波,50,≤50,mVpp,示波器 20 MHz 带宽限制,首件,,pending,docs/TUTORIAL.md
+FAI-042,飞控板,pcb,IMU 零偏（静止 60 s）,2.0,≤2,°/s,地面站日志,首件,,pending,docs/TUTORIAL.md
+FAI-043,飞控板,pcb,孤立焊盘 / 跨网短接,8 / 22,=0,个,Gerber 连通性 + 网表比对,首件,,pending,docs/sim/netcheck_report.json
+FAI-044,整机,assembly,整机重量,1350,≤1350,g,电子秤,首件,,pending,docs/BOM.csv
+FAI-045,整机,assembly,四脚共面,0.5,≤0.5,mm,平台 + 塞尺,首件,,pending,docs/ASSEMBLY.md
+FAI-046,整机,assembly,桨向（对角同向）,CW/CCW 正确,全对,—,无桨电机测试 + 目视,首件,,pending,docs/TUTORIAL.md
+FAI-047,整机,assembly,机臂螺钉扭矩,1.2,0.9–1.4,N·m,扭矩起子,首件,,pending,docs/ASSEMBLY.md

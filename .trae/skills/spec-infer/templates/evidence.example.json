@@ -1,0 +1,54 @@
+{
+  "evidence_version": "1.0",
+  "created_at": "2026-12-07T00:00:00+08:00",
+  "source": {
+    "kind": "video",
+    "path": "demo.mp4",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "mode": "uniform",
+    "interval": 2.0
+  },
+  "frames": [
+    {
+      "id": "F001",
+      "file": "frames/F001.jpg",
+      "t": "00:00:00.000",
+      "time_seconds": 0.0,
+      "reason": "uniform",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000001",
+      "phash": "ff00ff00ff00ff00",
+      "width": 1080,
+      "height": 1920
+    },
+    {
+      "id": "F002",
+      "file": "frames/F002.jpg",
+      "t": "00:00:02.000",
+      "time_seconds": 2.0,
+      "reason": "uniform",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000002",
+      "phash": "f0f0f0f0f0f0f0f0",
+      "width": 1080,
+      "height": 1920
+    },
+    {
+      "id": "F003",
+      "file": "frames/F003.jpg",
+      "t": "00:00:04.000",
+      "time_seconds": 4.0,
+      "reason": "uniform",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000003",
+      "phash": "0f0f0f0f0f0f0f0f",
+      "width": 1080,
+      "height": 1920
+    }
+  ],
+  "clips": [
+    { "id": "T001", "ref": "描述.md#L1-L1", "section": "背景", "text": "给同校学生做的二手交易小程序" },
+    { "id": "T002", "ref": "描述.md#L2-L3", "section": "体验", "text": "希望不用每次登录，进来就能逛" },
+    { "id": "T003", "ref": "描述.md#L6-L9", "section": "商品", "text": "商品要有标题、价格、成色和图片" }
+  ],
+  "observations": [],
+  "stats": { "candidates": 3, "deduped": 0, "kept_frames": 3, "clips": 3 },
+  "warnings": []
+}

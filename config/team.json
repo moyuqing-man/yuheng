@@ -1,0 +1,30 @@
+{
+  "v": 1,
+  "claim_timeout_s": 180,
+  "max_parallel_cycles": 1,
+  "cycle_tokens": 60000,
+  "dm_per_hour": 20,
+  "room_turns_per_agent": 3,
+  "quick_poll_timeout_s": 90,
+  "meeting_rounds": 2,
+  "keywords": ["报价", "评审", "链接", "打样", "厚度", "公差", "门禁", "交付"],
+  "thread": {
+    "window_msgs": 200,
+    "window_days": 7,
+    "burst_ms": 10000,
+    "segment_gap_s": 300,
+    "segment_max_msgs": 40,
+    "chain_max_hops": 8,
+    "max_candidates": 60,
+    "max_refs": 6,
+    "tau_hours": 72,
+    "upgrade_threshold": 0.45,
+    "annotate_threshold": 0.25,
+    "min_entity_hit": 1
+  },
+  "entities": {
+    "skus": ["atlas4", "luma", "luma-one", "bike-hook", "drone-chain", "drone3d", "person3d"],
+    "parts": ["机臂", "脚垫", "电池仓", "上壳", "法兰", "螺柱", "桨夹", "电机座", "支架"],
+    "keywords": ["报价", "评审", "链接", "打样", "厚度", "公差", "门禁", "交付"]
+  }
+}

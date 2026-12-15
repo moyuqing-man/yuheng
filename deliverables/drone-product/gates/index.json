@@ -1,0 +1,448 @@
+{
+  "schema": "productchain/gate-index@1",
+  "generated_at": "2026-12-15T03:16:48+08:00",
+  "span": "G0–G13",
+  "pass": true,
+  "new_chain_pass": true,
+  "hard_blocking": [],
+  "resolved": [
+    "G6",
+    "G7"
+  ],
+  "counts": {
+    "gates": 14,
+    "pass": 14,
+    "fail": 0,
+    "closed_violations": 10,
+    "open_violations": 0
+  },
+  "rules": {
+    "upstream": "deliverables/*-chain/ 只读，不改写",
+    "resolve": "G6←G12（同职能交付清单）；G7 由本链同号复评（固件/接线/功能测试/spec v2）",
+    "violation_closure": "逐条挂 closed_by，需对应门禁 pass 才记 closed"
+  },
+  "entries": [
+    {
+      "id": "G0",
+      "name": "输入与选帧",
+      "chain": "designchain",
+      "severity": "hard",
+      "original": {
+        "pass": true,
+        "status": "pass",
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone-chain\\gates\\G0.json",
+        "checked_at": "2026-12-12T23:48:09+08:00"
+      },
+      "effective": {
+        "pass": true,
+        "status": "pass"
+      },
+      "resolved_by": null,
+      "resolution": "",
+      "related": {
+        "gate": "G8",
+        "note": "数据上游：选帧喂给 split"
+      },
+      "violations": [],
+      "artifacts": {
+        "total": 5,
+        "missing": []
+      }
+    },
+    {
+      "id": "G1",
+      "name": "结构线稿与主体掩码",
+      "chain": "designchain",
+      "severity": "hard",
+      "original": {
+        "pass": true,
+        "status": "pass",
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone-chain\\gates\\G1.json",
+        "checked_at": "2026-12-12T23:48:09+08:00"
+      },
+      "effective": {
+        "pass": true,
+        "status": "pass"
+      },
+      "resolved_by": null,
+      "resolution": "",
+      "related": {
+        "gate": "G8",
+        "note": "数据上游：线稿/掩码喂给 split 与 3D"
+      },
+      "violations": [],
+      "artifacts": {
+        "total": 4,
+        "missing": []
+      }
+    },
+    {
+      "id": "G2",
+      "name": "三级拆解标注",
+      "chain": "designchain",
+      "severity": "hard",
+      "original": {
+        "pass": true,
+        "status": "pass",
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone-chain\\gates\\G2.json",
+        "checked_at": "2026-12-12T23:48:09+08:00"
+      },
+      "effective": {
+        "pass": true,
+        "status": "pass"
+      },
+      "resolved_by": null,
+      "resolution": "",
+      "related": {
+        "gate": "G8",
+        "note": "数据上游：三级拆解是 spec 的 node 来源"
+      },
+      "violations": [],
+      "artifacts": {
+        "total": 1,
+        "missing": []
+      }
+    },
+    {
+      "id": "G3",
+      "name": "联网查证与一致性",
+      "chain": "designchain",
+      "severity": "hard",
+      "original": {
+        "pass": true,
+        "status": "pass",
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone-chain\\gates\\G3.json",
+        "checked_at": "2026-12-12T23:48:09+08:00"
+      },
+      "effective": {
+        "pass": true,
+        "status": "pass"
+      },
+      "resolved_by": null,
+      "resolution": "",
+      "related": {
+        "gate": "G8",
+        "note": "数据上游：查证结论进 spec 的 evidence"
+      },
+      "violations": [],
+      "artifacts": {
+        "total": 3,
+        "missing": []
+      }
+    },
+    {
+      "id": "G4",
+      "name": "色彩与几何属性",
+      "chain": "designchain",
+      "severity": "soft",
+      "original": {
+        "pass": true,
+        "status": "pass",
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone-chain\\gates\\G4.json",
+        "checked_at": "2026-12-12T23:48:09+08:00"
+      },
+      "effective": {
+        "pass": true,
+        "status": "pass"
+      },
+      "resolved_by": null,
+      "resolution": "",
+      "related": {
+        "gate": "G9",
+        "note": "相关但不同：G4 判色彩与几何属性，G9 判名义实体可制造性"
+      },
+      "violations": [],
+      "artifacts": {
+        "total": 2,
+        "missing": []
+      }
+    },
+    {
+      "id": "G5",
+      "name": "3D 资产与自检",
+      "chain": "designchain",
+      "severity": "hard",
+      "original": {
+        "pass": true,
+        "status": "pass",
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone-chain\\gates\\G5.json",
+        "checked_at": "2026-12-12T23:48:09+08:00"
+      },
+      "effective": {
+        "pass": true,
+        "status": "pass"
+      },
+      "resolved_by": null,
+      "resolution": "",
+      "related": {
+        "gate": "G9",
+        "note": "对象不同：G5 判外观 GLB，G9 判名义 STL/STEP"
+      },
+      "violations": [],
+      "artifacts": {
+        "total": 8,
+        "missing": []
+      }
+    },
+    {
+      "id": "G6",
+      "name": "交付包",
+      "chain": "designchain",
+      "severity": "hard",
+      "original": {
+        "pass": false,
+        "status": "fail",
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone-chain\\gates\\G6.json",
+        "checked_at": "2026-12-12T23:48:09+08:00"
+      },
+      "effective": {
+        "pass": true,
+        "status": "pass"
+      },
+      "resolved_by": "G12",
+      "resolution": "同职能门禁合并：交付清单以 G12 为准（G6 判的是旧包 output/drone，6 个缺项在新包里已全部存在）",
+      "related": {
+        "gate": "G12",
+        "note": "同职能：交付清单；按 G12 采用"
+      },
+      "violations": [
+        {
+          "code": "DELIVERY_MISSING",
+          "detail": "BOM（含数量/料号/单价/供应商/交期）",
+          "state": "closed",
+          "closed_by": "G12",
+          "evidence": "G12 判交付清单缺失 0 项"
+        },
+        {
+          "code": "DELIVERY_MISSING",
+          "detail": "STEP 工程文件",
+          "state": "closed",
+          "closed_by": "G12",
+          "evidence": "G12 判交付清单缺失 0 项"
+        },
+        {
+          "code": "DELIVERY_MISSING",
+          "detail": "使用说明",
+          "state": "closed",
+          "closed_by": "G12",
+          "evidence": "G12 判交付清单缺失 0 项"
+        },
+        {
+          "code": "DELIVERY_MISSING",
+          "detail": "装配说明",
+          "state": "closed",
+          "closed_by": "G12",
+          "evidence": "G12 判交付清单缺失 0 项"
+        },
+        {
+          "code": "DELIVERY_MISSING",
+          "detail": "安装视频/导览",
+          "state": "closed",
+          "closed_by": "G12",
+          "evidence": "G12 判交付清单缺失 0 项"
+        },
+        {
+          "code": "DELIVERY_MISSING",
+          "detail": "交付回执",
+          "state": "closed",
+          "closed_by": "G12",
+          "evidence": "G12 判交付清单缺失 0 项"
+        }
+      ],
+      "artifacts": {
+        "total": 1,
+        "missing": []
+      }
+    },
+    {
+      "id": "G7",
+      "name": "功能闭环与变更（固件/接线/功能测试/spec 改版）",
+      "chain": "productchain",
+      "severity": "hard",
+      "original": {
+        "pass": false,
+        "status": "skipped",
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\drone-chain\\gates\\G7.json",
+        "checked_at": "2026-12-12T23:48:09+08:00"
+      },
+      "effective": {
+        "pass": true,
+        "status": "pass"
+      },
+      "resolved_by": "G7",
+      "resolution": "同号门禁复评：本链 G7 已补固件/接线/功能测试与 spec v1→v2 闭环，旧链原判定保留在 original",
+      "related": {
+        "gate": "G7",
+        "note": "同一门禁：本链复评固件/接线/功能测试/spec v2；旧链原判定保留在 original"
+      },
+      "violations": [
+        {
+          "code": "ELECTRICAL_CHAIN_MISSING",
+          "detail": "没有网表/ERC/DRC/DFM/Gerber 产物，PCB 仅有研究稿",
+          "state": "closed",
+          "closed_by": "G10",
+          "evidence": "G10 已有引脚级网表/ERC/布线/Gerber/DFM/网表比对/DRC"
+        },
+        {
+          "code": "FIRMWARE_MISSING",
+          "detail": "没有固件与接口/接线定义",
+          "state": "closed",
+          "closed_by": "G7",
+          "evidence": "G7 已有固件源码/引脚映射/接线表；主机 13 例单元测试通过"
+        },
+        {
+          "code": "FUNCTIONAL_TEST_MISSING",
+          "detail": "没有功能一致性测试记录与判定阈值",
+          "state": "closed",
+          "closed_by": "G7",
+          "evidence": "G7 已有 13 项已执行功能测试与 5 项待执行阈值（functional_test.json）"
+        },
+        {
+          "code": "SPEC_VERSIONING_MISSING",
+          "detail": "spec.json 的 CR→diff→impact→patch→v2 仅有设计稿",
+          "state": "closed",
+          "closed_by": "G7",
+          "evidence": "G7 已有 spec v1→v2 的 CR/diff/impact/patch/gate，版本锁 2 版"
+        }
+      ],
+      "artifacts": {
+        "total": 7,
+        "missing": []
+      }
+    },
+    {
+      "id": "G8",
+      "name": "实现方案（spec v1 冻结 + gap 登记）",
+      "chain": "productchain",
+      "severity": "hard",
+      "original": {
+        "pass": true,
+        "status": "pass"
+      },
+      "effective": {
+        "pass": true,
+        "status": "pass"
+      },
+      "resolved_by": null,
+      "resolution": "",
+      "related": null,
+      "violations": [],
+      "artifacts": {
+        "total": 9,
+        "missing": []
+      }
+    },
+    {
+      "id": "G9",
+      "name": "工程件（生产 STEP 真圆角 + 公差 + 第三方 CAD 校验 + 可打印外壳）",
+      "chain": "productchain",
+      "severity": "hard",
+      "original": {
+        "pass": true,
+        "status": "pass"
+      },
+      "effective": {
+        "pass": true,
+        "status": "pass"
+      },
+      "resolved_by": null,
+      "resolution": "",
+      "related": null,
+      "violations": [],
+      "artifacts": {
+        "total": 22,
+        "missing": []
+      }
+    },
+    {
+      "id": "G10",
+      "name": "PCB 制造（原理图/ERC + 布线 + Gerber + 连通性 + KiCad + SI/PI）",
+      "chain": "productchain",
+      "severity": "hard",
+      "original": {
+        "pass": true,
+        "status": "pass"
+      },
+      "effective": {
+        "pass": true,
+        "status": "pass"
+      },
+      "resolved_by": null,
+      "resolution": "",
+      "related": null,
+      "violations": [],
+      "artifacts": {
+        "total": 21,
+        "missing": []
+      }
+    },
+    {
+      "id": "G11",
+      "name": "仿真估算（旋翼飞行器域 / rotorcraft）",
+      "chain": "productchain",
+      "severity": "hard",
+      "original": {
+        "pass": true,
+        "status": "pass"
+      },
+      "effective": {
+        "pass": true,
+        "status": "pass"
+      },
+      "resolved_by": null,
+      "resolution": "",
+      "related": null,
+      "violations": [],
+      "artifacts": {
+        "total": 28,
+        "missing": [
+          "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\sim\\FIDELITY.md"
+        ]
+      }
+    },
+    {
+      "id": "G12",
+      "name": "交付清单（教程 + 3D + 可打印外壳 + PCB + BOM + 仿真）",
+      "chain": "productchain",
+      "severity": "hard",
+      "original": {
+        "pass": true,
+        "status": "pass"
+      },
+      "effective": {
+        "pass": true,
+        "status": "pass"
+      },
+      "resolved_by": null,
+      "resolution": "",
+      "related": null,
+      "violations": [],
+      "artifacts": {
+        "total": 3,
+        "missing": []
+      }
+    },
+    {
+      "id": "G13",
+      "name": "交付包总检（含门禁 schema 校验）",
+      "chain": "productchain",
+      "severity": "hard",
+      "original": {
+        "pass": true,
+        "status": "pass"
+      },
+      "effective": {
+        "pass": true,
+        "status": "pass"
+      },
+      "resolved_by": null,
+      "resolution": "",
+      "related": null,
+      "violations": [],
+      "artifacts": {
+        "total": 2,
+        "missing": []
+      }
+    }
+  ]
+}

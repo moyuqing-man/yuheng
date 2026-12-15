@@ -1,0 +1,39 @@
+{
+  "schema": "designchain/gate@1",
+  "gate": "G10",
+  "name": "载板 PCB（网表/ERC + 布线 + Gerber + 连通性 + SI/PI + CAM）",
+  "pass": true,
+  "status": "pass",
+  "severity": "hard",
+  "stats": {
+    "board_mm": [
+      60.0,
+      45.0
+    ],
+    "components": 42,
+    "nets": 34,
+    "nets_routed": 34,
+    "pads": 135,
+    "vias": 168,
+    "erc_pass": true,
+    "dfm_pass": true,
+    "netcheck_pass": true,
+    "si_pass": true,
+    "si_hard": "12/12",
+    "worst_drop_mv": 67.45,
+    "nc_pass": true,
+    "cam_pass": true,
+    "kicad": "skipped（本机无 kicad-cli）"
+  },
+  "violations": [],
+  "artifacts": [
+    "C:\\Users\\29427\\Desktop\\参赛作品\\output\\luma-full\\pcb\\gerber",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\output\\luma-full\\pcb\\fab-package.zip",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\output\\luma-full\\pcb\\si\\si_report.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\output\\luma-full\\docs\\NETCHECK.md",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\output\\luma-full\\docs\\SI.md",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\output\\luma-full\\docs\\CAM.md",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\output\\luma-full\\docs\\KICAD.md"
+  ],
+  "checked_at": "2026-12-15T00:08:16+08:00"
+}

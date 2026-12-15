@@ -1,0 +1,115 @@
+{
+  "schema": "designchain/gate@1",
+  "gate": "G5",
+  "name": "3D 资产与自检",
+  "pass": true,
+  "status": "pass",
+  "severity": "hard",
+  "rule_set": "model3d-output/selfcheck@silhouette>=0.75,ink>=0.88,manifold>=0.98,uv_overlap<=0.02",
+  "stats": {
+    "selfcheck_pass": true,
+    "metrics": {
+      "mask_source": "02_mask",
+      "silhouette_iou": 0.9955,
+      "silhouette_iou_tolerant": 0.9967,
+      "silhouette_recall": 0.9974,
+      "silhouette_precision": 0.9981,
+      "mask_coverage": 0.5196,
+      "ink_coverage": 0.9961,
+      "tolerance_px": 21.5,
+      "part_center_err_mean": 0.0266,
+      "part_size_err_max": 0.1548,
+      "color_delta_e_mean": 0.0,
+      "color_delta_e_max": 0.0,
+      "triangles": 468491,
+      "manifold_ratio_min": 1.0,
+      "degenerate_faces": 0,
+      "uv_overlap_max": 0.0,
+      "uv_ratio_cv_max": 0.2853,
+      "missing_parts": [],
+      "source_inconsistent_parts": 8,
+      "socket_coverage": 1.0,
+      "texture_coverage": 0.4951
+    },
+    "deficiencies_high": 0,
+    "deficiencies_medium": 1,
+    "deficiencies": [
+      {
+        "code": "SOURCE_INCONSISTENT",
+        "severity": "medium",
+        "detail": "8 个部位的 geometry 与 annotations 坐标不一致: O1, O1.1, O2, O5, O5.1, O6",
+        "fix": "geometry_params.json 可能来自另一次线稿：用当前 01_original_subject.png 重跑 lineart 的 geometry.py，再重建 3D 资产"
+      }
+    ],
+    "canonical_geometry_mismatch": 1,
+    "canonical_geometry_mismatch_ids": [
+      "O2.1.1"
+    ],
+    "canonical_geometry_note": "上游 SOURCE_INCONSISTENT 直接比较原始 size 与轴对齐 bbox；本表按旋转投影后的 axis_extent 复核。",
+    "export_files": {
+      "glb": {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\person3d\\person_assembled.glb",
+        "exists": true,
+        "bytes": 33340528
+      },
+      "exploded": {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\person3d\\person_assembled_exploded.glb",
+        "exists": true,
+        "bytes": 33335244
+      },
+      "obj": {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\person3d\\person_assembled.obj",
+        "exists": true,
+        "bytes": 73379748
+      },
+      "stl": {
+        "path": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\person3d\\person_assembled.stl",
+        "exists": true,
+        "bytes": 23424634
+      }
+    },
+    "pipeline": {
+      "rounds": [
+        {
+          "attempt": 1,
+          "depth_scale": 1.0,
+          "silhouette_iou": 0.9967
+        }
+      ],
+      "selected_depth_scale": 1.0,
+      "bake": {
+        "size": 640,
+        "covered": 202783,
+        "coverage_ratio": 0.4951,
+        "maps": [
+          "albedo",
+          "ao",
+          "curvature",
+          "height",
+          "metallic",
+          "normal",
+          "orm",
+          "roughness",
+          "thickness"
+        ],
+        "hit_ratio": 0.9899,
+        "ray_dist": 0.14293,
+        "samples": 8,
+        "mean_curvature": 421.613125,
+        "texel_density": 30361.015
+      }
+    }
+  },
+  "violations": [],
+  "artifacts": [
+    "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\person3d\\selfcheck.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\person3d\\pipeline_report.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\person3d\\asset.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\person3d\\assembly.json",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\person3d\\person_assembled.glb",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\person3d\\person_assembled_exploded.glb",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\person3d\\person_assembled.obj",
+    "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\person3d\\person_assembled.stl"
+  ],
+  "checked_at": "2026-12-07T13:30:27+08:00"
+}
