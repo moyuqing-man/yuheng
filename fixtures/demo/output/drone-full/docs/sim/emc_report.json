@@ -1,0 +1,213 @@
+{
+  "schema": "productchain/emc@1",
+  "inputs": {
+    "cavity_mm": {
+      "value": [
+        190.0,
+        90.0,
+        16.0
+      ],
+      "source": "body_frame 212.2×105 内缩 10 mm 壁厚 → 190×90；腔高取 16 mm（名义）"
+    },
+    "slot_mm": {
+      "value": 10.0,
+      "source": "上壳最大开孔/散热缝 10 mm（名义）"
+    },
+    "cm_current_ma": {
+      "value": 5.0,
+      "source": "未加措施时电机线共模电流 5 mA（典型量级）"
+    },
+    "cable_m": {
+      "value": 0.3,
+      "source": "机臂内电机线 300 mm"
+    },
+    "clock_mhz": {
+      "value": 30.0,
+      "source": "电调开关节点振铃主频 30 MHz（sim_build 同源）"
+    },
+    "measure_dist_m": {
+      "value": 3.0,
+      "source": "CISPR 32 Class B 常按 3 m 或 10 m 测，本机按 3 m 核算"
+    },
+    "twist_db": {
+      "value": 12.0,
+      "source": "双绞 + 加磁环实测经验衰减 8–15 dB 取 12"
+    },
+    "limit_30_230": {
+      "value": 30.0,
+      "source": "CISPR 32 Class B 30–230 MHz：30 dBµV/m @10 m"
+    },
+    "limit_230_1000": {
+      "value": 37.0,
+      "source": "CISPR 32 Class B 230–1000 MHz：37 dBµV/m @10 m"
+    }
+  },
+  "cavity_modes": [
+    {
+      "mode": "TE100",
+      "mhz": 789.4736842105264
+    },
+    {
+      "mode": "TE200",
+      "mhz": 1578.9473684210527
+    },
+    {
+      "mode": "TE010",
+      "mhz": 1666.6666666666665
+    },
+    {
+      "mode": "TE110",
+      "mhz": 1844.1926352305825
+    }
+  ],
+  "shield_db_30mhz": 54.0,
+  "shield_db_300mhz": 34.0,
+  "e_raw_dbuv_30": 85.5,
+  "e_after_dbuv_30": 19.5,
+  "e_after_dbuv_300": 59.5,
+  "limit_dbuv_3m": {
+    "30_230": 40.5,
+    "230_1000": 47.5
+  },
+  "e_after_dbuv_300_fix": 41.5,
+  "remediation": {
+    "slot_mm": 5.0,
+    "cable_mm": 150.0,
+    "twist_db": 18.0
+  },
+  "cable_resonance_mhz": 250.0,
+  "board_mm": [
+    60.0,
+    45.0
+  ],
+  "checks": [
+    {
+      "id": "EMC-7",
+      "group": "EMC",
+      "name": "屏蔽腔一阶谐振与机内谐波",
+      "formula": "f_mnp = (c/2)·√((m/a)²+(n/b)²+(p/d)²)",
+      "substitution": "腔 190×90×16 mm → TE100 = 789 MHz；最近谐波均偏离 >10%",
+      "value": 789.4737,
+      "unit": "MHz",
+      "limit": "与主要谐波错开 ≥ 10%",
+      "status": "pass",
+      "severity": "soft",
+      "assumptions": [
+        "按理想矩形空腔，未计内部线束、铜箔与介质加载；实际谐振会偏移 ±10%"
+      ],
+      "source": "INPUTS.cavity_mm + 腔模公式"
+    },
+    {
+      "id": "EMC-8",
+      "group": "EMC",
+      "name": "30 MHz 共模发射（含屏蔽与双绞）",
+      "formula": "E = 1.26e-6·f·I·L/r；E_after = E − SE − 12 dB",
+      "substitution": "I=5.0 mA, L=300 mm, SE=54.0 dB → 85.5 − 54.0 − 12 dB",
+      "value": 19.5498,
+      "unit": "dBµV/m",
+      "limit": "<= 40.5 dBµV/m（CISPR 32 B @3 m）",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "短单极子模型要求 l << λ（300 mm vs 10 m，满足）",
+        "未计地平面反射与机架耦合"
+      ],
+      "source": "INPUTS + 孔径屏蔽公式"
+    },
+    {
+      "id": "EMC-9",
+      "group": "EMC",
+      "name": "300 MHz 谐波（孔径效率提升后）",
+      "formula": "同上，f = 10·f0，L 不变",
+      "substitution": "λ=100 cm, SE 仅 34.0 dB → 105.5 − 34.0 − 12 dB",
+      "value": 59.5498,
+      "unit": "dBµV/m",
+      "limit": "<= 47.5 dBµV/m",
+      "status": "fail",
+      "severity": "soft",
+      "assumptions": [
+        "10 次谐波幅值按基频等幅最不利假设，实际会低 10–20 dB",
+        "整改优先级最高的是把 10 mm 缝改成蜂窝/导电衬垫"
+      ],
+      "source": "INPUTS + 孔径屏蔽公式"
+    },
+    {
+      "id": "EMC-10",
+      "group": "EMC",
+      "name": "最大孔缝相对波长",
+      "formula": "L <= λ/20 @1 GHz",
+      "substitution": "L = 10 mm，λ/20 = 15.0 mm",
+      "value": 10.0,
+      "unit": "mm",
+      "limit": "<= 15.0 mm",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "只按最大单孔算，未计多孔阵列的叠加泄漏"
+      ],
+      "source": "INPUTS.slot_mm"
+    },
+    {
+      "id": "EMC-12",
+      "group": "EMC",
+      "name": "线束 λ/4 谐振",
+      "formula": "—",
+      "substitution": "300 mm 线在 λ/4 处谐振；落在 30–230 MHz 限值带内，该频点发射会被放大而不是衰减",
+      "value": 250.0,
+      "unit": "MHz",
+      "limit": "—",
+      "status": "info",
+      "severity": "info",
+      "assumptions": [
+        "按自由空间单根线，未计机臂金属腔与邻近地线"
+      ],
+      "source": "INPUTS.cable_m"
+    },
+    {
+      "id": "EMC-11",
+      "group": "EMC",
+      "name": "近场/远场边界",
+      "formula": "—",
+      "substitution": "30 MHz 时 r = λ/2π = 1.59 m < 3 m → 3 m 属远场，可直接用远场限值；150 MHz 以上边界更近",
+      "value": 1.59,
+      "unit": "m",
+      "limit": "—",
+      "status": "info",
+      "severity": "info",
+      "assumptions": [
+        "远场判据按 r > λ/2π"
+      ],
+      "source": "INPUTS.measure_dist_m"
+    },
+    {
+      "id": "EMC-13",
+      "group": "EMC",
+      "name": "整改复算：缝 10→5 mm + 线缆 300→150 mm + 磁环加强",
+      "formula": "同上，L=5 mm、cable=150 mm、twist=18 dB",
+      "substitution": "SE=40.0 dB、E_raw=99.5 → 41.5 dBµV/m",
+      "value": 41.5086,
+      "unit": "dBµV/m",
+      "limit": "<= 47.5 dBµV/m",
+      "status": "pass",
+      "severity": "soft",
+      "assumptions": [
+        "这是**方案复算**，主模型与实物都没改；`requires_design_change=true`",
+        "蜂窝网 / 导电衬垫的 5 mm 孔径、双绞+磁环 18 dB 都按供应商典型值取"
+      ],
+      "source": "本脚本 what-if",
+      "requires_design_change": true,
+      "baseline_id": "EMC-9",
+      "delta_db": -18.0
+    }
+  ],
+  "summary": {
+    "hard_total": 2,
+    "hard_pass": 2,
+    "soft_total": 3,
+    "soft_pass": 2,
+    "info_total": 2,
+    "pass": true,
+    "measured": false,
+    "note": "腔模 + 孔径屏蔽 + 短单极子解析式；无暗室"
+  }
+}

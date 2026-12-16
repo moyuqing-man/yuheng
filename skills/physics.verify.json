@@ -1,9 +1,16 @@
 {
-  "schema": "tuzhu/skill@1",
+  "schema": "yuheng/skill@1",
   "id": "physics.verify",
   "name": "实物结构物理验证",
   "version": "0.1.0",
   "domain": "physics",
+  "weight": 0,
+  "kind": "workflow",
+  "source": "builtin",
+  "author": "workspace",
+  "direction": "physics.verify",
+  "domains": ["physics"],
+  "risk": { "writes": true, "executes": false, "needs_confirm": true },
   "summary": "任何实体结构（车模、外壳、支架、电池包、插板、机箱、板卡、机械臂…）产出来后，自动走一遍画像→定强→返工→有限元→混合环境→证据链",
   "when": "用户只说想要一个东西（车模/外壳/支架/电池包/插板/机箱/结构/架构）并要把它做出来或交付时，不需要他先问「能不能扛」；以及用户明确问承重/跌落/散热/振动/寿命时",
   "inputs": [

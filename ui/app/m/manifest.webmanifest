@@ -1,0 +1,16 @@
+{
+  "name": "玉衡 · 手机端",
+  "short_name": "玉衡",
+  "description": "玉衡 YUHENG 手机端：查看建议卡 / 通知 / 待审批 / 决定 / 选项卡，并做二次确认审批。局域网直连，无云中继。",
+  "start_url": "/m/",
+  "scope": "/m/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0c0f",
+  "theme_color": "#0b0c0f",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "/m/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/m/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

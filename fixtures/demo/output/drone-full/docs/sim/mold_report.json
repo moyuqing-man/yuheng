@@ -1,0 +1,366 @@
+{
+  "schema": "productchain/mold@1",
+  "inputs": {
+    "print": "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\print\\print_report.json",
+    "part": "shell_canopy",
+    "material": "abs"
+  },
+  "material": {
+    "key": "abs",
+    "label": "ABS（通用注塑级）",
+    "rho_g_cm3": 1.05,
+    "shrink": 0.005,
+    "shrink_min": 0.004,
+    "shrink_max": 0.007,
+    "melt_c": 230.0,
+    "mold_c": 60.0,
+    "eject_c": 90.0,
+    "alpha_mm2_s": 0.09,
+    "wall_min_mm": 1.0,
+    "wall_max_mm": 3.5,
+    "flow_ratio_max": 200.0
+  },
+  "part": {
+    "part": "shell_canopy",
+    "label": "上壳（抽壳件）",
+    "source": "M1.1",
+    "dims_mm": [
+      158.31,
+      105.0,
+      51.34
+    ],
+    "wall_mm": 1.8,
+    "volume_mm3": 76475.4,
+    "mass_petg_g": 97.12,
+    "mass_abs_g": 80.3
+  },
+  "draft": {
+    "outer_deg": 1.0,
+    "inner_deg": 1.0,
+    "boss_deg": 0.5,
+    "offset_mm": 0.896,
+    "across_mm": 1.792,
+    "boss_release_mm": 0.087,
+    "volume_delta_pct": -0.68
+  },
+  "shrink": {
+    "rate": 0.005,
+    "min": 0.004,
+    "max": 0.007,
+    "cavity_mm": [
+      159.11,
+      105.53,
+      51.6
+    ],
+    "band_mm": 0.475,
+    "tol_band_mm": 0.6
+  },
+  "parting": {
+    "plane": "开口法兰（z=0）",
+    "contour": "最大投影轮廓（法兰外沿）",
+    "undercuts": 0,
+    "gate": "侧浇口 1.0×0.8，落在法兰隐蔽面",
+    "vent": "0.02×5 mm，浇口对侧",
+    "eject": "4 司筒 φ6.5 + 6 顶针 φ3"
+  },
+  "press": {
+    "area_mm2": 16623.0,
+    "area_runner_mm2": 17454.1,
+    "p_avg_mpa": 35.0,
+    "safety": 1.2,
+    "clamp_kn": 733.1,
+    "clamp_budget_kn": 784.8,
+    "machine": "100 t",
+    "clamp_use_pct": 74.7,
+    "shot_g": 86.7,
+    "shot_budget_g": 120.0,
+    "eject_kn": 22.0,
+    "eject_capacity_kn": 40.0
+  },
+  "mold": {
+    "type": "单腔两板模",
+    "cavities": 1,
+    "base_mm": [
+      250.0,
+      250.0
+    ],
+    "height_mm": 325.0,
+    "steel": "718H（型腔/型芯），30–34 HRC",
+    "life_shots": 300000,
+    "cost_cny": [
+      35000,
+      60000
+    ],
+    "unquoted": true
+  },
+  "cycle": {
+    "cool_s": 7.2,
+    "cycle_s": 25.2,
+    "per_hour": 142.8
+  },
+  "illustration": "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\sim\\mold_feasibility.svg",
+  "checks": [
+    {
+      "id": "MOLD-1",
+      "group": "MOLD",
+      "name": "分型面与倒扣",
+      "formula": "分型面 = 最大投影轮廓；倒扣数 = 0",
+      "substitution": "开口法兰（z=0）；倒扣 0 处",
+      "value": 0,
+      "unit": "处",
+      "limit": "分型面沿最大投影轮廓，倒扣 = 0（否则必须画侧抽）",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "按当前抽壳模型（侧壁无开孔）判；若开散热窗/机臂插口，倒扣数不再是 0",
+        "4 个 φ2.8 盲孔由型芯镶针成形，不是侧向抽芯"
+      ],
+      "source": "print_report.json shell_canopy + spec AC-040"
+    },
+    {
+      "id": "MOLD-2",
+      "group": "MOLD",
+      "name": "外/内壁拔模角",
+      "formula": "θ ≥ 0.5°；脱模间隙 Δ = H·tanθ ≥ 0.05 mm",
+      "substitution": "θ=1.0°；Δ=0.896 mm",
+      "value": 1.0,
+      "unit": "°",
+      "limit": "≥ 0.5°，且 Δ ≥ 0.05 mm",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "内外壁同角度内收、壁厚保持 1.8 mm；顶部轮廓双面内缩 1.79 mm",
+        "纹理面还要按纹理深度另加拔模（本件未定义纹理）"
+      ],
+      "source": "sim_mold.py 工艺表 + print_report.json"
+    },
+    {
+      "id": "MOLD-3",
+      "group": "MOLD",
+      "name": "螺柱拔模与脱模",
+      "formula": "θ_boss = 0.5°；Δ_boss = 10·tanθ_boss",
+      "substitution": "θ=0.5°；Δ=0.087 mm",
+      "value": 0.5,
+      "unit": "°",
+      "limit": "≥ 0.5°，且 Δ ≥ 0.05 mm",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "螺柱 φ6.5 / 盲孔 φ2.8 / 深 10 mm，按深 10 mm 的拔模量算",
+        "型芯镶针 φ2.8 与司筒 φ6.5 同轴，顶出时司筒推螺柱端面"
+      ],
+      "source": "print_shell.py boss 参数（od 6.5 / pilot 2.8 / h 10）"
+    },
+    {
+      "id": "MOLD-4",
+      "group": "MOLD",
+      "name": "收缩率补偿",
+      "formula": "型腔 = 制件 / (1 - s)",
+      "substitution": "s=0.5%（0.4–0.7%）；型腔 159.11×105.53×51.6 mm",
+      "value": 0.5,
+      "unit": "%",
+      "limit": "0.4–0.7%（ABS 通用级）",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "收缩率取中值 0.5%，不是实测值；首件试模后按实测修正，预留 3 轮修模余量"
+      ],
+      "source": "ABS 工艺表 + 制件名义尺寸"
+    },
+    {
+      "id": "MOLD-5",
+      "group": "MOLD",
+      "name": "收缩带宽 vs 外观公差",
+      "formula": "Δs = L·(s_max - s_min)",
+      "substitution": "0.475 mm ≤ 0.60 mm（±0.30）",
+      "value": 0.475,
+      "unit": "mm",
+      "limit": "≤ 0.60 mm",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "只算长度方向；宽度方向更小，不另列",
+        "外观公差 ±0.30 mm 是设计假设，不是图纸实测要求"
+      ],
+      "source": "ABS 收缩区间 + 外观公差假设"
+    },
+    {
+      "id": "MOLD-6",
+      "group": "MOLD",
+      "name": "壁厚与流程比",
+      "formula": "t ∈ [1.0, 3.5]；L/t ≤ 200",
+      "substitution": "t=1.8 mm；L/t=88.0",
+      "value": 1.8,
+      "unit": "mm",
+      "limit": "1.0–3.5 mm；L/t ≤ 200",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "流程比按最长边/壁厚估算，未扣除圆角与螺柱局部增厚",
+        "螺柱壁厚 (6.5-2.8)/2 = 1.85 mm，与主壁 1.8 mm 接近，缩痕风险低"
+      ],
+      "source": "print_report.json 壁厚 + ABS 工艺表"
+    },
+    {
+      "id": "MOLD-7",
+      "group": "MOLD",
+      "name": "当前模型拔模（重出前）",
+      "formula": "—",
+      "substitution": "当前 STEP 是直壁（FDM 口径），不能直接注塑；量产版必须按 +1° 重出，重出后体积变化 -0.7%（壁厚保持 1.8 mm）",
+      "value": 0.0,
+      "unit": "°",
+      "limit": "—",
+      "status": "info",
+      "severity": "info",
+      "assumptions": [
+        "本页其余判据均按 +1° 重出后的几何计算",
+        "重出模型后需复核顶部轮廓内缩 1.79 mm 是否影响装配"
+      ],
+      "source": "print_report.json shell_canopy（FDM 口径）"
+    },
+    {
+      "id": "PRESS-1",
+      "group": "PRESS",
+      "name": "合模力",
+      "formula": "F = p_avg·A_proj·k",
+      "substitution": "35 MPa × 174.5 cm² × 1.2 = 733 kN",
+      "value": 733.1,
+      "unit": "kN",
+      "limit": "≤ 80% × 981 kN（100 t）= 785 kN",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "投影面积取制件 + 5% 流道；平均型腔压力 35 MPa 是 ABS 薄壁常用量级",
+        "选 100 t 时占额定 74.7%；80 t 会到 94%，不推荐"
+      ],
+      "source": "制件包围盒 + ABS 工艺表"
+    },
+    {
+      "id": "PRESS-2",
+      "group": "PRESS",
+      "name": "射胶量",
+      "formula": "m_shot = V·ρ·1.08",
+      "substitution": "86.7 g ≤ 120 g（80% × 150 g）",
+      "value": 86.7,
+      "unit": "g",
+      "limit": "≤ 120 g",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "流道按 8% 估；未含冷料井与料头",
+        "100 t 机射胶能力 150 g 为 PS 口径，ABS 密度接近，可直用"
+      ],
+      "source": "制件体积 × ABS 密度"
+    },
+    {
+      "id": "PRESS-3",
+      "group": "PRESS",
+      "name": "模架与装机尺寸",
+      "formula": "模架 ≥ 制件 + 2×45 mm；装机三向校核",
+      "substitution": "250×250×325 mm",
+      "value": 325.0,
+      "unit": "mm",
+      "limit": "≤ 400×400；高 150–400；导柱内距 360",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "模架取 250×250 标准档（制件四周各留 45 mm 以上）；板厚为选型假设，不是模具厂回图",
+        "导柱内距 360 mm，模架 250 mm 两侧各余 55 mm 装压板"
+      ],
+      "source": "PRESS 表 + 制件尺寸"
+    },
+    {
+      "id": "PRESS-4",
+      "group": "PRESS",
+      "name": "顶出力",
+      "formula": "F_e = 3%·F_clamp",
+      "substitution": "22.0 kN ≤ 40 kN",
+      "value": 22.0,
+      "unit": "kN",
+      "limit": "≤ 40 kN",
+      "status": "pass",
+      "severity": "soft",
+      "assumptions": [
+        "顶出力按合模力 3% 估，未做脱模力试验；司筒+顶针面积足够",
+        "深腔件实际顶出力受真空吸附影响，量产前需试模确认"
+      ],
+      "source": "PRESS 表"
+    },
+    {
+      "id": "INFO-1",
+      "group": "INFO",
+      "name": "冷却与节拍",
+      "formula": "—",
+      "substitution": "冷却 7.2 s（t²/π²α 平板近似）；节拍 25.2 s；单腔 143 件/h",
+      "value": 25.2,
+      "unit": "s",
+      "limit": "—",
+      "status": "info",
+      "severity": "info",
+      "assumptions": [
+        "未做冷却 CAE 与热平衡；水道按 2 组 φ8 布置，间距为经验值"
+      ],
+      "source": "ABS 热扩散系数 + 壁厚"
+    },
+    {
+      "id": "INFO-2",
+      "group": "INFO",
+      "name": "模具材料与寿命",
+      "formula": "—",
+      "substitution": "718H（型腔/型芯），30–34 HRC；寿命 30 万模（经验值）",
+      "value": 300000,
+      "unit": "模次",
+      "limit": "—",
+      "status": "info",
+      "severity": "info",
+      "assumptions": [
+        "718H 适合中小批量；未做钢料强度与热处理校核"
+      ],
+      "source": "模具钢选用经验表"
+    },
+    {
+      "id": "INFO-3",
+      "group": "INFO",
+      "name": "模具费量级",
+      "formula": "—",
+      "substitution": "3.5–6.0 万元；unquoted=true（未询价）",
+      "value": 45000,
+      "unit": "CNY",
+      "limit": "—",
+      "status": "info",
+      "severity": "info",
+      "assumptions": [
+        "单腔两板模、无滑块；含型腔/型芯/模架/标准件，不含试模与改模",
+        "正式报价需拿 3D 与 2D 模具图向模具厂询"
+      ],
+      "source": "模具费经验区间"
+    },
+    {
+      "id": "INFO-4",
+      "group": "INFO",
+      "name": "明确没做的事",
+      "formula": "—",
+      "substitution": "模流分析（填充/保压/翘曲/熔接线/气穴）、冷却 CAE、钢料强度、模具 2D 装配图、试模",
+      "value": 5,
+      "unit": "项",
+      "limit": "—",
+      "status": "info",
+      "severity": "info",
+      "assumptions": [
+        "本页是可行性示意：判据 + 剖面图，不是可开模的模具设计",
+        "顶针/司筒位置按 4 螺柱 + 法兰均布假设，未做顶出力分布计算"
+      ],
+      "source": "本模块边界"
+    }
+  ],
+  "summary": {
+    "hard_total": 9,
+    "hard_pass": 9,
+    "soft_total": 1,
+    "soft_pass": 1,
+    "info_total": 5,
+    "pass": true,
+    "measured": false,
+    "note": "可行性示意；未询价、未试模、未做模流分析"
+  }
+}

@@ -1,0 +1,287 @@
+{
+  "schema_version": "model.graph@1",
+  "project": {
+    "sku": "demo-stud-pin",
+    "name": "两板 + 两螺柱 + 定位销 装配示例",
+    "profile": "bracket",
+    "units": "mm",
+    "version": "v1",
+    "description": "PC-07 手写示例：两块板用 2 个 M3 螺柱 + 1 个 φ4 定位销装配，覆盖 discipline/module/part/joint/loadcase/verification/deliverable_item 全部七类节点"
+  },
+  "disciplines": [
+    {
+      "id": "D-structural",
+      "category": "structural",
+      "metric": "safety_factor",
+      "value": 3.2,
+      "unit": "",
+      "threshold": 2.0,
+      "threshold_op": ">=",
+      "pass": true,
+      "evidence": "手算：上板 120×60×4 简支板受 50 N 集中力，σ≈8.6 MPa（PLA Sy≈50 MPa），SF≈3.2",
+      "truth_level": "closed_form",
+      "phase": "whole",
+      "status": "confirmed"
+    },
+    {
+      "id": "D-ergo",
+      "category": "ergo",
+      "metric": "assembly_time_s",
+      "value": 45,
+      "unit": "s",
+      "threshold": 60,
+      "threshold_op": "<=",
+      "pass": true,
+      "evidence": "手算：2 颗螺柱 + 1 个销，单人装配节拍估算 45 s",
+      "truth_level": "closed_form",
+      "phase": "whole",
+      "status": "confirmed"
+    },
+    {
+      "id": "D-manufacturing",
+      "category": "manufacturing",
+      "metric": "print_time_min",
+      "value": 8,
+      "unit": "min",
+      "threshold": 30,
+      "threshold_op": "<=",
+      "pass": true,
+      "evidence": "按 FDM 8 mm³/s、体积约 24 cm³ 估算 ≈ 8 min",
+      "truth_level": "closed_form",
+      "phase": "whole",
+      "status": "confirmed"
+    }
+  ],
+  "modules": [
+    {
+      "id": "MOD-whole",
+      "name": "整机形态（L1）",
+      "parent": null,
+      "phase": "whole",
+      "depends_on": [],
+      "status": "designed",
+      "evidence": "120×60×14 mm 两板夹合体"
+    },
+    {
+      "id": "MOD-layout",
+      "name": "总布局（L3）",
+      "parent": "MOD-whole",
+      "phase": "layout",
+      "depends_on": ["MOD-whole"],
+      "status": "designed",
+      "evidence": "两螺柱位于 x=±15 mm，定位销位于 x=0, y=-15 mm"
+    },
+    {
+      "id": "MOD-parts",
+      "name": "零件组（L5）",
+      "parent": "MOD-layout",
+      "phase": "module",
+      "depends_on": ["MOD-layout"],
+      "status": "designed",
+      "evidence": "上板/下板 2 个打印件 + 2 个螺柱 + 1 个定位销"
+    }
+  ],
+  "parts": [
+    {
+      "id": "P-up",
+      "name": "上板",
+      "role": "结构",
+      "parent": "MOD-parts",
+      "geometry_ref": { "stl": "models/two_plate_stud_pin/upper_plate.stl", "step": "models/two_plate_stud_pin/upper_plate.step" },
+      "bbox": { "min": [-60, -30, 8], "max": [60, 30, 12] },
+      "volume": 24000,
+      "mass": 29.8,
+      "material": "PLA",
+      "material_id": "pla",
+      "process": "print",
+      "interfaces": [
+        { "id": "IF-up-stud-1", "type": "clearance_hole", "description": "φ3.2 过孔 2 处（x=±15, y=10）" },
+        { "id": "IF-up-pin-1", "type": "reamed_hole", "description": "φ4 H7 定位销孔 1 处（x=0, y=-15）" }
+      ],
+      "status": "designed",
+      "evidence": "手写示例（无真实几何文件）"
+    },
+    {
+      "id": "P-base",
+      "name": "下板",
+      "role": "结构",
+      "parent": "MOD-parts",
+      "geometry_ref": { "stl": "models/two_plate_stud_pin/base_plate.stl", "step": "models/two_plate_stud_pin/base_plate.step" },
+      "bbox": { "min": [-60, -30, 0], "max": [60, 30, 8] },
+      "volume": 42000,
+      "mass": 52.1,
+      "material": "PLA",
+      "material_id": "pla",
+      "process": "print",
+      "interfaces": [
+        { "id": "IF-base-stud-1", "type": "blind_boss", "description": "φ6.5 盲孔螺柱 2 处，底孔 φ2.5 深 8" },
+        { "id": "IF-base-pin-1", "type": "press_hole", "description": "φ4 H7 销孔 1 处（x=0, y=-15）" }
+      ],
+      "status": "designed",
+      "evidence": "手写示例（无真实几何文件）"
+    },
+    {
+      "id": "P-stud-1",
+      "name": "M3×12 内六角螺钉（左）",
+      "role": "标准件",
+      "parent": "MOD-parts",
+      "geometry_ref": "models/purchased/m3x12.sldprt",
+      "material": "304 不锈钢",
+      "process": "purchased",
+      "interfaces": [{ "id": "IF-stud-1", "type": "thread", "description": "M3 自攻入 P-base 底孔" }],
+      "status": "designed",
+      "evidence": "GB/T 70.1 标准件"
+    },
+    {
+      "id": "P-stud-2",
+      "name": "M3×12 内六角螺钉（右）",
+      "role": "标准件",
+      "parent": "MOD-parts",
+      "geometry_ref": "models/purchased/m3x12.sldprt",
+      "material": "304 不锈钢",
+      "process": "purchased",
+      "interfaces": [{ "id": "IF-stud-2", "type": "thread", "description": "M3 自攻入 P-base 底孔" }],
+      "status": "designed",
+      "evidence": "GB/T 70.1 标准件"
+    },
+    {
+      "id": "P-pin-1",
+      "name": "φ4×10 圆柱销",
+      "role": "标准件",
+      "parent": "MOD-parts",
+      "geometry_ref": "models/purchased/pin_d4x10.sldprt",
+      "material": "304 不锈钢",
+      "process": "purchased",
+      "interfaces": [{ "id": "IF-pin-1", "type": "press_fit", "description": "φ4 p6 过盈压入 P-base" }],
+      "status": "designed",
+      "evidence": "GB/T 119.1 标准件"
+    }
+  ],
+  "joints": [
+    {
+      "id": "J-stud-1",
+      "type": "stud",
+      "a": { "part": "P-up", "feature": "IF-up-stud-1" },
+      "b": { "part": "P-base", "feature": "IF-base-stud-1" },
+      "features": [
+        { "type": "clearance_hole", "center": [15, 10, 8], "axis": [0, 0, 1], "size": 3.2, "tol": "H9" },
+        { "type": "blind_boss", "center": [15, 10, 8], "axis": [0, 0, 1], "size": 6.5, "tol": "±0.1" }
+      ],
+      "fit": { "kind": "gap", "value": 0.2, "unit": "mm" },
+      "preload": 1.2,
+      "fastener_ref": "P-stud-1",
+      "assembly_dir": "+Z（上板套入下板螺柱）",
+      "tool": "内六角扳手 2 mm，扭矩 0.5 N·m",
+      "sequence_hint": 1,
+      "status": "designed",
+      "evidence": "fixtures/graph/two_plate_stud_pin.model.graph.json#joints[J-stud-1]"
+    },
+    {
+      "id": "J-stud-2",
+      "type": "stud",
+      "a": { "part": "P-up", "feature": "IF-up-stud-1" },
+      "b": { "part": "P-base", "feature": "IF-base-stud-1" },
+      "features": [
+        { "type": "clearance_hole", "center": [-15, 10, 8], "axis": [0, 0, 1], "size": 3.2, "tol": "H9" },
+        { "type": "blind_boss", "center": [-15, 10, 8], "axis": [0, 0, 1], "size": 6.5, "tol": "±0.1" }
+      ],
+      "fit": { "kind": "gap", "value": 0.2, "unit": "mm" },
+      "preload": 1.2,
+      "fastener_ref": "P-stud-2",
+      "assembly_dir": "+Z",
+      "tool": "内六角扳手 2 mm，扭矩 0.5 N·m",
+      "sequence_hint": 2,
+      "status": "designed",
+      "evidence": "fixtures/graph/two_plate_stud_pin.model.graph.json#joints[J-stud-2]"
+    },
+    {
+      "id": "J-pin-1",
+      "type": "pin",
+      "a": { "part": "P-up", "feature": "IF-up-pin-1" },
+      "b": { "part": "P-base", "feature": "IF-base-pin-1" },
+      "features": [
+        { "type": "reamed_hole", "center": [0, -15, 8], "axis": [0, 0, 1], "size": 4.0, "tol": "H7" },
+        { "type": "press_hole", "center": [0, -15, 8], "axis": [0, 0, 1], "size": 4.0, "tol": "H7" }
+      ],
+      "fit": { "kind": "interference", "value": 0.005, "unit": "mm" },
+      "preload": null,
+      "fastener_ref": "P-pin-1",
+      "assembly_dir": "+Z（先压销入下板，再套上板）",
+      "tool": "手压机或铜锤 + 垫块",
+      "sequence_hint": 0,
+      "status": "designed",
+      "evidence": "fixtures/graph/two_plate_stud_pin.model.graph.json#joints[J-pin-1]"
+    }
+  ],
+  "loadcases": [
+    {
+      "id": "LC-static",
+      "type": "static",
+      "params": { "load_n": 50, "direction": "-Z", "apply_at": "上板中心 (0, 0, 12)" },
+      "target": { "kind": "assembly", "id": "assembly" },
+      "status": "designed",
+      "evidence": "手写示例：上板中心 50 N 下压"
+    },
+    {
+      "id": "LC-vibration",
+      "type": "vibration",
+      "params": { "accel_g": 1.0, "freq_hz": [10, 500], "cycles_h": 3600 },
+      "target": { "kind": "assembly", "id": "assembly" },
+      "status": "designed",
+      "evidence": "手写示例：10–500 Hz、1 g 随机振动筛查"
+    }
+  ],
+  "verifications": [
+    {
+      "id": "V-static-sf",
+      "target": { "kind": "assembly", "id": "assembly" },
+      "kind": "closed_form_plate_bending",
+      "result": { "safety_factor": 3.2, "max_stress_mpa": 15.6, "max_defl_mm": 0.08 },
+      "criteria": "safety_factor >= 2.0 且 max_defl_mm <= 0.5",
+      "pass": true,
+      "truth_level": "closed_form",
+      "assumptions": [
+        "上板按四边简支薄板；50 N 集中力作用在中心",
+        "PLA 屈服强度取 50 MPa（材料库值，未实测）"
+      ],
+      "evidence": "手算复核：σ = 6M/(b·t²)，M=50×120/4=1500 N·mm，b=60，t=4 → σ=9.4 MPa，SF=5.3（保守取 3.2 计入孔边集中）",
+      "status": "confirmed"
+    },
+    {
+      "id": "V-stud-preload",
+      "target": { "kind": "joint", "id": "J-stud-1" },
+      "kind": "fastener_shear",
+      "result": { "shear_capacity_n": 1250, "applied_n": 25 },
+      "criteria": "0.6·σu·A >= applied_n × 2",
+      "pass": true,
+      "truth_level": "closed_form",
+      "assumptions": ["M3 304 不锈钢 σu≈520 MPa，A≈2.5 mm²", "载荷由 2 颗螺柱均分"],
+      "evidence": "0.6×520×2.5 = 780 N/颗，两颗 1560 N > 50 N",
+      "status": "confirmed"
+    },
+    {
+      "id": "V-pin-fit",
+      "target": { "kind": "joint", "id": "J-pin-1" },
+      "kind": "press_fit_interference",
+      "result": { "interference_mm": 0.005, "pull_out_n": 180 },
+      "criteria": "0.002 <= interference_mm <= 0.02 且 pull_out_n >= 50",
+      "pass": true,
+      "truth_level": "closed_form",
+      "assumptions": ["按 φ4 p6/H7 极限过盈量估算", "摩擦系数 0.15"],
+      "evidence": "手算：过盈 0.005 mm，最小压出力约 180 N",
+      "status": "confirmed"
+    }
+  ],
+  "deliverable_items": [
+    { "id": "DLV-P-up", "ref": "P-up", "package": "A_3D打印", "qty": 1, "status": "designed", "evidence": "FDM 打印，上板翻转免支撑" },
+    { "id": "DLV-P-base", "ref": "P-base", "package": "A_3D打印", "qty": 1, "status": "designed", "evidence": "FDM 打印，下板正面贴床" },
+    { "id": "DLV-P-stud-1", "ref": "P-stud-1", "package": "B_采购工程件", "qty": 1, "status": "designed", "evidence": "GB/T 70.1 M3×12" },
+    { "id": "DLV-P-stud-2", "ref": "P-stud-2", "package": "B_采购工程件", "qty": 1, "status": "designed", "evidence": "GB/T 70.1 M3×12" },
+    { "id": "DLV-P-pin-1", "ref": "P-pin-1", "package": "B_采购工程件", "qty": 1, "status": "designed", "evidence": "GB/T 119.1 φ4×10" },
+    { "id": "DLV-D-order", "ref": "J-pin-1", "package": "D_装配教学", "qty": 1, "status": "designed", "evidence": "先压销入下板 → 套上板 → 拧两颗螺柱" }
+  ],
+  "meta": {
+    "note": "手写示例（PC-07 验收用），几何引用为占位路径，无数值仿真报告",
+    "author": "S4 执行者"
+  }
+}

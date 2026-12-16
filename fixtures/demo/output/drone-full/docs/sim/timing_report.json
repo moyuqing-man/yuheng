@@ -1,0 +1,199 @@
+{
+  "schema": "productchain/timing@1",
+  "inputs": {
+    "route": "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\route\\route.json",
+    "board_mm": [
+      60.0,
+      45.0
+    ],
+    "ps_per_mm": 6.7,
+    "spi_hz": 10000000.0
+  },
+  "nets": {
+    "SPI_SCLK": {
+      "length_mm": 27.62,
+      "segments": 7,
+      "back_segments": 0,
+      "routed": 2
+    },
+    "SPI_MOSI": {
+      "length_mm": 14.0,
+      "segments": 4,
+      "back_segments": 0,
+      "routed": 2
+    },
+    "SPI_MISO": {
+      "length_mm": 31.25,
+      "segments": 11,
+      "back_segments": 2,
+      "routed": 2
+    },
+    "USB_DP": {
+      "length_mm": 45.95,
+      "segments": 9,
+      "back_segments": 0,
+      "routed": 1
+    },
+    "USB_DM": {
+      "length_mm": 33.95,
+      "segments": 7,
+      "back_segments": 0,
+      "routed": 1
+    }
+  },
+  "derived": {
+    "t_clk_ns": 100.0,
+    "spi_skew_ns": 0.091,
+    "setup_margin_ns": 41.909,
+    "hold_margin_ns": 41.909,
+    "usb_ui_ns": 83.333,
+    "usb_skew_ns": 0.08,
+    "usb_len_mm": 45.95
+  },
+  "checks": [
+    {
+      "id": "TIM-1",
+      "group": "总线",
+      "name": "SPI1 时钟周期",
+      "formula": "T=1/f",
+      "substitution": "1/10 MHz",
+      "value": 100.0,
+      "unit": "ns",
+      "limit": "—",
+      "status": "pass",
+      "severity": "info",
+      "assumptions": [
+        "SPI 频率是固件假设，未在固件里逐行核对"
+      ],
+      "source": "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\route\\route.json"
+    },
+    {
+      "id": "TIM-2",
+      "group": "总线",
+      "name": "SPI SCLK/MOSI 走线长",
+      "formula": "L = Σ√(Δx²+Δy²)",
+      "substitution": "27.62 / 14 mm",
+      "value": 27.62,
+      "unit": "mm",
+      "limit": "—",
+      "status": "pass",
+      "severity": "info",
+      "assumptions": [
+        "走线长度取自 route.json；不计过孔与焊盘"
+      ],
+      "source": "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\route\\route.json"
+    },
+    {
+      "id": "TIM-3",
+      "group": "建立",
+      "name": "SPI 建立裕量",
+      "formula": "T/2 − t_launch − Δskew − t_su",
+      "substitution": "50 − 3.0 − 0.09 − 5.0",
+      "value": 41.9087,
+      "unit": "ns",
+      "limit": ">10",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "t_launch 与 t_su 为手册量级/工程假设"
+      ],
+      "source": "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\route\\route.json"
+    },
+    {
+      "id": "TIM-4",
+      "group": "保持",
+      "name": "SPI 保持裕量",
+      "formula": "T/2 − t_launch − Δskew − t_h",
+      "substitution": "50 − 3.0 − 0.09 − 5.0",
+      "value": 41.9087,
+      "unit": "ns",
+      "limit": ">10",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "同上；MISO 方向另需从机输出延迟，未计"
+      ],
+      "source": "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\route\\route.json"
+    },
+    {
+      "id": "TIM-5",
+      "group": "差分",
+      "name": "USB FS 对内偏斜",
+      "formula": "ΔL × 6.7 ps/mm",
+      "substitution": "|45.95−33.95| mm",
+      "value": 0.0804,
+      "unit": "ns",
+      "limit": "≤1.0",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "未做等长绕线；DP/DM 为普通走线"
+      ],
+      "source": "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\route\\route.json"
+    },
+    {
+      "id": "TIM-6",
+      "group": "差分",
+      "name": "USB FS 走线长度",
+      "formula": "max(L_DP, L_DM)",
+      "substitution": "45.95 mm",
+      "value": 45.95,
+      "unit": "mm",
+      "limit": "≤150",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "长度上限按 FS 工程经验值"
+      ],
+      "source": "C:\\Users\\29427\\Desktop\\参赛作品\\work\\atlas4\\pcb\\route\\route.json"
+    },
+    {
+      "id": "TIM-7",
+      "group": "差分",
+      "name": "USB FS 上升时间预算",
+      "formula": "t_r ≤ 0.2 UI",
+      "substitution": "假设 10.0 ns vs 0.2×83.3",
+      "value": 10.0,
+      "unit": "ns",
+      "limit": "≤16.7",
+      "status": "pass",
+      "severity": "soft",
+      "assumptions": [
+        "t_r 未实测；MCU 内部 PHY + 无串阻"
+      ],
+      "source": "datasheet-not-verified"
+    },
+    {
+      "id": "TIM-8",
+      "group": "阻抗",
+      "name": "USB 差分阻抗",
+      "formula": "目标 90 Ω ±10%",
+      "substitution": "未控制",
+      "value": 0,
+      "unit": "Ω",
+      "limit": "85–95",
+      "status": "fail",
+      "severity": "info",
+      "assumptions": [
+        "1.6 mm 两层板未做阻抗控制/叠层设计（C3 gap）"
+      ],
+      "source": "pcb/profile.json"
+    }
+  ],
+  "summary": {
+    "hard_total": 4,
+    "hard_pass": 4,
+    "soft_total": 1,
+    "soft_pass": 1,
+    "info_total": 3,
+    "pass": true,
+    "measured": false,
+    "note": "走线长度来自 route.json；器件参数为手册量级假设，未做 SI/PI 与实测"
+  },
+  "open_items": [
+    "SPI 时序参数（t_launch / t_su / t_h）是手册量级值，未逐页核对 datasheet（A2/C9）",
+    "USB FS 未做阻抗控制与等长绕线；t_r 未实测，只有预算",
+    "无示波器实测：建立/保持裕量最终要用眼图或回环误码验证",
+    "只覆盖 SPI1 与 USB FS；不含 SDIO/以太网/其他外设"
+  ]
+}

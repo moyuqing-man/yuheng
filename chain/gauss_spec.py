@@ -19,8 +19,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path.insert(0, os.path.join(ROOT, ".trae", "skills", "impl-spec", "scripts"))
-sys.path.insert(0, os.path.join(ROOT, ".trae", "skills", "spec-infer", "scripts"))
+sys.path.insert(0, os.path.join(ROOT, "engine", "skills", "impl-spec", "scripts"))
+sys.path.insert(0, os.path.join(ROOT, "engine", "skills", "spec-infer", "scripts"))
 
 from lib_spec import (ensure_dir, load_json, now_iso, save_json, sha256_file,
                       utf8_stdout)  # noqa: E402

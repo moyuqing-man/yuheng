@@ -1,0 +1,762 @@
+{
+  "schema_version": "model.graph@1",
+  "project": {
+    "sku": "bike-hook",
+    "name": "壁挂自行车挂架",
+    "profile": "shelf-rack",
+    "units": "mm",
+    "version": "v1",
+    "description": "用于验证通用打包器的非标结构件示例：一件里同时含板材、薄壁打印件、机加回转体和标准件"
+  },
+  "disciplines": [
+    {
+      "id": "D-safety_factor",
+      "category": "structural",
+      "metric": "安全系数",
+      "metric_key": "safety_factor",
+      "value": 999,
+      "unit": "",
+      "threshold": 1.5,
+      "threshold_op": ">=",
+      "pass": true,
+      "evidence": "lab/fea.json#criteria[safety_factor]",
+      "truth_level": "numerical",
+      "phase": "whole",
+      "status": "confirmed",
+      "note": "来自 lab/fea.json 的等效体有限元/解析结果，非实测"
+    },
+    {
+      "id": "D-max_defl_mm",
+      "category": "structural",
+      "metric": "最大变形",
+      "metric_key": "max_defl_mm",
+      "value": 0.0002,
+      "unit": "mm",
+      "threshold": 9,
+      "threshold_op": "<=",
+      "pass": true,
+      "evidence": "lab/fea.json#criteria[max_defl_mm]",
+      "truth_level": "numerical",
+      "phase": "whole",
+      "status": "confirmed",
+      "note": "来自 lab/fea.json 的等效体有限元/解析结果，非实测"
+    },
+    {
+      "id": "D-first_freq_hz",
+      "category": "stability",
+      "metric": "一阶频率",
+      "metric_key": "first_freq_hz",
+      "value": 17346.974,
+      "unit": "Hz",
+      "threshold": 20,
+      "threshold_op": ">=",
+      "pass": true,
+      "evidence": "lab/fea.json#criteria[first_freq_hz]",
+      "truth_level": "numerical",
+      "phase": "whole",
+      "status": "confirmed",
+      "note": "来自 lab/fea.json 的等效体有限元/解析结果，非实测"
+    },
+    {
+      "id": "D-max_temp_c",
+      "category": "thermal",
+      "metric": "最高温度",
+      "metric_key": "max_temp_c",
+      "value": 40,
+      "unit": "℃",
+      "threshold": 120,
+      "threshold_op": "<=",
+      "pass": true,
+      "evidence": "lab/fea.json#criteria[max_temp_c]",
+      "truth_level": "numerical",
+      "phase": "whole",
+      "status": "confirmed",
+      "note": "来自 lab/fea.json 的等效体有限元/解析结果，非实测"
+    },
+    {
+      "id": "D-mesh_delta_pct",
+      "category": "manufacturing",
+      "metric": "网格偏差",
+      "metric_key": "mesh_delta_pct",
+      "value": 4.7884,
+      "unit": "%",
+      "threshold": 20,
+      "threshold_op": "<=",
+      "pass": true,
+      "evidence": "lab/fea.json#criteria[mesh_delta_pct]",
+      "truth_level": "numerical",
+      "phase": "whole",
+      "status": "confirmed",
+      "note": "来自 lab/fea.json 的等效体有限元/解析结果，非实测"
+    },
+    {
+      "id": "D-buckling_margin",
+      "category": "stability",
+      "metric": "屈曲裕度",
+      "metric_key": "buckling_margin",
+      "value": 999,
+      "unit": "",
+      "threshold": 1.5,
+      "threshold_op": ">=",
+      "pass": true,
+      "evidence": "lab/fea.json#criteria[buckling_margin]",
+      "truth_level": "numerical",
+      "phase": "whole",
+      "status": "confirmed",
+      "note": "来自 lab/fea.json 的等效体有限元/解析结果，非实测"
+    },
+    {
+      "id": "D-fatigue_life_h",
+      "category": "structural",
+      "metric": "疲劳寿命",
+      "metric_key": "fatigue_life_h",
+      "value": 138888888.8889,
+      "unit": "h",
+      "threshold": 1000,
+      "threshold_op": ">=",
+      "pass": true,
+      "evidence": "lab/fea.json#criteria[fatigue_life_h]",
+      "truth_level": "numerical",
+      "phase": "whole",
+      "status": "confirmed",
+      "note": "来自 lab/fea.json 的等效体有限元/解析结果，非实测"
+    }
+  ],
+  "modules": [
+    {
+      "id": "MOD-whole",
+      "name": "壁挂自行车挂架 · 整机形态（L1）",
+      "parent": null,
+      "phase": "whole",
+      "depends_on": [],
+      "status": "inferred",
+      "evidence": "由 asset.json 转换（整机包围盒与资产名称）"
+    },
+    {
+      "id": "MOD-layout",
+      "name": "总布局（L3）",
+      "parent": "MOD-whole",
+      "phase": "layout",
+      "depends_on": [
+        "MOD-whole"
+      ],
+      "status": "inferred",
+      "evidence": "由 asset.json 部位层级转换"
+    },
+    {
+      "id": "MOD-parts",
+      "name": "零件组（L5）",
+      "parent": "MOD-layout",
+      "phase": "module",
+      "depends_on": [
+        "MOD-layout"
+      ],
+      "status": "inferred",
+      "evidence": "asset.json 的全部部位"
+    }
+  ],
+  "parts": [
+    {
+      "id": "W1",
+      "name": "墙板",
+      "role": "结构",
+      "parent": "MOD-parts",
+      "source_parent": null,
+      "geometry_ref": {
+        "glb": "deliverables/bike-hook/bike-hook_assembled.glb"
+      },
+      "bbox": {
+        "min": [
+          -150.0,
+          -100.0,
+          -4.0
+        ],
+        "max": [
+          150.0,
+          100.0,
+          4.0
+        ]
+      },
+      "volume": 480000.0,
+      "mass": 3806.4,
+      "material": "mat_wall_plate",
+      "material_id": "steel304",
+      "process": "machined",
+      "interfaces": [],
+      "status": "inferred",
+      "evidence": "asset.json#parts[W1]（由 asset.json 转换）"
+    },
+    {
+      "id": "A1",
+      "name": "主臂",
+      "role": "结构",
+      "parent": "MOD-parts",
+      "source_parent": "W1",
+      "geometry_ref": {
+        "glb": "deliverables/bike-hook/bike-hook_assembled.glb"
+      },
+      "bbox": {
+        "min": [
+          -225.0,
+          -45.0,
+          -35.0
+        ],
+        "max": [
+          225.0,
+          45.0,
+          35.0
+        ]
+      },
+      "volume": 220000.0,
+      "mass": 222.2,
+      "material": "mat_arm_shell",
+      "material_id": "pa12",
+      "process": "machined",
+      "interfaces": [],
+      "status": "inferred",
+      "evidence": "asset.json#parts[A1]（由 asset.json 转换）"
+    },
+    {
+      "id": "H1",
+      "name": "挂钩",
+      "role": "功能",
+      "parent": "MOD-parts",
+      "source_parent": "A1",
+      "geometry_ref": {
+        "glb": "deliverables/bike-hook/bike-hook_assembled.glb"
+      },
+      "bbox": {
+        "min": [
+          -60.0,
+          -50.0,
+          -30.0
+        ],
+        "max": [
+          60.0,
+          50.0,
+          30.0
+        ]
+      },
+      "volume": 60000.0,
+      "mass": 60.6,
+      "material": "mat_hook_shell",
+      "material_id": "pa12",
+      "process": "print",
+      "interfaces": [],
+      "status": "inferred",
+      "evidence": "asset.json#parts[H1]（由 asset.json 转换）"
+    },
+    {
+      "id": "P1",
+      "name": "橡胶垫",
+      "role": "其他",
+      "parent": "MOD-parts",
+      "source_parent": "W1",
+      "geometry_ref": {
+        "glb": "deliverables/bike-hook/bike-hook_assembled.glb"
+      },
+      "bbox": {
+        "min": [
+          -45.0,
+          -35.0,
+          -3.0
+        ],
+        "max": [
+          45.0,
+          35.0,
+          3.0
+        ]
+      },
+      "volume": 20000.0,
+      "mass": 24.2,
+      "material": "mat_rubber_pad",
+      "material_id": "tpu95",
+      "process": "purchased",
+      "interfaces": [],
+      "status": "inferred",
+      "evidence": "asset.json#parts[P1]（由 asset.json 转换）"
+    },
+    {
+      "id": "F1",
+      "name": "膨胀螺栓 M8",
+      "role": "标准件",
+      "parent": "MOD-parts",
+      "source_parent": "W1",
+      "geometry_ref": {
+        "glb": "deliverables/bike-hook/bike-hook_assembled.glb"
+      },
+      "bbox": {
+        "min": [
+          -6.0,
+          -6.0,
+          -40.0
+        ],
+        "max": [
+          6.0,
+          6.0,
+          40.0
+        ]
+      },
+      "volume": 6000.0,
+      "mass": 47.58,
+      "material": "mat_bolt_steel",
+      "material_id": "steel304",
+      "process": "purchased",
+      "interfaces": [],
+      "status": "inferred",
+      "evidence": "asset.json#parts[F1]（由 asset.json 转换）"
+    },
+    {
+      "id": "S1",
+      "name": "转轴销",
+      "role": "标准件",
+      "parent": "MOD-parts",
+      "source_parent": "A1",
+      "geometry_ref": {
+        "glb": "deliverables/bike-hook/bike-hook_assembled.glb"
+      },
+      "bbox": {
+        "min": [
+          -10.0,
+          -10.0,
+          -70.0
+        ],
+        "max": [
+          10.0,
+          10.0,
+          70.0
+        ]
+      },
+      "volume": 20000.0,
+      "mass": 158.6,
+      "material": "mat_pin_steel",
+      "material_id": "steel304",
+      "process": "purchased",
+      "interfaces": [],
+      "status": "inferred",
+      "evidence": "asset.json#parts[S1]（由 asset.json 转换）"
+    }
+  ],
+  "joints": [
+    {
+      "id": "J-A1",
+      "type": "mounted",
+      "a": {
+        "part": "W1",
+        "feature": "parent_surface"
+      },
+      "b": {
+        "part": "A1",
+        "feature": "mount_surface"
+      },
+      "features": [
+        {
+          "type": "surface_contact",
+          "tol": "未从 asset.json 提取"
+        }
+      ],
+      "fit": {
+        "kind": "gap",
+        "value": 0.0,
+        "unit": "mm"
+      },
+      "preload": null,
+      "fastener_ref": null,
+      "assembly_dir": "由父件到子件",
+      "tool": "",
+      "sequence_hint": 1,
+      "status": "inferred",
+      "evidence": "asset.json#parts[A1].parent=W1（层级推断，非真实接头）",
+      "note": "asset.json 没有接头定义；本连接只表达装配归属，真实接头需在设计中补充"
+    },
+    {
+      "id": "J-H1",
+      "type": "mounted",
+      "a": {
+        "part": "A1",
+        "feature": "parent_surface"
+      },
+      "b": {
+        "part": "H1",
+        "feature": "mount_surface"
+      },
+      "features": [
+        {
+          "type": "surface_contact",
+          "tol": "未从 asset.json 提取"
+        }
+      ],
+      "fit": {
+        "kind": "gap",
+        "value": 0.0,
+        "unit": "mm"
+      },
+      "preload": null,
+      "fastener_ref": null,
+      "assembly_dir": "由父件到子件",
+      "tool": "",
+      "sequence_hint": 2,
+      "status": "inferred",
+      "evidence": "asset.json#parts[H1].parent=A1（层级推断，非真实接头）",
+      "note": "asset.json 没有接头定义；本连接只表达装配归属，真实接头需在设计中补充"
+    },
+    {
+      "id": "J-P1",
+      "type": "mounted",
+      "a": {
+        "part": "W1",
+        "feature": "parent_surface"
+      },
+      "b": {
+        "part": "P1",
+        "feature": "mount_surface"
+      },
+      "features": [
+        {
+          "type": "surface_contact",
+          "tol": "未从 asset.json 提取"
+        }
+      ],
+      "fit": {
+        "kind": "gap",
+        "value": 0.0,
+        "unit": "mm"
+      },
+      "preload": null,
+      "fastener_ref": null,
+      "assembly_dir": "由父件到子件",
+      "tool": "",
+      "sequence_hint": 2,
+      "status": "inferred",
+      "evidence": "asset.json#parts[P1].parent=W1（层级推断，非真实接头）",
+      "note": "asset.json 没有接头定义；本连接只表达装配归属，真实接头需在设计中补充"
+    },
+    {
+      "id": "J-F1",
+      "type": "mounted",
+      "a": {
+        "part": "W1",
+        "feature": "parent_surface"
+      },
+      "b": {
+        "part": "F1",
+        "feature": "mount_surface"
+      },
+      "features": [
+        {
+          "type": "surface_contact",
+          "tol": "未从 asset.json 提取"
+        }
+      ],
+      "fit": {
+        "kind": "gap",
+        "value": 0.0,
+        "unit": "mm"
+      },
+      "preload": null,
+      "fastener_ref": null,
+      "assembly_dir": "由父件到子件",
+      "tool": "",
+      "sequence_hint": 1,
+      "status": "inferred",
+      "evidence": "asset.json#parts[F1].parent=W1（层级推断，非真实接头）",
+      "note": "asset.json 没有接头定义；本连接只表达装配归属，真实接头需在设计中补充"
+    },
+    {
+      "id": "J-S1",
+      "type": "mounted",
+      "a": {
+        "part": "A1",
+        "feature": "parent_surface"
+      },
+      "b": {
+        "part": "S1",
+        "feature": "mount_surface"
+      },
+      "features": [
+        {
+          "type": "surface_contact",
+          "tol": "未从 asset.json 提取"
+        }
+      ],
+      "fit": {
+        "kind": "gap",
+        "value": 0.0,
+        "unit": "mm"
+      },
+      "preload": null,
+      "fastener_ref": null,
+      "assembly_dir": "由父件到子件",
+      "tool": "",
+      "sequence_hint": 2,
+      "status": "inferred",
+      "evidence": "asset.json#parts[S1].parent=A1（层级推断，非真实接头）",
+      "note": "asset.json 没有接头定义；本连接只表达装配归属，真实接头需在设计中补充"
+    }
+  ],
+  "loadcases": [
+    {
+      "id": "LC-static",
+      "type": "static",
+      "params": {
+        "load_dirs": "+x,-x,+y,-y,+z,-z",
+        "load_dir": "+y",
+        "accel_g": 165.6018
+      },
+      "target": {
+        "kind": "assembly",
+        "id": "assembly"
+      },
+      "status": "inferred",
+      "evidence": "lab/env.json + lab/fea.json（由转换器整理）"
+    },
+    {
+      "id": "LC-thermal",
+      "type": "thermal",
+      "params": {
+        "ambient_c": 40,
+        "temp_limit_c": 55,
+        "power_w": 0
+      },
+      "target": {
+        "kind": "assembly",
+        "id": "assembly"
+      },
+      "status": "inferred",
+      "evidence": "lab/env.json + lab/fea.json（由转换器整理）"
+    },
+    {
+      "id": "LC-vibration",
+      "type": "vibration",
+      "params": {
+        "vib_g": 0.5,
+        "vib_hz": 10,
+        "vib_limit_g": 2
+      },
+      "target": {
+        "kind": "assembly",
+        "id": "assembly"
+      },
+      "status": "inferred",
+      "evidence": "lab/env.json + lab/fea.json（由转换器整理）"
+    },
+    {
+      "id": "LC-drop",
+      "type": "drop",
+      "params": {
+        "drop_h_m": 0.3
+      },
+      "target": {
+        "kind": "assembly",
+        "id": "assembly"
+      },
+      "status": "inferred",
+      "evidence": "lab/env.json + lab/fea.json（由转换器整理）"
+    }
+  ],
+  "verifications": [
+    {
+      "id": "V-safety_factor",
+      "target": {
+        "kind": "assembly",
+        "id": "assembly"
+      },
+      "kind": "fea_criterion",
+      "result": {
+        "value": 999,
+        "unit": ""
+      },
+      "criteria": ">= 1.5",
+      "pass": true,
+      "truth_level": "numerical",
+      "assumptions": [
+        "来自 lab/fea.json；等效体/体素 or 壳单元近似，未做实物实测"
+      ],
+      "evidence": "lab/fea.json#criteria[safety_factor]",
+      "status": "confirmed"
+    },
+    {
+      "id": "V-max_defl_mm",
+      "target": {
+        "kind": "assembly",
+        "id": "assembly"
+      },
+      "kind": "fea_criterion",
+      "result": {
+        "value": 0.0002,
+        "unit": "mm"
+      },
+      "criteria": "<= 9 mm",
+      "pass": true,
+      "truth_level": "numerical",
+      "assumptions": [
+        "来自 lab/fea.json；等效体/体素 or 壳单元近似，未做实物实测"
+      ],
+      "evidence": "lab/fea.json#criteria[max_defl_mm]",
+      "status": "confirmed"
+    },
+    {
+      "id": "V-first_freq_hz",
+      "target": {
+        "kind": "assembly",
+        "id": "assembly"
+      },
+      "kind": "fea_criterion",
+      "result": {
+        "value": 17346.974,
+        "unit": "Hz"
+      },
+      "criteria": ">= 20 Hz",
+      "pass": true,
+      "truth_level": "numerical",
+      "assumptions": [
+        "来自 lab/fea.json；等效体/体素 or 壳单元近似，未做实物实测"
+      ],
+      "evidence": "lab/fea.json#criteria[first_freq_hz]",
+      "status": "confirmed"
+    },
+    {
+      "id": "V-max_temp_c",
+      "target": {
+        "kind": "assembly",
+        "id": "assembly"
+      },
+      "kind": "fea_criterion",
+      "result": {
+        "value": 40,
+        "unit": "℃"
+      },
+      "criteria": "<= 120 ℃",
+      "pass": true,
+      "truth_level": "numerical",
+      "assumptions": [
+        "来自 lab/fea.json；等效体/体素 or 壳单元近似，未做实物实测"
+      ],
+      "evidence": "lab/fea.json#criteria[max_temp_c]",
+      "status": "confirmed"
+    },
+    {
+      "id": "V-mesh_delta_pct",
+      "target": {
+        "kind": "assembly",
+        "id": "assembly"
+      },
+      "kind": "fea_criterion",
+      "result": {
+        "value": 4.7884,
+        "unit": "%"
+      },
+      "criteria": "<= 20 %",
+      "pass": true,
+      "truth_level": "numerical",
+      "assumptions": [
+        "来自 lab/fea.json；等效体/体素 or 壳单元近似，未做实物实测"
+      ],
+      "evidence": "lab/fea.json#criteria[mesh_delta_pct]",
+      "status": "confirmed"
+    },
+    {
+      "id": "V-buckling_margin",
+      "target": {
+        "kind": "assembly",
+        "id": "assembly"
+      },
+      "kind": "fea_criterion",
+      "result": {
+        "value": 999,
+        "unit": ""
+      },
+      "criteria": ">= 1.5",
+      "pass": true,
+      "truth_level": "numerical",
+      "assumptions": [
+        "来自 lab/fea.json；等效体/体素 or 壳单元近似，未做实物实测"
+      ],
+      "evidence": "lab/fea.json#criteria[buckling_margin]",
+      "status": "confirmed"
+    },
+    {
+      "id": "V-fatigue_life_h",
+      "target": {
+        "kind": "assembly",
+        "id": "assembly"
+      },
+      "kind": "fea_criterion",
+      "result": {
+        "value": 138888888.8889,
+        "unit": "h"
+      },
+      "criteria": ">= 1000 h",
+      "pass": true,
+      "truth_level": "numerical",
+      "assumptions": [
+        "来自 lab/fea.json；等效体/体素 or 壳单元近似，未做实物实测"
+      ],
+      "evidence": "lab/fea.json#criteria[fatigue_life_h]",
+      "status": "confirmed"
+    }
+  ],
+  "deliverable_items": [
+    {
+      "id": "DLV-W1",
+      "ref": "W1",
+      "package": "B_采购工程件",
+      "qty": 1,
+      "status": "inferred",
+      "evidence": "由 role×material×process×尺寸 路由规则自动判定（PC-07 转换器）"
+    },
+    {
+      "id": "DLV-A1",
+      "ref": "A1",
+      "package": "B_采购工程件",
+      "qty": 1,
+      "status": "inferred",
+      "evidence": "由 role×material×process×尺寸 路由规则自动判定（PC-07 转换器）"
+    },
+    {
+      "id": "DLV-H1",
+      "ref": "H1",
+      "package": "A_3D打印",
+      "qty": 1,
+      "status": "inferred",
+      "evidence": "由 role×material×process×尺寸 路由规则自动判定（PC-07 转换器）"
+    },
+    {
+      "id": "DLV-P1",
+      "ref": "P1",
+      "package": "C_其他件",
+      "qty": 1,
+      "status": "inferred",
+      "evidence": "由 role×material×process×尺寸 路由规则自动判定（PC-07 转换器）",
+      "reason": "橡胶垫 为软质弹性体/泡棉类件：FDM 打印不能成型弹性体，机加成本更高",
+      "alternative": "按图纸尺寸外购橡胶板/泡棉后裁切或激光切割（见 BOM 备注）"
+    },
+    {
+      "id": "DLV-F1",
+      "ref": "F1",
+      "package": "B_采购工程件",
+      "qty": 1,
+      "status": "inferred",
+      "evidence": "由 role×material×process×尺寸 路由规则自动判定（PC-07 转换器）"
+    },
+    {
+      "id": "DLV-S1",
+      "ref": "S1",
+      "package": "B_采购工程件",
+      "qty": 1,
+      "status": "inferred",
+      "evidence": "由 role×material×process×尺寸 路由规则自动判定（PC-07 转换器）"
+    }
+  ],
+  "meta": {
+    "converted_from": "C:\\Users\\29427\\Desktop\\参赛作品\\deliverables\\bike-hook\\asset.json",
+    "converter": "yuheng/asset_to_graph@1",
+    "converted_at": "2026-12-16T04:07:30+08:00",
+    "source_asset": "",
+    "notes": [
+      "scale_units_to_m=0.1（asset 单位 → 米；bbox 已换算为 mm）",
+      "joints 是由 asset.json parent 层级推断的 mounted 连接，不是真实接头几何",
+      "deliverable_items 由启发式路由生成，最终以 pack.rs / 路由表为准"
+    ]
+  }
+}

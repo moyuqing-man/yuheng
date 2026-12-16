@@ -7,7 +7,7 @@
     },
     "meshforge": {
       "command": "python",
-      "args": [".trae/skills/model3d-output/scripts/mcp_server.py"],
+      "args": ["engine/skills/model3d-output/scripts/mcp_server.py"],
       "env": {}
     }
   },

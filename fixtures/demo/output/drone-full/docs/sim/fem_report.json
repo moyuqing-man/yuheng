@@ -1,0 +1,361 @@
+{
+  "schema": "productchain/fem@1",
+  "inputs": {
+    "material": {
+      "value": "6061-T6",
+      "source": "nominal.json 结构件材料"
+    },
+    "E_gpa": {
+      "value": 68.9,
+      "source": "6061-T6 弹性模量"
+    },
+    "nu": {
+      "value": 0.33,
+      "source": "6061-T6 泊松比"
+    },
+    "yield_mpa": {
+      "value": 276.0,
+      "source": "6061-T6 屈服强度（保守取 T6 下限）"
+    },
+    "density": {
+      "value": 2700.0,
+      "source": "铝密度 kg/m³"
+    },
+    "mass_kg": {
+      "value": 1.35,
+      "source": "brief §3 起飞重量上限（最不利）"
+    },
+    "drop_m": {
+      "value": 1.2,
+      "source": "brief §4 1.2 m 自由落体工况"
+    },
+    "stop_mm": {
+      "value": 2.0,
+      "source": "起落架压溃行程 2 mm"
+    },
+    "arm_tip_n": {
+      "value": 50.0,
+      "source": "brief §4 桨端横向冲击 50 N"
+    },
+    "arm_wall_mm": {
+      "value": 1.6,
+      "source": "机臂 21×21 方管壁厚（part_geom tube）"
+    },
+    "sf_min": {
+      "value": 1.5,
+      "source": "无人机结构惯例：静强度安全系数 ≥1.5"
+    },
+    "rotor_1p_hz": {
+      "value": 227.0,
+      "source": "920KV × 14.8 V → 13616 rpm → 1P ≈ 227 Hz"
+    },
+    "beam_elems": {
+      "value": 8,
+      "source": "机臂默认网格（8 单元）"
+    },
+    "beam_convergence": {
+      "value": [
+        2,
+        4,
+        8,
+        16
+      ],
+      "source": "机臂网格收敛性检查的单元数"
+    },
+    "plate_mesh": {
+      "value": [
+        12,
+        6
+      ],
+      "source": "底板默认网格（宽×高 12×6，273 DOF）"
+    },
+    "plate_convergence": {
+      "value": [
+        [
+          4,
+          2
+        ],
+        [
+          6,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          12,
+          6
+        ],
+        [
+          16,
+          8
+        ]
+      ],
+      "source": "底板网格收敛性检查（nx×ny）"
+    }
+  },
+  "impact": {
+    "v_ms": 4.85,
+    "a_ms2": 5886.0,
+    "g": 600.0,
+    "F_n": 7946.0,
+    "p_kpa": 356.6
+  },
+  "arm": {
+    "L_mm": 71.8,
+    "side_mm": 21.0,
+    "wall_mm": 1.6,
+    "I_mm4": 7841.0,
+    "area_mm2": 124.2,
+    "EI_nm2": 540.3,
+    "fe_tip_mm": 0.0114,
+    "cf_tip_mm": 0.0114,
+    "f1_fe_hz": 4358.0,
+    "f1_cf_hz": 4358.0,
+    "f1_err_pct": 0.0,
+    "convergence": [
+      {
+        "elems": 2,
+        "f_hz": 4359.7,
+        "err_pct": 0.0483
+      },
+      {
+        "elems": 4,
+        "f_hz": 4357.7,
+        "err_pct": 0.0033
+      },
+      {
+        "elems": 8,
+        "f_hz": 4357.6,
+        "err_pct": 0.0002
+      },
+      {
+        "elems": 16,
+        "f_hz": 4357.6,
+        "err_pct": 0.0
+      }
+    ]
+  },
+  "plate": {
+    "a_mm": 212.2,
+    "b_mm": 105.0,
+    "t_mm": 4.0,
+    "D_nm": 412.4,
+    "mesh": "12×6",
+    "dof": 273,
+    "w_fe_mm": 1.084,
+    "w_series_mm": 1.073,
+    "w_err_pct": 1.07,
+    "sigma_fe_mpa": 154.3,
+    "sigma_series_mpa": 151.6,
+    "Mx_series": -193.08,
+    "My_series": -404.27,
+    "convergence": [
+      {
+        "mesh": "4×2",
+        "dof": 45,
+        "w_mm": 1.1727,
+        "err_pct": 9.33,
+        "sigma_mpa": 176.1
+      },
+      {
+        "mesh": "6×3",
+        "dof": 84,
+        "w_mm": 1.1155,
+        "err_pct": 3.997,
+        "sigma_mpa": 150.25
+      },
+      {
+        "mesh": "8×4",
+        "dof": 135,
+        "w_mm": 1.0984,
+        "err_pct": 2.402,
+        "sigma_mpa": 157.69
+      },
+      {
+        "mesh": "12×6",
+        "dof": 273,
+        "w_mm": 1.0841,
+        "err_pct": 1.074,
+        "sigma_mpa": 154.28
+      },
+      {
+        "mesh": "16×8",
+        "dof": 459,
+        "w_mm": 1.0791,
+        "err_pct": 0.605,
+        "sigma_mpa": 153.11
+      }
+    ]
+  },
+  "board_mm": [
+    60.0,
+    45.0
+  ],
+  "checks": [
+    {
+      "id": "FEM-1",
+      "group": "FEM",
+      "name": "机臂端部 50 N：FE 挠度 vs 闭式解",
+      "formula": "FE（8 个 Hermite 梁单元）vs δ = PL³/(3EI)",
+      "substitution": "FE 0.0114 mm，闭式 0.0114 mm",
+      "value": 0.0,
+      "unit": "%",
+      "limit": "<= 0.1%（点载节点值应精确）",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "方管截面 21.0×21.0、壁厚 1.6 mm：I=7841 mm⁴、A=124.2 mm²",
+        "Euler-Bernoulli，无剪切变形；端部固支"
+      ],
+      "source": "本模块梁单元 + 闭式解"
+    },
+    {
+      "id": "FEM-2",
+      "group": "FEM",
+      "name": "机臂一阶频率：网格收敛性",
+      "formula": "一致质量 FE，n = 2/4/8/16 单元 vs 闭式 f₁",
+      "substitution": "0.0483% → 0.0033% → 0.0002% → 0.0000%",
+      "value": 0.0,
+      "unit": "%",
+      "limit": "误差单调下降且末级 ≤ 0.5%",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "梁单元节点挠度对点载本身就是精确的，所以收敛性用特征值检验而不是静力位移",
+        "一致质量矩阵（非集中质量）"
+      ],
+      "source": "本模块模态 + 闭式解"
+    },
+    {
+      "id": "FEM-3",
+      "group": "FEM",
+      "name": "机臂一阶弯曲频率：FE vs 闭式",
+      "formula": "一致质量 FE（16 单元）vs f₁ = 1.8751²/2π·√(EI/ρAL⁴)",
+      "substitution": "FE 4357.6 Hz，闭式 4357.6 Hz",
+      "value": 0.0,
+      "unit": "%",
+      "limit": "<= 2%",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "一致质量矩阵（非集中质量）",
+        "不含电机/桨附加质量与螺栓柔度（会降低实机频率）"
+      ],
+      "source": "本模块模态 + 闭式解"
+    },
+    {
+      "id": "FEM-4",
+      "group": "FEM",
+      "name": "底板中心挠度：FE vs 级数解",
+      "formula": "12 DOF 板单元（8×4）vs Navier 级数（同一工况）",
+      "substitution": "FE 1.084 mm，级数 1.073 mm",
+      "value": 1.07,
+      "unit": "%",
+      "limit": "<= 5%",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "四边简支：w=0，转角自由（弱形式自动满足 M_n=0）",
+        "非协调矩形板单元，网格加密后收敛",
+        "未建模 16 颗螺钉的局部约束与孔"
+      ],
+      "source": "本模块板单元 + Navier 级数"
+    },
+    {
+      "id": "FEM-5",
+      "group": "FEM",
+      "name": "底板最大弯曲应力（FE）",
+      "formula": "σ = 6·max(|Mx|,|My|)/t²，取高斯点最大值",
+      "substitution": "σ=154.3 MPa（级数解参照 151.6 MPa）",
+      "value": 154.3,
+      "unit": "MPa",
+      "limit": "<= 184 MPa（屈服 276 / SF 1.5）",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "坠落折成一次等效静载（600g），忽略回弹与塑性耗散",
+        "应力取单元高斯点最大值，孔边应力集中不在网格内（另见 FEA-5 的 Kt 估算）"
+      ],
+      "source": "本模块板单元"
+    },
+    {
+      "id": "FEM-6",
+      "group": "FEM",
+      "name": "底板中心挠度（FE）vs 板厚一半",
+      "formula": "w_max ≤ t/2（刚度判据）",
+      "substitution": "1.084 mm ≤ 2.0 mm",
+      "value": 1.084,
+      "unit": "mm",
+      "limit": "<= 2.0 mm",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "刚度判据来自桨盘/电池仓间隙，不是强度失效",
+        "FE 模型未含加强筋"
+      ],
+      "source": "本模块板单元"
+    },
+    {
+      "id": "FEM-7",
+      "group": "FEM",
+      "name": "底板网格收敛性",
+      "formula": "中心挠度误差 vs 级数解，网格 4×2 → 12×6",
+      "substitution": "9.33% → 4.00% → 2.40% → 1.07% → 0.60%",
+      "value": 0.6,
+      "unit": "%",
+      "limit": "误差随加密下降，末级 ≤ 3%",
+      "status": "pass",
+      "severity": "soft",
+      "assumptions": [
+        "非协调板单元收敛但非单调严格（允许 20% 波动）",
+        "末级 12×6 为报告采用网格"
+      ],
+      "source": "本模块板单元 + Navier 级数"
+    },
+    {
+      "id": "FEM-8",
+      "group": "FEM",
+      "name": "模型适用性",
+      "formula": "—",
+      "substitution": "二维有限元：2 节点 Hermite 梁单元 + 4 节点 12 自由度矩形板单元；无三维实体网格、无接触、无塑性、无疲劳、无剪切修正；孔与圆角不进网格",
+      "value": 1,
+      "unit": "bool",
+      "limit": "—",
+      "status": "info",
+      "severity": "info",
+      "assumptions": [
+        "用于量级与整改方向，不能替代跌落试验与应变实测"
+      ],
+      "source": "本模块"
+    },
+    {
+      "id": "FEM-9",
+      "group": "FEM",
+      "name": "机臂一阶频率 / 旋翼 1P",
+      "formula": "f₁_FE / 1P（1P = 227 Hz）",
+      "substitution": "4358 Hz / 227 Hz",
+      "value": 19.2,
+      "unit": "×",
+      "limit": ">= 2×",
+      "status": "pass",
+      "severity": "soft",
+      "assumptions": [
+        "一阶弯曲单模态",
+        "未做整机模态与桨-臂耦合"
+      ],
+      "source": "本模块模态"
+    }
+  ],
+  "summary": {
+    "hard_total": 6,
+    "hard_pass": 6,
+    "soft_total": 2,
+    "soft_pass": 2,
+    "info_total": 1,
+    "pass": true,
+    "measured": false,
+    "note": "二维有限元（梁 + 板单元），非三维实体网格；未做试验"
+  }
+}

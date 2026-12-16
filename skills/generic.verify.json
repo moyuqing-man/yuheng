@@ -1,9 +1,16 @@
 {
-  "schema": "tuzhu/skill@1",
+  "schema": "yuheng/skill@1",
   "id": "generic.verify",
   "name": "交付体检",
   "version": "0.1.1",
   "domain": "generic",
+  "weight": 0,
+  "kind": "workflow",
+  "source": "builtin",
+  "author": "workspace",
+  "direction": "generic.verify",
+  "domains": ["generic"],
+  "risk": { "writes": false, "executes": false, "needs_confirm": false },
   "summary": "把门禁、违规项、审计记录一次拿齐，只看没过的",
   "when": "用户问「能不能交 / 还差什么 / 过了几道门」时",
   "inputs": [

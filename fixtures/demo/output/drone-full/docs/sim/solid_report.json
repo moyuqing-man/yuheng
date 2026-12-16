@@ -1,0 +1,217 @@
+{
+  "schema": "productchain/solid@1",
+  "material": {
+    "name": "6061-T6",
+    "E_mpa": 68900.0,
+    "nu": 0.33,
+    "rho": 2700.0,
+    "yield_mpa": 276.0
+  },
+  "self_check": {
+    "tip_def_mm": 0.00595,
+    "beam_mm": 0.00617,
+    "error_pct": 3.691,
+    "cg_iters": 142
+  },
+  "arm": {
+    "def_mm": 0.01675,
+    "beam_mm": 0.01358,
+    "euler_mm": 0.01151,
+    "shear_mm": 0.00207,
+    "sigma_mpa": 4.96,
+    "sf": 55.62,
+    "convergence_pct": 2.57,
+    "elements": 4608,
+    "dofs": 21600,
+    "cg_iters": 1052
+  },
+  "plate": {
+    "drop": {
+      "v_m_s": 4.852215988597375,
+      "a_m_s2": 5886.0,
+      "g": 600.0,
+      "F_n": 7946.1,
+      "p_mpa": 0.35696765498652294
+    },
+    "w_drop_mm": 0.8241,
+    "sigma_drop_mpa": 50.24,
+    "sf_drop": 5.49,
+    "w_hover_mm": 0.00275,
+    "sigma_hover_mpa": 0.17,
+    "sf_hover": 1647.96,
+    "elements": 2756,
+    "dofs": 13122,
+    "cg_iters": 1443
+  },
+  "checks": [
+    {
+      "id": "SOLID-1",
+      "group": "自检",
+      "name": "实体悬臂梁 vs 梁理论",
+      "formula": "δ = PL³/3EI + PL/(GA/1.2)",
+      "substitution": "FE 0.0059 mm vs 理论 0.0062 mm",
+      "value": 3.69,
+      "unit": "%",
+      "limit": "≤ 5%",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "六面体线弹性，无剪切锁死处理",
+        "网格 72/3=24 段"
+      ],
+      "source": "sim_solid 自检"
+    },
+    {
+      "id": "SOLID-2",
+      "group": "机臂",
+      "name": "三维实体挠度 vs Timoshenko 梁",
+      "formula": "δ = FL³/3EI + FL/(GA_s)",
+      "substitution": "FE 0.01675 mm vs 梁 0.01358 mm（Euler 0.01151 + 剪切 0.00207）",
+      "value": 23.28,
+      "unit": "%",
+      "limit": "≤ 30%",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "L/h≈3.4，Euler-Bernoulli 会低估剪切变形",
+        "FE 外 20.8/内 17.6 近似 21×21×1.6；A_s=2·t·a"
+      ],
+      "source": "sim_solid 机臂"
+    },
+    {
+      "id": "SOLID-3",
+      "group": "机臂",
+      "name": "网格收敛（16 段 vs 24 段）",
+      "formula": "|δ16 − δ24|/δ24",
+      "substitution": "0.01631 vs 0.01675 mm",
+      "value": 2.57,
+      "unit": "%",
+      "limit": "≤ 5%",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "只做长度方向两档",
+        "截面网格不变"
+      ],
+      "source": "sim_solid 收敛"
+    },
+    {
+      "id": "SOLID-4",
+      "group": "机臂",
+      "name": "桨端 50 N 冲击强度",
+      "formula": "σ_vm,max vs σy/SF",
+      "substitution": "σ=5.0 MPa, SF=55.62",
+      "value": 55.62,
+      "unit": "—",
+      "limit": "≥ 1.5",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "线弹性，未计应力集中与缺口",
+        "载荷是静力等效"
+      ],
+      "source": "sim_solid 机臂"
+    },
+    {
+      "id": "SOLID-5",
+      "group": "机体板",
+      "name": "1.2 m 跌落等效静载应力",
+      "formula": "p = m·a/A，a = gh/s",
+      "substitution": "a=5886 m/s² (600g), p=0.357 MPa, σ=50.2 MPa",
+      "value": 5.49,
+      "unit": "—",
+      "limit": "≥ 1.5",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "四边简支理想化，实际是四角与机臂连接",
+        "无接触/塑性"
+      ],
+      "source": "sim_solid 机体板"
+    },
+    {
+      "id": "SOLID-6",
+      "group": "机体板",
+      "name": "跌落最大挠度",
+      "formula": "w_max（FE）",
+      "substitution": "0.824 mm（二维 FEM 参考 1.084 mm）",
+      "value": 0.824,
+      "unit": "mm",
+      "limit": "≤ 2.0 mm",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "四边简支",
+        "厚度方向 2 层单元"
+      ],
+      "source": "sim_solid 机体板"
+    },
+    {
+      "id": "SOLID-7",
+      "group": "机体板",
+      "name": "悬停推力（T/W=2）强度",
+      "formula": "p = 2mg/A",
+      "substitution": "p=1.190 kPa, σ=0.2 MPa",
+      "value": 1647.96,
+      "unit": "—",
+      "limit": "≥ 1.5",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "推力均布到板面，实际经 4 个机臂集中",
+        "T/W=2"
+      ],
+      "source": "sim_solid 机体板"
+    },
+    {
+      "id": "SOLID-8",
+      "group": "机体板",
+      "name": "三维 FE vs 二维 FEM 挠度",
+      "formula": "|w3D − w2D|/w2D",
+      "substitution": "0.824 mm vs 1.084 mm",
+      "value": 23.97,
+      "unit": "%",
+      "limit": "≤ 25%",
+      "status": "pass",
+      "severity": "soft",
+      "assumptions": [
+        "二维 Kirchhoff 板与三维实体不是同一模型",
+        "网格/边界不同"
+      ],
+      "source": "sim_fem 对照"
+    },
+    {
+      "id": "SOLID-9",
+      "group": "网格",
+      "name": "规模与求解",
+      "formula": "—",
+      "substitution": "板 2756 单元/13122 DOF（CG 1443 步）；机臂 4608 单元/21600 DOF（CG 1052 步）；自检 1008 单元（CG 142 步）",
+      "value": 7364,
+      "unit": "单元",
+      "limit": "—",
+      "status": "info",
+      "severity": "info",
+      "assumptions": [
+        "Jacobi 预处理 CG",
+        "COO + bincount 矩阵向量乘，零依赖"
+      ],
+      "source": "sim_solid 求解器"
+    }
+  ],
+  "summary": {
+    "hard_total": 7,
+    "hard_pass": 7,
+    "soft_total": 1,
+    "soft_pass": 1,
+    "info_total": 1,
+    "pass": true,
+    "measured": false,
+    "note": "三维实体线弹性 FE（Hex8）；非商业 FE，无接触/塑性/疲劳"
+  },
+  "open_items": [
+    "线弹性小变形，无接触、塑性、疲劳与几何非线性",
+    "孔/圆角/螺纹不进网格；方管用 20.8/17.6 规则网格近似 21/17.8",
+    "跌落是能量法等效静载，不是显式动力学；未做跌落试验",
+    "边界是四边简支/根部全约束的理想化，实际连接刚度未测"
+  ]
+}

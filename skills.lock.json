@@ -1,0 +1,121 @@
+{
+  "schema": "yuheng/skills.lock@1",
+  "generated_at": "2026-12-16",
+  "aliases": {
+    "opinion.card": "core.advise"
+  },
+  "skills": [
+    {
+      "id": "assistant.proactive",
+      "version": "0.1.0",
+      "path": "skills/assistant.proactive.json",
+      "sha256": "ca555ca0ab644ba39f589195367b6ade82e620b33723b83acce17bd0119a30cb",
+      "weight": 0,
+      "source": "builtin",
+      "builtin": true,
+      "aliases": []
+    },
+    {
+      "id": "core.advise",
+      "version": "0.2.0",
+      "path": "skills/core.advise.json",
+      "sha256": "70db906a6aa71fb5b233f9a7cbe3d8bd412b65f32ca9316a451f98d128788d41",
+      "weight": 0,
+      "source": "builtin",
+      "builtin": true,
+      "aliases": [
+        "opinion.card"
+      ]
+    },
+    {
+      "id": "core.dispatch",
+      "version": "0.1.0",
+      "path": "skills/core.dispatch.json",
+      "sha256": "369137a3fa8adb3c5d43dd6b42364b2db4d650255d7644d52f8e6004cd5fc851",
+      "weight": 0,
+      "source": "builtin",
+      "builtin": true,
+      "aliases": []
+    },
+    {
+      "id": "core.think_ahead",
+      "version": "0.1.0",
+      "path": "skills/core.think_ahead.json",
+      "sha256": "528cc6c4ddc3aeb1862d4d95672f16ee8fb69b9665031199abce6d9fb04ecd90",
+      "weight": 0,
+      "source": "builtin",
+      "builtin": true,
+      "aliases": []
+    },
+    {
+      "id": "design.whole_first",
+      "version": "0.1.0",
+      "path": "skills/design.whole-first.json",
+      "sha256": "6d822a859bf7f4e349fd9de0896dd075d6fc5e0bc39e7c4306557b804360242b",
+      "weight": 0,
+      "source": "builtin",
+      "builtin": true,
+      "aliases": []
+    },
+    {
+      "id": "doc.plain",
+      "version": "0.1.0",
+      "path": "skills/doc.plain.json",
+      "sha256": "e60dd8d9410b3af7343617d84c5ebdefbef2f5d9eb91df455ddb41e39fd0abc7",
+      "weight": 0,
+      "source": "builtin",
+      "builtin": true,
+      "aliases": []
+    },
+    {
+      "id": "generic.build",
+      "version": "0.1.0",
+      "path": "skills/generic.build.json",
+      "sha256": "a418eb729777147841b4da123bce7d7dbba3602e86c39aa00a9614a0721829af",
+      "weight": 0,
+      "source": "builtin",
+      "builtin": true,
+      "aliases": []
+    },
+    {
+      "id": "generic.intake",
+      "version": "0.1.0",
+      "path": "skills/generic.intake.json",
+      "sha256": "217fe53785c466be1672a03ca825820b046099cf00b02436a267d295dcf0e8b0",
+      "weight": 0,
+      "source": "builtin",
+      "builtin": true,
+      "aliases": []
+    },
+    {
+      "id": "generic.verify",
+      "version": "0.1.1",
+      "path": "skills/generic.verify.json",
+      "sha256": "604d4c5a898df8ae20985e60345e40b14cee43a9d07efb9f7a44301afed8c19b",
+      "weight": 0,
+      "source": "builtin",
+      "builtin": true,
+      "aliases": []
+    },
+    {
+      "id": "guard.plan",
+      "version": "0.1.0",
+      "path": "skills/guard.plan.json",
+      "sha256": "f08864e03117395d77ae50ca3bc508fa74841be330edc1fefdcdc31d814d73c8",
+      "weight": 0,
+      "source": "builtin",
+      "builtin": true,
+      "aliases": []
+    },
+    {
+      "id": "physics.verify",
+      "version": "0.1.0",
+      "path": "skills/physics.verify.json",
+      "sha256": "d796db3c0d8ac30ba8df71d38f32a3429f83e4ffa8882bd121ec5a77a630846d",
+      "weight": 0,
+      "source": "builtin",
+      "builtin": true,
+      "aliases": []
+    }
+  ]
+}

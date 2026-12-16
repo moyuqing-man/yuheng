@@ -1,6 +1,6 @@
 """Gauss-9 整机 3D 渲染（Blender 5.x 无界面）。
 
-数据来源：deliverables/gauss/gauss_assembled.glb（由图注平台资产生成器从名义 STL 合成）
+数据来源：deliverables/gauss/gauss_assembled.glb（由玉衡平台资产生成器从名义 STL 合成）
 只做三件事：摆灯、摆机位、给材质一点金属/包胶区分；不改几何。
 
 注意两处坑（都在这里处理掉）：

@@ -1,0 +1,66 @@
+{
+  "schema": "yuheng/chain_deps@1",
+  "note": "产物依赖图（PC-37）：inputs 为上游节点；改任一上游 → 反向可达的下游全部标 stale/impacted，未受影响节点走缓存不重算。占位符：{run} {spec} {package} {asset}",
+  "nodes": [
+    {
+      "id": "spec", "label": "方案树 spec", "inputs": [],
+      "outputs": ["{spec}/spec.v1.json", "{run}/spec.draft.json"],
+      "cmd": "spec-infer/impl-spec：重出 spec 并过 schema/版本锁/G8 整体先行"
+    },
+    {
+      "id": "split", "label": "拆解 parts_split", "inputs": ["spec"],
+      "outputs": ["{run}/split/parts_split.json"],
+      "cmd": "engine/skills/product-chain/scripts/split_parts.py"
+    },
+    {
+      "id": "nominal", "label": "名义尺寸 nominal", "inputs": ["spec", "split"],
+      "outputs": ["{run}/parts/nominal.json", "{run}/nominal/nominal.json"],
+      "cmd": "engine/skills/product-chain/scripts/eng_parts.py / nominal_gate"
+    },
+    {
+      "id": "print", "label": "可打印外壳 print_report", "inputs": ["spec", "split"],
+      "outputs": ["{run}/print/print_report.json", "{package}/docs/PRINT.md"],
+      "cmd": "engine/skills/product-chain/scripts/print_shell.py"
+    },
+    {
+      "id": "pcb", "label": "PCB 打样与网表", "inputs": ["spec"],
+      "outputs": ["{run}/pcb/pcb_build.json", "{package}/pcb/fab-package.zip"],
+      "cmd": "engine/skills/product-chain/scripts/pcb_build.py"
+    },
+    {
+      "id": "sim", "label": "域仿真 sim_report", "inputs": ["split", "pcb"],
+      "outputs": ["{run}/sim/sim_gauss_report.json", "{run}/sim/SIMULATION.md"],
+      "cmd": "sim_domain.run + chain/gauss_spec.py 对应域仿真"
+    },
+    {
+      "id": "fai", "label": "首件检验模板 FAI", "inputs": ["nominal", "pcb"],
+      "outputs": ["{package}/test/fai_template.csv", "{package}/test/fai.json"],
+      "cmd": "engine/skills/product-chain/scripts/fai_build.py"
+    },
+    {
+      "id": "bom", "label": "BOM 与成本", "inputs": ["split", "spec"],
+      "outputs": ["{package}/docs/BOM.csv"],
+      "cmd": "engine/skills/product-chain/scripts/bom_build.py"
+    },
+    {
+      "id": "model_graph", "label": "Model Graph 与图文档", "inputs": ["spec", "split", "bom"],
+      "outputs": ["{run}/model.graph.json", "{package}/docs/MODEL_GRAPH.md"],
+      "cmd": "chain/chain_graph_build.py + chain/graph_docs_build.py"
+    },
+    {
+      "id": "tutorial", "label": "装配教学 TUTORIAL", "inputs": ["split", "bom", "sim"],
+      "outputs": ["{package}/docs/TUTORIAL.md"],
+      "cmd": "教程渲染（产品自带 docs override 或 tutorial_build.py）"
+    },
+    {
+      "id": "docs", "label": "文档包 docs", "inputs": ["spec", "split", "nominal", "print", "pcb", "sim", "fai", "bom", "model_graph", "tutorial"],
+      "outputs": ["{package}/docs/SIMULATION.md", "{package}/docs/SIM_GAUSS.md"],
+      "cmd": "engine/skills/product-chain/scripts/docs_build.py"
+    },
+    {
+      "id": "package", "label": "交付包 manifest（G12/G13）", "inputs": ["docs", "bom", "model_graph", "tutorial", "fai", "print"],
+      "outputs": ["{package}/MANIFEST.json", "{package}/models"],
+      "cmd": "chain/run（G8–G13）；打包 asset.pack"
+    }
+  ]
+}

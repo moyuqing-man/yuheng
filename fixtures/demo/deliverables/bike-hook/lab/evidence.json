@@ -1,0 +1,78 @@
+{
+  "asset": "bike-hook",
+  "solver": "yuheng.env/1",
+  "pass": true,
+  "checked": 4,
+  "total": 4,
+  "missing": [],
+  "items": [
+    {
+      "key": "spec",
+      "label": "实验分支树",
+      "present": true,
+      "pass": true,
+      "file": "deliverables/bike-hook/spec/lab.json",
+      "detail": {
+        "history_attempts": 2,
+        "spec_version": "v1"
+      }
+    },
+    {
+      "key": "fea",
+      "label": "连续体（应力/模态/热）",
+      "present": true,
+      "pass": true,
+      "file": "deliverables/bike-hook/lab/fea.json",
+      "detail": {
+        "max_stress_mpa": 0.078,
+        "safety_factor": 999,
+        "max_defl_mm": 0.0002,
+        "first_freq_hz": 17346.974,
+        "buckling_margin": 999,
+        "fatigue_life_h": 138888888.8889
+      }
+    },
+    {
+      "key": "rework",
+      "label": "自动返工收敛",
+      "present": true,
+      "pass": true,
+      "file": "deliverables/bike-hook/lab/rework.json",
+      "detail": {
+        "final_material": "aluminum6061",
+        "final_wall_cells": 0,
+        "final_mass_kg": 2.2807,
+        "mass_budget_kg": 2.6114,
+        "attempts": 2
+      }
+    },
+    {
+      "key": "mix",
+      "label": "混合环境（风/雨/水/热/振动）",
+      "present": true,
+      "pass": true,
+      "file": "deliverables/bike-hook/lab/mix.json",
+      "detail": {
+        "profile_name": "货架 / 承力支架 / 安装梁",
+        "safety_factor": 999,
+        "max_temp_c": 40,
+        "vib_ampl_g": 0.5,
+        "buoyancy_ratio": 0,
+        "fatigue_life_h": 1000000000
+      }
+    }
+  ],
+  "attach": {
+    "spec": "pass",
+    "fea": "pass",
+    "rework": "pass",
+    "mix": "pass",
+    "profile": "shelf-rack",
+    "safety_factor": 999,
+    "mix_safety_factor": 999,
+    "verdict": "",
+    "experiment_pass": null,
+    "experiment_at": 0
+  },
+  "verdict": "证据链完整：分支树、有限元、返工、混合环境全部合格"
+}

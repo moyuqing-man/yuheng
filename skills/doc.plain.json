@@ -1,9 +1,16 @@
 {
-  "schema": "tuzhu/skill@1",
+  "schema": "yuheng/skill@1",
   "id": "doc.plain",
   "name": "术语白话化",
   "version": "0.1.0",
   "domain": "doc",
+  "weight": 0,
+  "kind": "workflow",
+  "source": "builtin",
+  "author": "workspace",
+  "direction": "doc.plain",
+  "domains": ["doc"],
+  "risk": { "writes": true, "executes": true, "needs_confirm": true },
   "summary": "把专业名词与判据翻成大白话：查一个词、给文档里每个术语首次出现补「（白话：…）」、把超限判据翻成「哪里超了 → 怎么改」。词表在 config/glossary.json。",
   "when": "用户说「看不懂 / 什么意思 / 说人话」；或要出面向非工程读者的说明书、教学页、答辩材料。",
   "inputs": [
@@ -26,7 +33,7 @@
       "desc": "查词 / 注解文档 / 翻译判据，产物落 runs/plain/"
     }
   ],
-  "expects": [],
+  "expects": ["runs/plain"],
   "gates": [],
   "hint": "看 stdout 的 human 一句话转述给用户；白话稿在 runs/plain/<名字>.白话.md，判据表在 runs/plain/判据白话.md。词表里没有的词会被点名，先补 config/glossary.json 再翻。"
 }

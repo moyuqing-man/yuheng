@@ -14,7 +14,7 @@
     {
       "id": "lineart_env",
       "name": "线稿链环境记录",
-      "script": ".trae/skills/lineart-output/scripts/env_check.py",
+      "script": "engine/skills/lineart-output/scripts/env_check.py",
       "args": ["--model-name", "DeepSeek-V4.1-Flash", "--declare-video", "no",
                "--declare-image", "yes", "--out", "runs/drone/env.json"],
       "artifacts": ["runs/drone/env.json"]
@@ -22,7 +22,7 @@
     {
       "id": "annotate",
       "name": "三级拆解标注（读 annotations.json）",
-      "script": ".trae/skills/lineart-output/scripts/annotate.py",
+      "script": "engine/skills/lineart-output/scripts/annotate.py",
       "args": ["--original", "runs/drone/lineart/01_original_subject.png",
                "--lineart", "runs/drone/lineart/02c_lineart_abstract.png",
                "--annotations", "runs/drone/annotations.json",
@@ -35,7 +35,7 @@
     {
       "id": "color",
       "name": "色彩分析",
-      "script": ".trae/skills/lineart-output/scripts/color_analyze.py",
+      "script": "engine/skills/lineart-output/scripts/color_analyze.py",
       "args": ["--image", "runs/drone/lineart/01_original_subject.png",
                "--lineart", "runs/drone/lineart/02c_lineart_abstract.png",
                "--annotations", "runs/drone/annotations.json",
@@ -46,7 +46,7 @@
     {
       "id": "geometry",
       "name": "几何拆解",
-      "script": ".trae/skills/lineart-output/scripts/geometry.py",
+      "script": "engine/skills/lineart-output/scripts/geometry.py",
       "args": ["--lineart", "runs/drone/lineart/02c_lineart_abstract.png",
                "--annotations", "runs/drone/annotations.json",
                "--out", "runs/drone/geometry"],
@@ -56,7 +56,7 @@
     {
       "id": "verification_check",
       "name": "查证记录校验",
-      "script": ".trae/skills/lineart-output/scripts/check_verification.py",
+      "script": "engine/skills/lineart-output/scripts/check_verification.py",
       "args": ["--file", "runs/drone/verification.json",
                "--out", "runs/drone/verification_check.json"],
       "requires": ["runs/drone/verification.json"],
@@ -65,7 +65,7 @@
     {
       "id": "verify_consistency",
       "name": "一致性校验",
-      "script": ".trae/skills/lineart-output/scripts/verify_consistency.py",
+      "script": "engine/skills/lineart-output/scripts/verify_consistency.py",
       "args": ["--original", "runs/drone/lineart/01_original_subject.png",
                "--lineart", "runs/drone/lineart/02_lineart.png",
                "--abstract", "runs/drone/lineart/02c_lineart_abstract.png",
@@ -79,21 +79,21 @@
     {
       "id": "mobile",
       "name": "手机竖版重排",
-      "script": ".trae/skills/lineart-output/scripts/mobile_layout.py",
+      "script": "engine/skills/lineart-output/scripts/mobile_layout.py",
       "args": ["--run-dir", "runs/drone", "--out", "runs/drone/mobile"],
       "artifacts": ["runs/drone/mobile/03b_mobile_p1.png"]
     },
     {
       "id": "package",
       "name": "线稿交付打包",
-      "script": ".trae/skills/lineart-output/scripts/package_output.py",
+      "script": "engine/skills/lineart-output/scripts/package_output.py",
       "args": ["--run-dir", "runs/drone", "--out", "output/drone"],
       "artifacts": ["output/drone/manifest.json"]
     },
     {
       "id": "model3d",
       "name": "3D 资产（建模/UV/烘焙/自检/导出）",
-      "script": ".trae/skills/model3d-output/scripts/mf.py",
+      "script": "engine/skills/model3d-output/scripts/mf.py",
       "args": ["pipeline", "--run", "runs/drone", "--out", "deliverables/drone3d",
                "--size", "640", "--fit", "auto"],
       "artifacts": ["deliverables/drone3d/selfcheck.json",
@@ -112,7 +112,7 @@
     {
       "id": "product",
       "name": "产品落地 G8–G13",
-      "script": ".trae/skills/product-chain/scripts/chain.py",
+      "script": "engine/skills/product-chain/scripts/chain.py",
       "args": ["--project", "deliverables/drone-chain/project.json",
                "--image", "runs/drone/00_selected_frame.jpg",
                "--brief", "work/atlas4/brief.md",

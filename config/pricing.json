@@ -1,0 +1,55 @@
+{
+  "schema": "yuheng/pricing@1",
+  "currency": "CNY",
+  "updated_at": "2026-12-16",
+  "disclaimer": "全部价格为参考估价（quote_status=estimated），未向供应商询价，不含税/运费/加工损耗/失败废料，不作为报价或采购承诺；下单前须逐项询价并回填 supplier/sku/unit_price/quote_status=quoted/price_updated_at/url。",
+  "note": "pack.rs 读取本表做参考估价；逐件真实询价写到 deliverables/<asset>/bom_prices.json（键为部件 id），覆盖估算并置 quote_status=quoted。",
+  "filament_per_kg": {
+    "pa12": 320,
+    "abs": 110,
+    "petg": 120,
+    "tpu95": 260,
+    "默认": 150
+  },
+  "print_hour_cny": 6.0,
+  "standard_default": 1.0,
+  "standard_rules": [
+    { "match": "膨胀螺栓", "price": 2.5 },
+    { "match": "螺栓", "price": 0.8 },
+    { "match": "螺钉", "price": 0.4 },
+    { "match": "螺母", "price": 0.3 },
+    { "match": "销", "price": 2.0 },
+    { "match": "卡扣", "price": 1.0 },
+    { "match": "密封", "price": 4.0 },
+    { "match": "胶", "price": 6.0 },
+    { "match": "泡棉", "price": 3.0 },
+    { "match": "橡胶", "price": 3.0 },
+    { "match": "轴承", "price": 6.0 },
+    { "match": "弹簧", "price": 1.5 }
+  ],
+  "cnc_default_cm3": 0.8,
+  "cnc_floor_cny": 35.0,
+  "cnc_rules": [
+    { "match": "不锈钢", "price": 1.0 },
+    { "match": "钢", "price": 0.9 },
+    { "match": "铝", "price": 0.7 },
+    { "match": "碳纤", "price": 1.5 },
+    { "match": "钛", "price": 2.2 }
+  ],
+  "outsourced_default": 100.0,
+  "outsourced_rules": [
+    { "match": "瞄具", "price": 180.0 },
+    { "match": "显示", "price": 45.0 },
+    { "match": "屏", "price": 45.0 },
+    { "match": "电池", "price": 280.0 },
+    { "match": "igbt", "price": 60.0 },
+    { "match": "电容", "price": 18.0 },
+    { "match": "电机", "price": 35.0 },
+    { "match": "相机", "price": 120.0 },
+    { "match": "镜头", "price": 120.0 },
+    { "match": "风扇", "price": 20.0 },
+    { "match": "传感器", "price": 30.0 },
+    { "match": "模块", "price": 60.0 }
+  ],
+  "pcb_sample_cny": 120.0
+}

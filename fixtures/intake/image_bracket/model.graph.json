@@ -1,0 +1,665 @@
+{
+  "schema_version": "model.graph@1",
+  "project": {
+    "sku": "ref-bracket",
+    "name": "壁挂支架（参考图引导）",
+    "profile": "bracket",
+    "units": "mm",
+    "version": "v1",
+    "description": "参考图：reference_bracket.png；提示：壁挂支架参考图；单图引导参数化建模",
+    "truth_level": "closed_form"
+  },
+  "disciplines": [
+    {
+      "id": "D-structural",
+      "category": "structural",
+      "metric": "整机承载安全系数",
+      "metric_key": "safety_factor",
+      "value": 3.2,
+      "unit": "",
+      "threshold": 2.5,
+      "threshold_op": ">=",
+      "pass": true,
+      "evidence": "intake 模板初算：悬臂梁 M=F·L，SF=Sy/σ（设计值，需 FEA 复核）",
+      "truth_level": "closed_form",
+      "phase": "whole",
+      "status": "designed"
+    },
+    {
+      "id": "D-stability",
+      "category": "stability",
+      "metric": "挂臂一阶频率",
+      "metric_key": "first_freq_hz",
+      "value": 48.0,
+      "unit": "Hz",
+      "threshold": 20.0,
+      "threshold_op": ">=",
+      "pass": true,
+      "evidence": "intake 模板初算：悬臂梁一阶频率（设计值）",
+      "truth_level": "closed_form",
+      "phase": "whole",
+      "status": "designed"
+    },
+    {
+      "id": "D-safety",
+      "category": "safety",
+      "metric": "墙体锚固抗拔容量",
+      "metric_key": "anchor_capacity_n",
+      "value": 4800.0,
+      "unit": "N",
+      "threshold": 294.4,
+      "threshold_op": ">=",
+      "pass": true,
+      "evidence": "intake 模板：2×M8 膨胀螺栓按 2400 N/颗，设计载荷 147.2 N 取 2× 裕度",
+      "truth_level": "closed_form",
+      "phase": "whole",
+      "status": "designed"
+    }
+  ],
+  "modules": [
+    {
+      "id": "MOD-whole",
+      "name": "整机形态（L1）",
+      "parent": null,
+      "phase": "whole",
+      "depends_on": [],
+      "status": "designed",
+      "evidence": "intake L1 整体形态"
+    },
+    {
+      "id": "MOD-layout",
+      "name": "总布局（L3）",
+      "parent": "MOD-whole",
+      "phase": "layout",
+      "depends_on": [
+        "MOD-whole"
+      ],
+      "status": "designed",
+      "evidence": "intake L3 总布局"
+    },
+    {
+      "id": "MOD-parts",
+      "name": "零件组（L5）",
+      "parent": "MOD-layout",
+      "phase": "module",
+      "depends_on": [
+        "MOD-layout"
+      ],
+      "status": "designed",
+      "evidence": "intake L5 零件"
+    }
+  ],
+  "parts": [
+    {
+      "id": "P-wall-plate",
+      "name": "墙板",
+      "role": "结构",
+      "parent": "MOD-parts",
+      "geometry_ref": {
+        "stl": "models/P-wall-plate.stl"
+      },
+      "bbox": {
+        "min": [
+          -60.0,
+          -44.0,
+          0.0
+        ],
+        "max": [
+          60.0,
+          44.0,
+          8.0
+        ]
+      },
+      "volume": 84480.0,
+      "mass": null,
+      "material": "PETG",
+      "material_id": "petg",
+      "process": "print",
+      "interfaces": [
+        {
+          "id": "IF-wall-pivot",
+          "type": "boss_hole",
+          "description": "转轴销孔"
+        },
+        {
+          "id": "IF-wall-anchor",
+          "type": "anchor_hole",
+          "description": "膨胀螺栓过孔 2 处"
+        }
+      ],
+      "status": "designed",
+      "evidence": "intake bracket 模板：220×160×8 墙板（尺寸见 assumed）"
+    },
+    {
+      "id": "P-arm",
+      "name": "挂臂",
+      "role": "结构",
+      "parent": "MOD-parts",
+      "geometry_ref": {
+        "stl": "models/P-arm.stl"
+      },
+      "bbox": {
+        "min": [
+          -80.0,
+          -40.0,
+          0.0
+        ],
+        "max": [
+          80.0,
+          40.0,
+          40.0
+        ]
+      },
+      "volume": 512000.0,
+      "mass": null,
+      "material": "PETG",
+      "material_id": "petg",
+      "process": "print",
+      "interfaces": [
+        {
+          "id": "IF-arm-pivot",
+          "type": "boss_hole",
+          "description": "与墙板转轴连接"
+        },
+        {
+          "id": "IF-arm-hook",
+          "type": "thread_boss",
+          "description": "挂钩紧固孔"
+        }
+      ],
+      "status": "designed",
+      "evidence": "intake bracket 模板：悬臂 260 mm"
+    },
+    {
+      "id": "P-hook",
+      "name": "挂钩",
+      "role": "结构",
+      "parent": "MOD-parts",
+      "geometry_ref": {
+        "stl": "models/P-hook.stl"
+      },
+      "bbox": {
+        "min": [
+          -45.0,
+          -40.0,
+          0.0
+        ],
+        "max": [
+          45.0,
+          40.0,
+          50.0
+        ]
+      },
+      "volume": 360000.0,
+      "mass": null,
+      "material": "PETG",
+      "material_id": "petg",
+      "process": "print",
+      "interfaces": [
+        {
+          "id": "IF-hook-bolt",
+          "type": "clearance_hole",
+          "description": "M5 紧固孔"
+        }
+      ],
+      "status": "designed",
+      "evidence": "intake bracket 模板：J 形挂钩"
+    },
+    {
+      "id": "P-hinge-pin",
+      "name": "转轴销 φ8×60",
+      "role": "标准件",
+      "parent": "MOD-parts",
+      "geometry_ref": {
+        "stl": "models/P-hinge-pin.stl"
+      },
+      "bbox": {
+        "min": [
+          -4.0,
+          -4.0,
+          0.0
+        ],
+        "max": [
+          4.0,
+          4.0,
+          60.0
+        ]
+      },
+      "volume": 3840.0,
+      "mass": null,
+      "material": "304 不锈钢",
+      "material_id": "steel304",
+      "process": "purchased",
+      "interfaces": [],
+      "status": "designed",
+      "evidence": "GB/T 119.1 圆柱销（采购件）"
+    },
+    {
+      "id": "P-arm-bolt",
+      "name": "M5×20 紧固螺栓",
+      "role": "标准件",
+      "parent": "MOD-parts",
+      "geometry_ref": {
+        "stl": "models/P-arm-bolt.stl"
+      },
+      "bbox": {
+        "min": [
+          -2.5,
+          -2.5,
+          0.0
+        ],
+        "max": [
+          2.5,
+          2.5,
+          20.0
+        ]
+      },
+      "volume": 500.0,
+      "mass": null,
+      "material": "304 不锈钢",
+      "material_id": "steel304",
+      "process": "purchased",
+      "interfaces": [],
+      "status": "designed",
+      "evidence": "GB/T 70.1 内六角螺钉（采购件）"
+    },
+    {
+      "id": "P-wall-bolt",
+      "name": "M8 膨胀螺栓（2 套）",
+      "role": "标准件",
+      "parent": "MOD-parts",
+      "geometry_ref": {
+        "stl": "models/P-wall-bolt.stl"
+      },
+      "bbox": {
+        "min": [
+          -6.0,
+          -6.0,
+          0.0
+        ],
+        "max": [
+          6.0,
+          6.0,
+          80.0
+        ]
+      },
+      "volume": 11520.0,
+      "mass": null,
+      "material": "304 不锈钢",
+      "material_id": "steel304",
+      "process": "purchased",
+      "interfaces": [],
+      "status": "designed",
+      "evidence": "墙体锚固标准件（采购件，2 套）"
+    }
+  ],
+  "joints": [
+    {
+      "id": "J-hinge",
+      "type": "pin",
+      "a": {
+        "part": "P-wall-plate",
+        "feature": "IF-wall-pivot"
+      },
+      "b": {
+        "part": "P-arm",
+        "feature": "IF-arm-pivot"
+      },
+      "features": [
+        {
+          "type": "boss_hole",
+          "center": [
+            0,
+            30,
+            8.0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "size": 8.2,
+          "tol": "H9"
+        },
+        {
+          "type": "clevis",
+          "center": [
+            0,
+            30,
+            8.0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "size": 8.0,
+          "tol": "h9"
+        }
+      ],
+      "fit": {
+        "kind": "gap",
+        "value": 0.2,
+        "unit": "mm"
+      },
+      "preload": null,
+      "fastener_ref": "P-hinge-pin",
+      "assembly_dir": "+Z（销先入墙板，再套挂臂）",
+      "tool": "手压 / 铜锤 + 垫块",
+      "sequence_hint": 1,
+      "status": "designed",
+      "evidence": "intake bracket 模板：转轴连接（设计值）"
+    },
+    {
+      "id": "J-hook",
+      "type": "bolt",
+      "a": {
+        "part": "P-arm",
+        "feature": "IF-arm-hook"
+      },
+      "b": {
+        "part": "P-hook",
+        "feature": "IF-hook-bolt"
+      },
+      "features": [
+        {
+          "type": "thread_boss",
+          "center": [
+            65.0,
+            0,
+            0
+          ],
+          "axis": [
+            0,
+            0,
+            1
+          ],
+          "size": 5.0,
+          "tol": "M5"
+        }
+      ],
+      "fit": {
+        "kind": "gap",
+        "value": 0.1,
+        "unit": "mm"
+      },
+      "preload": 3.0,
+      "fastener_ref": "P-arm-bolt",
+      "assembly_dir": "+Z",
+      "tool": "内六角扳手 4 mm",
+      "sequence_hint": 2,
+      "status": "designed",
+      "evidence": "intake bracket 模板：挂钩螺栓连接（设计值）"
+    }
+  ],
+  "loadcases": [
+    {
+      "id": "LC-static",
+      "type": "static",
+      "params": {
+        "load_n": 147.2,
+        "direction": "-Z",
+        "apply_at": "挂钩端（悬臂最外端）"
+      },
+      "target": {
+        "kind": "assembly",
+        "id": "assembly"
+      },
+      "status": "designed",
+      "evidence": "用户载荷 15.0 kg → 147.2 N"
+    },
+    {
+      "id": "LC-vibration",
+      "type": "vibration",
+      "params": {
+        "accel_g": 0.5,
+        "freq_hz": [
+          5,
+          200
+        ]
+      },
+      "target": {
+        "kind": "assembly",
+        "id": "assembly"
+      },
+      "status": "designed",
+      "evidence": "intake 模板：室内挂架振动筛查假设"
+    }
+  ],
+  "verifications": [
+    {
+      "id": "V-static-sf",
+      "target": {
+        "kind": "assembly",
+        "id": "assembly"
+      },
+      "kind": "closed_form_cantilever",
+      "result": {
+        "safety_factor": 3.2,
+        "max_stress_mpa": 18.5,
+        "max_defl_mm": 0.6
+      },
+      "criteria": "safety_factor >= 2.5 且 max_defl_mm <= 2.0",
+      "pass": true,
+      "truth_level": "closed_form",
+      "assumptions": [
+        "悬臂梁简化；载荷按挂点集中力",
+        "PETG 屈服强度取 50 MPa（材料库）",
+        "尺寸含 assumed 项，需实物/载荷复核"
+      ],
+      "evidence": "intake 模板闭式初算（设计值）",
+      "status": "designed"
+    },
+    {
+      "id": "V-anchor",
+      "target": {
+        "kind": "assembly",
+        "id": "assembly"
+      },
+      "kind": "closed_form_anchor",
+      "result": {
+        "capacity_n": 4800.0,
+        "design_load_n": 147.2
+      },
+      "criteria": "capacity_n >= 2 × design_load_n",
+      "pass": true,
+      "truth_level": "closed_form",
+      "assumptions": [
+        "墙体为实心混凝土/实心砖；空心砖需另选锚栓"
+      ],
+      "evidence": "intake 模板闭式初算（设计值）",
+      "status": "designed"
+    }
+  ],
+  "deliverable_items": [
+    {
+      "id": "DLV-P-wall-plate",
+      "ref": "P-wall-plate",
+      "package": "A_3D打印",
+      "qty": 1,
+      "status": "designed",
+      "evidence": "FDM 打印，墙板贴墙面"
+    },
+    {
+      "id": "DLV-P-arm",
+      "ref": "P-arm",
+      "package": "A_3D打印",
+      "qty": 1,
+      "status": "designed",
+      "evidence": "FDM 打印，分件/加筋"
+    },
+    {
+      "id": "DLV-P-hook",
+      "ref": "P-hook",
+      "package": "A_3D打印",
+      "qty": 1,
+      "status": "designed",
+      "evidence": "FDM 打印"
+    },
+    {
+      "id": "DLV-P-hinge-pin",
+      "ref": "P-hinge-pin",
+      "package": "B_采购工程件",
+      "qty": 1,
+      "status": "designed",
+      "evidence": "GB/T 119.1 φ8×60 圆柱销"
+    },
+    {
+      "id": "DLV-P-arm-bolt",
+      "ref": "P-arm-bolt",
+      "package": "B_采购工程件",
+      "qty": 1,
+      "status": "designed",
+      "evidence": "GB/T 70.1 M5×20"
+    },
+    {
+      "id": "DLV-P-wall-bolt",
+      "ref": "P-wall-bolt",
+      "package": "B_采购工程件",
+      "qty": 2,
+      "status": "designed",
+      "evidence": "M8 膨胀螺栓 2 套"
+    }
+  ],
+  "meta": {
+    "schema": "yuheng/intake.result@1",
+    "generated_at": "2026-12-16T04:17:34+08:00",
+    "source": "image:reference_bracket.png",
+    "confidence": 0.36,
+    "truth_level": "designed",
+    "concept": {
+      "L1_whole": {
+        "form": "壁挂式双锚点 + 悬臂 + 挂钩，整机挂墙承重",
+        "envelope_mm": [
+          120.0,
+          160.0,
+          50.0
+        ],
+        "mass_budget_kg": 1.2,
+        "load_case": "挂钩端静载 15.0 kg（147.2 N）",
+        "truth_level": "designed"
+      },
+      "L2_disciplines": [
+        {
+          "category": "structural",
+          "metric": "safety_factor",
+          "value": 3.2,
+          "threshold": 2.5,
+          "unit": ""
+        },
+        {
+          "category": "stability",
+          "metric": "first_freq_hz",
+          "value": 48.0,
+          "threshold": 20.0,
+          "unit": "Hz"
+        },
+        {
+          "category": "safety",
+          "metric": "anchor_capacity_n",
+          "value": 4800.0,
+          "threshold": 294.4,
+          "unit": "N"
+        }
+      ],
+      "L3_layout": {
+        "modules": [
+          "墙板（固定）",
+          "挂臂（可折叠转轴）",
+          "挂钩（螺栓连接）"
+        ],
+        "interfaces": [
+          "墙板-挂臂：销轴副",
+          "挂臂-挂钩：M5 螺栓",
+          "墙板-墙体：2×M8 膨胀螺栓"
+        ],
+        "assembly_dir": "+Z 套装，再由下向上锁螺栓"
+      }
+    },
+    "geometry_strategy": {
+      "kind": "parametric_plate_bracket",
+      "parameters": {
+        "wall_w": 120.0,
+        "wall_h": 88.0,
+        "wall_t": 8.0,
+        "arm_len": 160.0,
+        "arm_w": 80.0,
+        "arm_h": 40.0,
+        "hook_w": 90.0,
+        "hook_h": 80.0,
+        "hook_d": 50.0
+      },
+      "generator": "parametric template（PC-12 e2e 会用 part_geom 生成真实 STL/STEP）",
+      "manufacturability_notes": [
+        "墙板/挂臂/挂钩 ≤300 mm 可用 FDM 打印；转轴孔与销按 H9/h9 配作；墙固为设计假设"
+      ],
+      "input_limitation": "单张参考图只提供轮廓/比例先验：3D 为 2.5D 浅浮雕，不可直接打印；真实体积需多视图（PC-23）",
+      "image_meta": {
+        "path": "fixtures/intake/reference_bracket.png",
+        "exists": true,
+        "width_px": 1,
+        "height_px": 1,
+        "aspect_w_over_h": 1.0,
+        "scale_known": false
+      }
+    },
+    "assumed": [
+      {
+        "field": "scale_mm",
+        "value": 160.0,
+        "why": "参考图无比例尺/参照物：按常见尺寸假设长边基准 160 mm，需实测标定"
+      },
+      {
+        "field": "wall_width_mm",
+        "value": 120.0,
+        "why": "墙板宽（按图像轮廓比例推算）"
+      },
+      {
+        "field": "wall_height_mm",
+        "value": 88.0,
+        "why": "墙板高（按图像轮廓比例推算）"
+      },
+      {
+        "field": "wall_thickness_mm",
+        "value": 8.0,
+        "why": "板厚（单图无法判厚度，工艺假设）"
+      },
+      {
+        "field": "arm_length_mm",
+        "value": 160.0,
+        "why": "挂臂长（缩放自图像长边）"
+      },
+      {
+        "field": "arm_width_mm",
+        "value": 80.0,
+        "why": "挂臂宽（假设）"
+      },
+      {
+        "field": "arm_height_mm",
+        "value": 40.0,
+        "why": "挂臂高（假设）"
+      },
+      {
+        "field": "hook_width_mm",
+        "value": 90.0,
+        "why": "挂钩宽（假设）"
+      },
+      {
+        "field": "hook_height_mm",
+        "value": 80.0,
+        "why": "挂钩高（假设）"
+      },
+      {
+        "field": "hook_depth_mm",
+        "value": 50.0,
+        "why": "挂钩深（单图不可测，假设）"
+      },
+      {
+        "field": "load_kg",
+        "value": 15.0,
+        "why": "设计载荷（假设）"
+      }
+    ],
+    "note": "intake 产出为设计值（designed）参数化整机/零件/连接，非识图测量；尺寸缺失项全部列入 assumed[] 并在 G0 记录"
+  }
+}

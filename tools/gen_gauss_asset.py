@@ -213,7 +213,7 @@ def main() -> int:
     lo = np.min([n["bbox"][0] for n in nodes], axis=0).tolist()
     hi = np.max([n["bbox"][1] for n in nodes], axis=0).tolist()
     asset = {
-        "schema": "tuzhu/asset@1",
+        "schema": "yuheng/asset@1",
         "product": "Gauss-9 磁轨手持电磁投射样机",
         "sku": "gauss",
         "units": "mm",
@@ -240,7 +240,7 @@ def main() -> int:
         v["metallic"] = 0.75 if "7075" in k else 0.05
         v["roughness"] = 0.35 if "7075" in k else 0.7
     with open(os.path.join(args.out, "materials.json"), "w", encoding="utf-8") as fh:
-        json.dump({"schema": "tuzhu/materials@1", "sku": "gauss",
+        json.dump({"schema": "yuheng/materials@1", "sku": "gauss",
                    "note": "外观示意色，非贴图；7075 为阳极黑，PC/TPE 为哑光灰",
                    "materials": mats}, fh, ensure_ascii=False, indent=2)
 

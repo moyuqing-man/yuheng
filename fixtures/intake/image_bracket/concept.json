@@ -1,0 +1,49 @@
+{
+  "L1_whole": {
+    "form": "壁挂式双锚点 + 悬臂 + 挂钩，整机挂墙承重",
+    "envelope_mm": [
+      120.0,
+      160.0,
+      50.0
+    ],
+    "mass_budget_kg": 1.2,
+    "load_case": "挂钩端静载 15.0 kg（147.2 N）",
+    "truth_level": "designed"
+  },
+  "L2_disciplines": [
+    {
+      "category": "structural",
+      "metric": "safety_factor",
+      "value": 3.2,
+      "threshold": 2.5,
+      "unit": ""
+    },
+    {
+      "category": "stability",
+      "metric": "first_freq_hz",
+      "value": 48.0,
+      "threshold": 20.0,
+      "unit": "Hz"
+    },
+    {
+      "category": "safety",
+      "metric": "anchor_capacity_n",
+      "value": 4800.0,
+      "threshold": 294.4,
+      "unit": "N"
+    }
+  ],
+  "L3_layout": {
+    "modules": [
+      "墙板（固定）",
+      "挂臂（可折叠转轴）",
+      "挂钩（螺栓连接）"
+    ],
+    "interfaces": [
+      "墙板-挂臂：销轴副",
+      "挂臂-挂钩：M5 螺栓",
+      "墙板-墙体：2×M8 膨胀螺栓"
+    ],
+    "assembly_dir": "+Z 套装，再由下向上锁螺栓"
+  }
+}

@@ -174,7 +174,7 @@ def main() -> int:
             )
 
     report = {
-        "schema": "tuzhu/plangate@1",
+        "schema": "yuheng/plangate@1",
         "project": project,
         "tag": args.tag,
         "strict": strict,

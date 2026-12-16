@@ -1,0 +1,18 @@
+{
+  "schema": "yuheng/plugin@1",
+  "id": "demo.echo",
+  "version": "0.1.0",
+  "protocol": "yuheng/plugin@1",
+  "description": "示例插件：echo 回显 / read 读取（用于验证沙箱越权拒绝）；独立 cwd、默认禁网、20s 超时",
+  "entry": "plugin.exe",
+  "permissions": {
+    "fs": {
+      "allow": ["deliverables/**", "sandbox/**"],
+      "deny": ["config/**", ".yuheng/**"]
+    },
+    "exec": false,
+    "net": false
+  },
+  "timeout_s": 20,
+  "enabled": true
+}

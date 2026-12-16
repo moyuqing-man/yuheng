@@ -1,0 +1,67 @@
+{
+  "schema": "yuheng/input_quality@1",
+  "gate": "G0",
+  "checked_at": "2026-12-16T04:17:34+08:00",
+  "mode": "image",
+  "status": "degraded",
+  "pass": true,
+  "assumed_count": 11,
+  "assumed_fields": [
+    "scale_mm",
+    "wall_width_mm",
+    "wall_height_mm",
+    "wall_thickness_mm",
+    "arm_length_mm",
+    "arm_width_mm",
+    "arm_height_mm",
+    "hook_width_mm",
+    "hook_height_mm",
+    "hook_depth_mm",
+    "load_kg"
+  ],
+  "missing": [
+    "scale_calibration",
+    "depth_mm",
+    "wall_width_mm",
+    "wall_height_mm",
+    "wall_thickness_mm",
+    "arm_length_mm",
+    "arm_width_mm",
+    "arm_height_mm",
+    "hook_width_mm",
+    "hook_height_mm",
+    "hook_depth_mm",
+    "load_kg"
+  ],
+  "confidence": 0.36,
+  "checks": [
+    {
+      "id": "INPUT_PRESENT",
+      "pass": true,
+      "detail": "收到参考图路径"
+    },
+    {
+      "id": "IMAGE_FILE_EXISTS",
+      "pass": true,
+      "detail": "图像文件存在"
+    },
+    {
+      "id": "SCALE_CALIBRATED",
+      "pass": false,
+      "detail": "缺比例尺/参照物：尺寸全部假设"
+    },
+    {
+      "id": "VIEW_COVERAGE",
+      "pass": false,
+      "detail": "单视角（1 张）：缺侧视/后视，深度与背面结构只能假设"
+    },
+    {
+      "id": "ASSUMED_RECORDED",
+      "pass": true,
+      "detail": "assumed[11] 每条含 field + why"
+    }
+  ],
+  "notes": [
+    "参考图适配器只做参数化整体引导；不把单图 3D 当真体积"
+  ]
+}

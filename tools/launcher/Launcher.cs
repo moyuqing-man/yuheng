@@ -1,4 +1,4 @@
-// 图铸 ATLAS-4 桌面启动器：双击即用，不弹命令行窗口，常驻托盘。
+// 玉衡 YUHENG 桌面启动器：双击即用，不弹命令行窗口，常驻托盘。
 // 编译见 pack.ps1（csc /target:winexe /win32icon:...）
 using System;
 using System.Diagnostics;
@@ -19,7 +19,7 @@ internal static class Program
     private static void Main()
     {
         bool created;
-        using (var mutex = new Mutex(true, "TuzhuAtlas4Launcher", out created))
+        using (var mutex = new Mutex(true, "YuhengLauncher", out created))
         {
             if (!created)
             {
@@ -40,7 +40,7 @@ internal static class Program
                 string exe = FindDaemon();
                 if (exe == null)
                 {
-                    Fail("找不到 tuzhu.exe。\r\n\r\n先编译一次：\r\ncd /d \"" + _root + "\\tuzhu-daemon\"\r\npowershell -ExecutionPolicy Bypass -File build.ps1");
+                    Fail("找不到 yuheng.exe。\r\n\r\n先编译一次：\r\ncd /d \"" + _root + "\\yuheng-daemon\"\r\npowershell -ExecutionPolicy Bypass -File build.ps1");
                     return;
                 }
                 var psi = new ProcessStartInfo(exe, "serve --port 7420 --root \"" + _root + "\"");
@@ -51,7 +51,7 @@ internal static class Program
                 try
                 {
                     Directory.CreateDirectory(Path.Combine(_root, "runs"));
-                    psi.EnvironmentVariables["TUZHU_DB"] = Path.Combine(_root, "runs", "tuzhu.db");
+                    psi.EnvironmentVariables["YUHENG_DB"] = Path.Combine(_root, "runs", "yuheng.db");
                 }
                 catch { /* 只读目录时退回默认位置 */ }
                 try
@@ -66,7 +66,7 @@ internal static class Program
                 for (int i = 0; i < 40 && !Healthy(); i++) Thread.Sleep(500);
                 if (!Healthy())
                 {
-                    Fail("内核 20 秒内没起来。\r\n\r\n常见原因：\r\n- 端口 7420 被别的程序占用\r\n- tuzhu.exe 启动时报错（先在命令行跑一次看输出）");
+                    Fail("内核 20 秒内没起来。\r\n\r\n常见原因：\r\n- 端口 7420 被别的程序占用\r\n- yuheng.exe 启动时报错（先在命令行跑一次看输出）");
                     return;
                 }
             }
@@ -92,8 +92,8 @@ internal static class Program
     {
         string[] candidates =
         {
-            Path.Combine(_root, "tuzhu.exe"),
-            Path.Combine(_root, @"tuzhu-daemon\target\release\tuzhu.exe"),
+            Path.Combine(_root, "yuheng.exe"),
+            Path.Combine(_root, @"yuheng-daemon\target\release\yuheng.exe"),
         };
         foreach (var c in candidates)
             if (File.Exists(c)) return c;
@@ -122,7 +122,7 @@ internal static class Program
         _tray = new NotifyIcon
         {
             Icon = icon,
-            Text = "图铸 ATLAS-4 本地交付内核",
+            Text = "玉衡 YUHENG 本地工程内核",
             Visible = true,
         };
         _tray.DoubleClick += delegate { OpenBrowser(); };
@@ -137,7 +137,7 @@ internal static class Program
         menu.Items.Add("停止并退出", null, delegate { Quit(); });
         _tray.ContextMenuStrip = menu;
 
-        _tray.ShowBalloonTip(3000, "图铸 ATLAS-4", "内核已在运行，双击图标可打开界面。", ToolTipIcon.Info);
+        _tray.ShowBalloonTip(3000, "玉衡 YUHENG", "内核已在运行，双击图标可打开界面。", ToolTipIcon.Info);
     }
 
     private static void OpenBrowser()
@@ -162,6 +162,6 @@ internal static class Program
 
     private static void Fail(string msg)
     {
-        MessageBox.Show(msg, "图铸 ATLAS-4", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        MessageBox.Show(msg, "玉衡 YUHENG", MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 }

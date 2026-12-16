@@ -1,0 +1,473 @@
+{
+  "schema": "productchain/dfm@1",
+  "inputs": {
+    "board_mm": [
+      60.0,
+      45.0
+    ],
+    "part_count": 9
+  },
+  "process": {
+    "cnc_aluminum": {
+      "label": "CNC 6061-T6",
+      "material_cny_g": 0.035,
+      "machining_cny_cm3": 1.8,
+      "setup_cny": 15.0,
+      "min_feature_mm": 1.0,
+      "max_slender": 60.0,
+      "moq": 1,
+      "lead_days": 5
+    },
+    "sls": {
+      "label": "SLS PA12",
+      "material_cny_g": 1.2,
+      "machining_cny_cm3": 0.0,
+      "setup_cny": 8.0,
+      "min_feature_mm": 0.8,
+      "max_slender": 15.0,
+      "moq": 1,
+      "lead_days": 3
+    }
+  },
+  "pcb": {
+    "cny_cm2": 0.11,
+    "eng_fee_cny": 50.0,
+    "panel_moq": 5,
+    "lead_days": 3,
+    "min_board_mm": 10.0,
+    "max_board_mm": 250.0,
+    "rail_mm": 5.0
+  },
+  "parts": [
+    {
+      "part": "body_frame",
+      "label": "底盘承接板",
+      "process": "CNC 6061-T6",
+      "material_cny": 8.36,
+      "machining_cny": 159.2,
+      "setup_share_cny": 15.0,
+      "unit_cny": 182.56,
+      "lead_days": 5,
+      "moq": 1
+    },
+    {
+      "part": "battery_tray",
+      "label": "电池仓框",
+      "process": "CNC 6061-T6",
+      "material_cny": 1.02,
+      "machining_cny": 19.36,
+      "setup_share_cny": 15.0,
+      "unit_cny": 35.37,
+      "lead_days": 5,
+      "moq": 1
+    },
+    {
+      "part": "arm_fl",
+      "label": "左前机臂",
+      "process": "CNC 6061-T6",
+      "material_cny": 0.7,
+      "machining_cny": 13.3,
+      "setup_share_cny": 15.0,
+      "unit_cny": 29.0,
+      "lead_days": 5,
+      "moq": 1
+    },
+    {
+      "part": "arm_fr",
+      "label": "右前机臂",
+      "process": "CNC 6061-T6",
+      "material_cny": 0.57,
+      "machining_cny": 10.95,
+      "setup_share_cny": 15.0,
+      "unit_cny": 26.52,
+      "lead_days": 5,
+      "moq": 1
+    },
+    {
+      "part": "arm_rl",
+      "label": "左后机臂",
+      "process": "CNC 6061-T6",
+      "material_cny": 0.53,
+      "machining_cny": 10.18,
+      "setup_share_cny": 15.0,
+      "unit_cny": 25.71,
+      "lead_days": 5,
+      "moq": 1
+    },
+    {
+      "part": "arm_rr",
+      "label": "右后机臂",
+      "process": "CNC 6061-T6",
+      "material_cny": 0.82,
+      "machining_cny": 15.7,
+      "setup_share_cny": 15.0,
+      "unit_cny": 31.52,
+      "lead_days": 5,
+      "moq": 1
+    },
+    {
+      "part": "leg_left",
+      "label": "左起落架腿",
+      "process": "SLS PA12",
+      "material_cny": 14.24,
+      "machining_cny": 0.0,
+      "setup_share_cny": 8.0,
+      "unit_cny": 22.24,
+      "lead_days": 3,
+      "moq": 1
+    },
+    {
+      "part": "leg_right",
+      "label": "右起落架腿",
+      "process": "SLS PA12",
+      "material_cny": 22.48,
+      "machining_cny": 0.0,
+      "setup_share_cny": 8.0,
+      "unit_cny": 30.48,
+      "lead_days": 3,
+      "moq": 1
+    },
+    {
+      "part": "gimbal_bracket",
+      "label": "云台支架",
+      "process": "CNC 6061-T6",
+      "material_cny": 0.6,
+      "machining_cny": 11.36,
+      "setup_share_cny": 15.0,
+      "unit_cny": 26.96,
+      "lead_days": 5,
+      "moq": 1
+    }
+  ],
+  "parts_qty10": [
+    {
+      "part": "body_frame",
+      "label": "底盘承接板",
+      "process": "CNC 6061-T6",
+      "material_cny": 8.36,
+      "machining_cny": 159.2,
+      "setup_share_cny": 1.5,
+      "unit_cny": 169.06,
+      "lead_days": 5,
+      "moq": 1
+    },
+    {
+      "part": "battery_tray",
+      "label": "电池仓框",
+      "process": "CNC 6061-T6",
+      "material_cny": 1.02,
+      "machining_cny": 19.36,
+      "setup_share_cny": 1.5,
+      "unit_cny": 21.87,
+      "lead_days": 5,
+      "moq": 1
+    },
+    {
+      "part": "arm_fl",
+      "label": "左前机臂",
+      "process": "CNC 6061-T6",
+      "material_cny": 0.7,
+      "machining_cny": 13.3,
+      "setup_share_cny": 1.5,
+      "unit_cny": 15.5,
+      "lead_days": 5,
+      "moq": 1
+    },
+    {
+      "part": "arm_fr",
+      "label": "右前机臂",
+      "process": "CNC 6061-T6",
+      "material_cny": 0.57,
+      "machining_cny": 10.95,
+      "setup_share_cny": 1.5,
+      "unit_cny": 13.02,
+      "lead_days": 5,
+      "moq": 1
+    },
+    {
+      "part": "arm_rl",
+      "label": "左后机臂",
+      "process": "CNC 6061-T6",
+      "material_cny": 0.53,
+      "machining_cny": 10.18,
+      "setup_share_cny": 1.5,
+      "unit_cny": 12.21,
+      "lead_days": 5,
+      "moq": 1
+    },
+    {
+      "part": "arm_rr",
+      "label": "右后机臂",
+      "process": "CNC 6061-T6",
+      "material_cny": 0.82,
+      "machining_cny": 15.7,
+      "setup_share_cny": 1.5,
+      "unit_cny": 18.02,
+      "lead_days": 5,
+      "moq": 1
+    },
+    {
+      "part": "leg_left",
+      "label": "左起落架腿",
+      "process": "SLS PA12",
+      "material_cny": 14.24,
+      "machining_cny": 0.0,
+      "setup_share_cny": 0.8,
+      "unit_cny": 15.04,
+      "lead_days": 3,
+      "moq": 1
+    },
+    {
+      "part": "leg_right",
+      "label": "右起落架腿",
+      "process": "SLS PA12",
+      "material_cny": 22.48,
+      "machining_cny": 0.0,
+      "setup_share_cny": 0.8,
+      "unit_cny": 23.28,
+      "lead_days": 3,
+      "moq": 1
+    },
+    {
+      "part": "gimbal_bracket",
+      "label": "云台支架",
+      "process": "CNC 6061-T6",
+      "material_cny": 0.6,
+      "machining_cny": 11.36,
+      "setup_share_cny": 1.5,
+      "unit_cny": 13.46,
+      "lead_days": 5,
+      "moq": 1
+    }
+  ],
+  "panel": {
+    "sheet": [
+      150.0,
+      120.0
+    ],
+    "cols": 2,
+    "rows": 2,
+    "count": 4,
+    "util": 0.6
+  },
+  "unquoted": true,
+  "quote": {
+    "status": "unconfigured",
+    "config_path": null,
+    "provider": null,
+    "transport": null,
+    "fields_required": [
+      "provider",
+      "transport",
+      "endpoint",
+      "api_key",
+      "login"
+    ],
+    "note": "未配置报价渠道：DFM 成本只能用规则表量级值（unquoted=true）。复制 work/quote_config.example.json 填好后重跑即可接入。"
+  },
+  "checks": [
+    {
+      "id": "DFM-1",
+      "group": "DFM",
+      "name": "结构件最小特征尺寸",
+      "formula": "t_min = min(dims)",
+      "substitution": "min(dims) = 4.0 mm",
+      "value": 4.0,
+      "unit": "mm",
+      "limit": ">= 1.0 mm（刀具半径 / 打印最小壁厚）",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "dims_mm 是名义包围盒，不含孔、圆角与拔模；实际薄壁可能更薄"
+      ],
+      "source": "nominal.json parts[].dims_mm + PROCESS 表"
+    },
+    {
+      "id": "DFM-2",
+      "group": "DFM",
+      "name": "最大长厚比（薄壁颤振 / 装夹）",
+      "formula": "k = L / t_min",
+      "substitution": "body_frame: 53.0 / 上限 60",
+      "value": 53.05,
+      "unit": "—",
+      "limit": "<= 60（本工艺经验上限）",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "按包围盒最长边/最短边估算，未考虑加强筋与夹具"
+      ],
+      "source": "nominal.json parts[] + PROCESS 表"
+    },
+    {
+      "id": "DFM-3",
+      "group": "DFM",
+      "name": "板尺寸与工艺边",
+      "formula": "10 <= w,h <= 250 且各留 5 mm 工艺边",
+      "substitution": "60 × 45 mm，加边后 70 × 55 mm",
+      "value": 1,
+      "unit": "bool",
+      "limit": "在标准拼板可加工范围内",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "未做拼板 CAM，V-cut / 邮票孔形式待定"
+      ],
+      "source": "pcb_build.json board.board_mm"
+    },
+    {
+      "id": "DFM-4",
+      "group": "DFM",
+      "name": "PCB DFM 违规数",
+      "formula": "count(dfm_violations)",
+      "substitution": "0 条",
+      "value": 0,
+      "unit": "条",
+      "limit": "= 0",
+      "status": "pass",
+      "severity": "hard",
+      "assumptions": [
+        "pcb_build.py 的 DFM 只覆盖线宽/间距/孔环/外形，未覆盖阻抗与叠层"
+      ],
+      "source": "pcb_build.json dfm_violations"
+    },
+    {
+      "id": "DFM-5",
+      "group": "DFM",
+      "name": "拼板利用率",
+      "formula": "η = n·A_board / A_sheet",
+      "substitution": "4 片 / [150.0, 120.0] → 60.0%",
+      "value": 60.0,
+      "unit": "%",
+      "limit": ">= 60%（低于此值板厂会加价）",
+      "status": "pass",
+      "severity": "soft",
+      "assumptions": [
+        "只做矩形整数排布，未考虑阴阳拼与异形拼板"
+      ],
+      "source": "pcb_build.json board.board_mm + SHEETS 档位"
+    },
+    {
+      "id": "DFM-6",
+      "group": "DFM",
+      "name": "元件面密度",
+      "formula": "ρ = N / A",
+      "substitution": "41 个 / 27.0 cm²",
+      "value": 1.5185,
+      "unit": "个/cm²",
+      "limit": "<= 1.5 个/cm²（手工返修可及）",
+      "status": "fail",
+      "severity": "soft",
+      "assumptions": [
+        "只数元件个数，未看 0402/0.4 mm 间距等高密度细节"
+      ],
+      "source": "pcb_build.json board.components"
+    },
+    {
+      "id": "COST-1",
+      "group": "COST",
+      "name": "自制结构件单件合计",
+      "formula": "—",
+      "substitution": "body_frame 182.56、battery_tray 35.37、arm_fl 29.0、arm_fr 26.52、arm_rl 25.71、arm_rr 31.52、leg_left 22.24、leg_right 30.48、gimbal_bracket 26.96",
+      "value": 410.36,
+      "unit": "CNY",
+      "limit": "—",
+      "status": "info",
+      "severity": "info",
+      "assumptions": [
+        "单价 = 材料 + 加工 + 装夹基础费；未含表面处理、公差加严与运费"
+      ],
+      "source": "nominal.json 质量/体积 + PROCESS 表"
+    },
+    {
+      "id": "COST-2",
+      "group": "COST",
+      "name": "飞控板单片（5 片起）",
+      "formula": "—",
+      "substitution": "27.0 cm² × ¥0.11/cm² + 工程费 ¥50/5",
+      "value": 12.97,
+      "unit": "CNY",
+      "limit": "—",
+      "status": "info",
+      "severity": "info",
+      "assumptions": [
+        "双层 1.6 mm 沉金，未含元器件与 SMT；拼板越满越便宜"
+      ],
+      "source": "pcb_build.json board.board_mm + PCB 价目表"
+    },
+    {
+      "id": "COST-3",
+      "group": "COST",
+      "name": "10 件小批量单件合计",
+      "formula": "—",
+      "substitution": "装夹费摊到 10 件后由 ¥410.36 降到 ¥301.46",
+      "value": 301.46,
+      "unit": "CNY",
+      "limit": "—",
+      "status": "info",
+      "severity": "info",
+      "assumptions": [
+        "只摊装夹费，未考虑批量折扣与刀具磨损"
+      ],
+      "source": "PROCESS 表"
+    },
+    {
+      "id": "COST-4",
+      "group": "COST",
+      "name": "自制件 + PCB 整机合计",
+      "formula": "—",
+      "substitution": "结构件 ¥410.36 + 飞控板 ¥12.97",
+      "value": 423.33,
+      "unit": "CNY",
+      "limit": "—",
+      "status": "info",
+      "severity": "info",
+      "assumptions": [
+        "外购件（电机/桨/电池/相机/标准件）合计见 docs/BOM.csv，这里不重复计"
+      ],
+      "source": "本次计算"
+    },
+    {
+      "id": "COST-5",
+      "group": "COST",
+      "name": "起订量与交期",
+      "formula": "—",
+      "substitution": "结构件 MOQ 1 件、交期 5 天；PCB MOQ 5 片、交期 3 天",
+      "value": 5,
+      "unit": "天",
+      "limit": "—",
+      "status": "info",
+      "severity": "info",
+      "assumptions": [
+        "交期按常规排产估，加急另计"
+      ],
+      "source": "PROCESS 表 + PCB 价目表"
+    },
+    {
+      "id": "COST-6",
+      "group": "COST",
+      "name": "报价渠道状态",
+      "formula": "—",
+      "substitution": "status=unconfigured；provider=未配置；transport=—",
+      "value": 1,
+      "unit": "state",
+      "limit": "—",
+      "status": "info",
+      "severity": "info",
+      "assumptions": [
+        "接口只读本地配置，不发网络请求；不会自动登录或下单",
+        "填 work/quote_config.json（provider / transport / endpoint / api_key / login）后重跑生效"
+      ],
+      "source": "pc_core.quote_probe"
+    }
+  ],
+  "summary": {
+    "hard_total": 4,
+    "hard_pass": 4,
+    "soft_total": 2,
+    "soft_pass": 1,
+    "info_total": 6,
+    "pass": true,
+    "measured": false,
+    "note": "规则表 + 算术，未询价、未打样"
+  }
+}

@@ -1,0 +1,180 @@
+{
+  "mode": "text",
+  "schema": "yuheng/intake.result@1",
+  "sku": "bike-hook",
+  "category": "bracket",
+  "brief": "# 需求简报 · 壁挂支架（文字许愿）\n\n## 原始许愿\n\n> 墙面自行车挂架，壁挂安装，承重 15kg\n\n## 解析结果\n\n- 品类模板：`bracket`\n- 置信度：0.44（G0 状态：**degraded**）\n\n| 参数 | 值 |\n|---|---|\n| wall_width_mm | 220.0 |\n| wall_height_mm | 160.0 |\n| wall_thickness_mm | 8.0 |\n| arm_length_mm | 260.0 |\n| arm_width_mm | 80.0 |\n| arm_height_mm | 40.0 |\n| hook_width_mm | 90.0 |\n| hook_height_mm | 80.0 |\n| hook_depth_mm | 50.0 |\n| load_kg | 15.0 |\n\n## assumed[]（未给尺寸的显式假设）\n\n| 字段 | 假设值 | 原因 |\n|---|---|---|\n| wall_width_mm | 220.0 | 用户未给墙板宽，按壁挂/支架类模板默认 220.0mm（设计假设，需按实物/载荷确认） |\n| wall_height_mm | 160.0 | 用户未给墙板高，按壁挂/支架类模板默认 160.0mm（设计假设，需按实物/载荷确认） |\n| wall_thickness_mm | 8.0 | 用户未给墙板厚，按壁挂/支架类模板默认 8.0mm（设计假设，需按实物/载荷确认） |\n| arm_length_mm | 260.0 | 用户未给挂臂长，按壁挂/支架类模板默认 260.0mm（设计假设，需按实物/载荷确认） |\n| arm_width_mm | 80.0 | 用户未给挂臂宽，按壁挂/支架类模板默认 80.0mm（设计假设，需按实物/载荷确认） |\n| arm_height_mm | 40.0 | 用户未给挂臂高，按壁挂/支架类模板默认 40.0mm（设计假设，需按实物/载荷确认） |\n| hook_width_mm | 90.0 | 用户未给挂钩宽，按壁挂/支架类模板默认 90.0mm（设计假设，需按实物/载荷确认） |\n| hook_height_mm | 80.0 | 用户未给挂钩高，按壁挂/支架类模板默认 80.0mm（设计假设，需按实物/载荷确认） |\n| hook_depth_mm | 50.0 | 用户未给挂钩深，按壁挂/支架类模板默认 50.0mm（设计假设，需按实物/载荷确认） |\n\n## 边界\n\n- 本简报与生成的 model.graph 是设计值（designed），不是实物测量；\n- 缺失尺寸全部列入 assumed[] 并由 G0 记录，需按实物/接口复核后冻结。\n",
+  "concept": {
+    "L1_whole": {
+      "form": "壁挂式双锚点 + 悬臂 + 挂钩，整机挂墙承重",
+      "envelope_mm": [
+        220.0,
+        260.0,
+        50.0
+      ],
+      "mass_budget_kg": 1.2,
+      "load_case": "挂钩端静载 15.0 kg（147.2 N）",
+      "truth_level": "designed"
+    },
+    "L2_disciplines": [
+      {
+        "category": "structural",
+        "metric": "safety_factor",
+        "value": 3.2,
+        "threshold": 2.5,
+        "unit": ""
+      },
+      {
+        "category": "stability",
+        "metric": "first_freq_hz",
+        "value": 48.0,
+        "threshold": 20.0,
+        "unit": "Hz"
+      },
+      {
+        "category": "safety",
+        "metric": "anchor_capacity_n",
+        "value": 4800.0,
+        "threshold": 294.4,
+        "unit": "N"
+      }
+    ],
+    "L3_layout": {
+      "modules": [
+        "墙板（固定）",
+        "挂臂（可折叠转轴）",
+        "挂钩（螺栓连接）"
+      ],
+      "interfaces": [
+        "墙板-挂臂：销轴副",
+        "挂臂-挂钩：M5 螺栓",
+        "墙板-墙体：2×M8 膨胀螺栓"
+      ],
+      "assembly_dir": "+Z 套装，再由下向上锁螺栓"
+    }
+  },
+  "geometry_strategy": {
+    "kind": "parametric_plate_bracket",
+    "parameters": {
+      "wall_w": 220.0,
+      "wall_h": 160.0,
+      "wall_t": 8.0,
+      "arm_len": 260.0,
+      "arm_w": 80.0,
+      "arm_h": 40.0,
+      "hook_w": 90.0,
+      "hook_h": 80.0,
+      "hook_d": 50.0
+    },
+    "generator": "parametric template（PC-12 e2e 会用 part_geom 生成真实 STL/STEP）",
+    "manufacturability_notes": [
+      "墙板/挂臂/挂钩 ≤300 mm 可用 FDM 打印；转轴孔与销按 H9/h9 配作；墙固为设计假设"
+    ]
+  },
+  "assumed": [
+    {
+      "field": "wall_width_mm",
+      "value": 220.0,
+      "why": "用户未给墙板宽，按壁挂/支架类模板默认 220.0mm（设计假设，需按实物/载荷确认）"
+    },
+    {
+      "field": "wall_height_mm",
+      "value": 160.0,
+      "why": "用户未给墙板高，按壁挂/支架类模板默认 160.0mm（设计假设，需按实物/载荷确认）"
+    },
+    {
+      "field": "wall_thickness_mm",
+      "value": 8.0,
+      "why": "用户未给墙板厚，按壁挂/支架类模板默认 8.0mm（设计假设，需按实物/载荷确认）"
+    },
+    {
+      "field": "arm_length_mm",
+      "value": 260.0,
+      "why": "用户未给挂臂长，按壁挂/支架类模板默认 260.0mm（设计假设，需按实物/载荷确认）"
+    },
+    {
+      "field": "arm_width_mm",
+      "value": 80.0,
+      "why": "用户未给挂臂宽，按壁挂/支架类模板默认 80.0mm（设计假设，需按实物/载荷确认）"
+    },
+    {
+      "field": "arm_height_mm",
+      "value": 40.0,
+      "why": "用户未给挂臂高，按壁挂/支架类模板默认 40.0mm（设计假设，需按实物/载荷确认）"
+    },
+    {
+      "field": "hook_width_mm",
+      "value": 90.0,
+      "why": "用户未给挂钩宽，按壁挂/支架类模板默认 90.0mm（设计假设，需按实物/载荷确认）"
+    },
+    {
+      "field": "hook_height_mm",
+      "value": 80.0,
+      "why": "用户未给挂钩高，按壁挂/支架类模板默认 80.0mm（设计假设，需按实物/载荷确认）"
+    },
+    {
+      "field": "hook_depth_mm",
+      "value": 50.0,
+      "why": "用户未给挂钩深，按壁挂/支架类模板默认 50.0mm（设计假设，需按实物/载荷确认）"
+    }
+  ],
+  "confidence": 0.44,
+  "g0": {
+    "schema": "yuheng/input_quality@1",
+    "gate": "G0",
+    "checked_at": "2026-12-16T04:17:27+08:00",
+    "mode": "text",
+    "status": "degraded",
+    "pass": true,
+    "assumed_count": 9,
+    "assumed_fields": [
+      "wall_width_mm",
+      "wall_height_mm",
+      "wall_thickness_mm",
+      "arm_length_mm",
+      "arm_width_mm",
+      "arm_height_mm",
+      "hook_width_mm",
+      "hook_height_mm",
+      "hook_depth_mm"
+    ],
+    "missing": [
+      "wall_width_mm",
+      "wall_height_mm",
+      "wall_thickness_mm",
+      "arm_length_mm",
+      "arm_width_mm",
+      "arm_height_mm",
+      "hook_width_mm",
+      "hook_height_mm",
+      "hook_depth_mm"
+    ],
+    "confidence": 0.44,
+    "checks": [
+      {
+        "id": "INPUT_PRESENT",
+        "pass": true,
+        "detail": "收到文字许愿"
+      },
+      {
+        "id": "DIMENSIONS_COMPLETE",
+        "pass": false,
+        "detail": "缺 9 项尺寸 → 已记入 assumed[]"
+      },
+      {
+        "id": "CATEGORY_TEMPLATE",
+        "pass": true,
+        "detail": "命中模板：bracket"
+      },
+      {
+        "id": "ASSUMED_RECORDED",
+        "pass": true,
+        "detail": "assumed[9] 每条含 field + why"
+      }
+    ],
+    "notes": [
+      "文字许愿可信度 = designed（设计值）：几何是模板算出来的，不是识图测量"
+    ]
+  },
+  "warnings": []
+}

@@ -26,7 +26,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-SCRIPTS = os.path.join(ROOT, ".trae", "skills", "product-chain", "scripts")
+SCRIPTS = os.path.join(ROOT, "engine", "skills", "product-chain", "scripts")
 
 # import 名 → pip 分发包名（不少包两者不同）
 DIST_ALIAS = {
@@ -232,8 +232,15 @@ def render(sku: str) -> str:
     for a, b, c in FORMULAS:
         L.append(f"| {a} | {b} | {c} |")
 
-    L += ["", "## 5. 声明", "",
-          "1. 本交付包**不分发**任何第三方二进制或源码；上述工具均以「本机调用外部程序」方式使用。",
+    L += ["", "## 5. 前端本地化库（随仓库分发）", "",
+          "| 库 | 版本 | 许可证 | 位置 | 用途 |",
+          "|---|---|---|---|---|",
+          "| three.js（three.module.min.js + GLTFLoader / OrbitControls / RoomEnvironment / BufferGeometryUtils） | r160 (0.160.0) | MIT | `ui/vendor/three/`（含 `LICENSE` 原文） | 3D 验证台 PBR 光照（MeshStandardMaterial / PMREM / ACES）、GLB 读取、轨道相机 |",
+          "",
+          "> three.js 以 MIT 许可随仓库离线分发（未修改源码）；许可证原文见 `ui/vendor/three/LICENSE`。",
+          "",
+          "## 6. 声明", "",
+          "1. 本交付包**不分发**任何第三方二进制或源码（前端本地化库 three.js 除外，见 §5，MIT）；上述工具均以「本机调用外部程序」方式使用。",
           "2. 许可证信息取自各分发包的 pip 元数据或官方仓库；具体条款以官方 LICENSE 为准。",
           "3. 若后续接入 Gmsh / CalculiX / OpenFOAM 等 GPL 系求解器，只以独立进程调用，",
           "   不链接、不修改、不再分发；该边界建议在正式参赛前按赛事细则确认。",

@@ -1,0 +1,7 @@
+{
+  "_comment": "技能治理策略（PC-48/PC-49）：pin 强制置顶优先，deny 禁用（不列出、不可运行），allow_only 非空时只允许白名单里的 id 被列出与运行。判定依据是 skill id 或别名；内置技能权重锁死 0，不受策略文件改成非 0。",
+  "schema": "yuheng/skills.policy@1",
+  "pin": [],
+  "deny": [],
+  "allow_only": []
+}

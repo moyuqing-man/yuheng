@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yuheng.local/schemas/question.card.v1.json",
+  "title": "question.card@1",
+  "description": "对话中需要用户拍板时弹出的交互选项卡。由 ask.user 工具生成，挂起 agent 工具循环；用户选择后 POST /agent/answer 核销并恢复。",
+  "type": "object",
+  "required": ["schema", "id", "question", "options", "status", "created_at"],
+  "properties": {
+    "schema": { "const": "question.card@1" },
+    "id": { "type": "string", "pattern": "^q[0-9a-zA-Z_-]+$", "description": "卡片唯一 id" },
+    "session": { "type": "string", "description": "所属对话会话" },
+    "tool_call_id": { "type": "string", "description": "挂起的 ask.user tool_call id，用于恢复时回填工具结果" },
+    "title": { "type": "string", "description": "可选标题" },
+    "question": { "type": "string", "minLength": 1, "description": "要用户回答的问题" },
+    "context_doc": { "type": "string", "description": "相关文档路径（可为空）" },
+    "options": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "required": ["id", "label"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "label": { "type": "string", "minLength": 1 },
+          "desc": { "type": "string" },
+          "recommended": { "type": "boolean", "default": false }
+        }
+      }
+    },
+    "multi": { "type": "boolean", "default": false, "description": "是否多选" },
+    "allow_free_text": { "type": "boolean", "default": false },
+    "default_option": {
+      "type": ["string", "null"],
+      "description": "超时默认选项 id；必须属于 options；空表示无默认（超时后 expired）"
+    },
+    "timeout_s": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3600,
+      "default": 120,
+      "description": "超时秒数；0 表示不超时"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["pending", "answered", "timeout_default", "cancelled", "expired"]
+    },
+    "answer": {
+      "type": ["object", "null"],
+      "properties": {
+        "selected": { "type": "array", "items": { "type": "string" } },
+        "labels": { "type": "array", "items": { "type": "string" } },
+        "free_text": { "type": "string" },
+        "action": { "type": "string", "enum": ["submit", "timeout", "cancel"] },
+        "by": { "type": "string" },
+        "at": { "type": "number" }
+      }
+    },
+    "created_at": { "type": "number" },
+    "expires_at": { "type": "number", "description": "到点时间戳；0 表示不超时" },
+    "resolved_at": { "type": "number" }
+  }
+}

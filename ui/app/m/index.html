@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="玉衡">
+<title>玉衡 · 手机端</title>
+<link rel="manifest" href="/m/manifest.webmanifest">
+<link rel="icon" href="/m/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/m/icon.svg">
+<style>
+  :root{
+    --bg:#0b0c0f;--panel:#14161c;--panel-2:#191c24;--line:rgba(240,235,232,.09);--line-2:rgba(240,235,232,.16);
+    --text:#ede9e7;--text-2:#a8a3a0;--text-3:#77726f;--accent:#5a8dff;--accent-2:#3f6fea;--ok:#3ed598;--warn:#ffa827;--bad:#ff5a4f;
+    --r:14px;--r-sm:10px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  body{min-height:100vh;padding-bottom:calc(28px + env(safe-area-inset-bottom));background:radial-gradient(120% 60% at 50% 0%,#141a26 0%,#0b0c0f 62%)}
+  header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;background:rgba(11,12,15,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+  header .logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(140deg,#1a2130,#0b0c0f);border:1px solid var(--line-2);display:grid;place-items:center;flex:none}
+  header .logo svg{width:20px;height:20px}
+  header b{font-size:16px;letter-spacing:.04em}
+  header em{font-style:normal;font-size:10.5px;color:var(--text-3);font-family:ui-monospace,Consolas,monospace;margin-left:auto}
+  main{padding:14px 14px 0;max-width:640px;margin:0 auto}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+  .card h2{margin:0 0 4px;font-size:15px;font-weight:600;line-height:1.5}
+  .muted{color:var(--text-2);font-size:12.5px;line-height:1.65}
+  .tiny{color:var(--text-3);font-size:11px;line-height:1.6;font-family:ui-monospace,Consolas,monospace}
+  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .chip{font-family:ui-monospace,Consolas,monospace;font-size:10px;letter-spacing:.06em;padding:2px 8px;border-radius:99px;border:1px solid var(--line-2);color:var(--text-2)}
+  .chip.q{color:#9cc0ff;border-color:rgba(110,168,254,.45);background:rgba(110,168,254,.1)}
+  .chip.o{color:#ffd08a;border-color:rgba(255,168,39,.45);background:rgba(255,168,39,.1)}
+  .chip.d{color:#b9a8ff;border-color:rgba(150,120,255,.45);background:rgba(150,120,255,.1)}
+  .chip.t{color:#ffb4ac;border-color:rgba(255,90,79,.45);background:rgba(255,90,79,.1)}
+  .chip.ok{color:#9be7c4;border-color:rgba(62,213,152,.45);background:rgba(62,213,152,.1)}
+  button{font:inherit;color:inherit;cursor:pointer}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:13px 16px;border-radius:12px;border:1px solid rgba(110,168,254,.55);background:linear-gradient(180deg,#5a8dff,#3f6fea);color:#fff;font-weight:600;font-size:15px}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.5}
+  .btn.ghost{background:rgba(255,255,255,.03);border-color:var(--line-2);color:var(--text-2);font-weight:500}
+  .btn.sm{width:auto;padding:8px 12px;font-size:12.5px;border-radius:9px;font-weight:500}
+  .btn.danger{background:rgba(255,90,79,.14);border-color:rgba(255,90,79,.5);color:#ffb4ac}
+  input[type=text],input[type=tel]{width:100%;padding:13px 14px;border-radius:12px;background:#07080a;border:1px solid var(--line-2);color:var(--text);font-size:16px;outline:none}
+  input:focus{border-color:rgba(110,168,254,.6)}
+  .opt{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;padding:11px 12px;border-radius:11px;background:rgba(255,255,255,.025);border:1px solid var(--line);margin-top:8px}
+  .opt .k{flex:none;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--text-2);background:rgba(255,255,255,.06);border:1px solid var(--line-2)}
+  .opt .m{min-width:0;flex:1}
+  .opt b{display:block;font-size:13.5px;font-weight:500}
+  .opt .rec{font-family:ui-monospace,Consolas,monospace;font-size:9.5px;padding:1px 6px;border-radius:99px;color:#9be7c4;background:rgba(62,213,152,.12);border:1px solid rgba(62,213,152,.35);margin-left:6px}
+  .opt small{display:block;color:var(--text-2);font-size:12px;line-height:1.55;margin-top:2px}
+  .opt small.op{color:var(--warn)}
+  .opt.is-on{border-color:rgba(110,168,254,.7);background:rgba(110,168,254,.14)}
+  .opt.is-on .k{background:rgba(110,168,254,.25);color:#dce9ff;border-color:rgba(110,168,254,.6)}
+  .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:#1d2433;border:1px solid var(--line-2);color:var(--text);padding:10px 16px;border-radius:99px;font-size:13px;transition:all .2s;z-index:20;max-width:88vw;text-align:center}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.bad{background:#3a1b1b;border-color:rgba(255,90,79,.5);color:#ffc7c2}
+  .sheet{position:fixed;inset:0;z-index:30;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(2px)}
+  .sheet.on{display:flex}
+  .sheet__box{width:100%;max-width:640px;background:var(--panel);border:1px solid var(--line-2);border-radius:18px 18px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+  .sheet__box h3{margin:0 0 6px;font-size:16px}
+  .sheet__act{display:flex;gap:10px;margin-top:16px}
+  .sheet__act .btn{flex:1}
+  .empty{text-align:center;color:var(--text-3);padding:34px 10px;font-size:13px}
+  .hidden{display:none!important}
+  .err{color:#ffb4ac;background:rgba(255,90,79,.09);border:1px solid rgba(255,90,79,.3);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.65;margin-top:10px;white-space:pre-wrap}
+  .bar{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+  .bar .grow{flex:1}
+  footer{text-align:center;padding:14px 0 6px;color:var(--text-3);font-size:10.5px;font-family:ui-monospace,Consolas,monospace}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo" aria-hidden="true">
+    <svg viewBox="0 0 192 192"><circle cx="96" cy="96" r="52" fill="none" stroke="#8fb8ff" stroke-width="10"/><path d="M96 40 L108 84 L152 96 L108 108 L96 152 L84 108 L40 96 L84 84 Z" fill="#5a8dff"/></svg>
+  </span>
+  <b>玉衡 · 手机端</b>
+  <em id="modeTag">未配对</em>
+</header>
+
+<main>
+  <!-- 配对 -->
+  <section id="pairView">
+    <div class="card">
+      <h2>与电脑配对</h2>
+      <p class="muted">在电脑端玉衡控制台点「手机端」生成二维码 / 6 位配对码。手机与电脑需在同一局域网；不走云中继。</p>
+      <div style="height:10px"></div>
+      <label class="tiny" for="codeInput">6 位配对码</label>
+      <input id="codeInput" type="tel" inputmode="numeric" maxlength="6" placeholder="例如 302815" autocomplete="one-time-code">
+      <div style="height:8px"></div>
+      <label class="tiny" for="nameInput">设备名（可选）</label>
+      <input id="nameInput" type="text" maxlength="40" placeholder="我的手机">
+      <div style="height:12px"></div>
+      <button class="btn" id="pairBtn" type="button">配对这台手机</button>
+      <div id="pairErr" class="err hidden"></div>
+      <p class="tiny" style="margin-top:10px">配对码 5 分钟内有效、只能用一次。配对后只获得「查看卡片 + 二次确认审批」权限，令牌保存在本机。</p>
+    </div>
+  </section>
+
+  <!-- 卡片 -->
+  <section id="cardsView" class="hidden">
+    <div class="bar">
+      <span class="tiny grow" id="deviceInfo">已配对</span>
+      <button class="btn ghost sm" id="refreshBtn" type="button">刷新</button>
+      <button class="btn ghost sm danger" id="unpairBtn" type="button">解除本机</button>
+    </div>
+    <div id="cards"></div>
+    <div id="cardsErr" class="err hidden"></div>
+  </section>
+
+  <!-- 一次性签名链接 -->
+  <section id="linkView" class="hidden">
+    <div id="linkCard"></div>
+    <div id="linkErr" class="err hidden"></div>
+    <p class="tiny" style="margin-top:10px">这是一次性签名链接：只能处理这一张卡，提交后或过期即失效。</p>
+  </section>
+
+  <footer>玉衡 YUHENG · 局域网直连 · 无云中继 · 审批需二次确认</footer>
+</main>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true">
+  <div class="sheet__box">
+    <h3 id="sheetTitle">确认提交？</h3>
+    <p class="muted" id="sheetDesc"></p>
+    <div class="sheet__act">
+      <button class="btn ghost" id="sheetCancel" type="button">再看看</button>
+      <button class="btn" id="sheetOk" type="button">确认提交</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+  var TOKEN_KEY = 'yuheng.m.device';
+  var NAME_KEY = 'yuheng.m.name';
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { token: localStorage.getItem(TOKEN_KEY) || '', name: localStorage.getItem(NAME_KEY) || '', cards: [], link: '', pendingSubmit: null, busy: false };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  function toast(msg, bad) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast on' + (bad ? ' bad' : '');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { t.className = 'toast'; }, 3200);
+  }
+  function showErr(id, msg) { var e = $(id); if (!e) return; if (msg) { e.textContent = msg; e.classList.remove('hidden'); } else { e.classList.add('hidden'); } }
+
+  async function api(path, opt) {
+    opt = opt || {};
+    var headers = { 'Content-Type': 'application/json' };
+    if (opt.token) headers['X-Device-Token'] = opt.token;
+    var r = await fetch(path, { method: opt.method || 'GET', headers: headers, body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store' });
+    var j;
+    try { j = await r.json(); } catch (e) { throw new Error('返回不是 JSON（HTTP ' + r.status + '）'); }
+    if (!j || j.ok !== true) {
+      var er = (j && j.error) || {};
+      var err = new Error(er.message || ('HTTP ' + r.status));
+      err.code = er.code || 'error';
+      err.status = r.status;
+      throw err;
+    }
+    return j.data;
+  }
+
+  function setMode(text) { $('modeTag').textContent = text; }
+
+  /* ---------------- 配对 ---------------- */
+  async function doPair() {
+    var code = ($('codeInput').value || '').trim();
+    var name = ($('nameInput').value || '').trim() || '我的手机';
+    if (!/^\d{6}$/.test(code)) { showErr('pairErr', '请输入 6 位数字配对码'); return; }
+    $('pairBtn').disabled = true;
+    showErr('pairErr', '');
+    try {
+      var d = await api('/m/api/pair', { method: 'POST', body: { code: code, device_name: name } });
+      state.token = d.token || '';
+      state.name = d.name || name;
+      localStorage.setItem(TOKEN_KEY, state.token);
+      localStorage.setItem(NAME_KEY, state.name);
+      $('codeInput').value = '';
+      toast('配对成功');
+      await enterCards();
+    } catch (e) {
+      showErr('pairErr', e.message || '配对失败');
+    }
+    $('pairBtn').disabled = false;
+  }
+
+  function showPair() {
+    $('pairView').classList.remove('hidden');
+    $('cardsView').classList.add('hidden');
+    $('linkView').classList.add('hidden');
+    setMode('未配对');
+  }
+
+  /* ---------------- 卡片 ---------------- */
+  var KIND_LABEL = { question: '选项卡', opinion: '观点卡', decision: '决定卡', tool: '工具审批' };
+  var KIND_CLS = { question: 'q', opinion: 'o', decision: 'd', tool: 't' };
+
+  function cardOptions(c) {
+    var card = c.card || {};
+    if (c.kind === 'tool') return [];
+    var opts = Array.isArray(card.options) ? card.options : [];
+    return opts.map(function (o) {
+      return { id: o.id, label: o.label || o.id, desc: o.desc || '', opinion: o.opinion || '', recommended: !!o.recommended || card.recommendation === o.id };
+    });
+  }
+
+  function renderCards() {
+    var box = $('cards');
+    if (!state.cards.length) {
+      box.innerHTML = '<div class="empty">暂时没有需要你拍板的卡片<br>有新建议 / 审批时点右上角「刷新」</div>';
+      return;
+    }
+    box.innerHTML = state.cards.map(function (c, ci) {
+      var opts = cardOptions(c);
+      var card = c.card || {};
+      var head = '<div class="row" style="margin-bottom:8px"><span class="chip ' + (KIND_CLS[c.kind] || '') + '">' + esc(KIND_LABEL[c.kind] || c.kind) + '</span><span class="tiny">' + esc(c.subtitle || '') + '</span></div>';
+      var title = '<h2>' + esc(c.title || '') + '</h2>';
+      var extra = '';
+      if (c.kind === 'opinion' && card.doc_path) extra += '<p class="tiny" style="margin:6px 0 0">详细文档：' + esc(card.doc_path) + '</p>';
+      if (c.kind === 'tool') {
+        var nm = (card.name || '');
+        extra += '<p class="muted" style="margin-top:6px">工具：<b>' + esc(nm) + '</b>' + (card.reason ? ' · ' + esc(card.reason) : '') + '</p>';
+        extra += '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn sm" type="button" data-act="tool-ok" data-idx="' + ci + '">批准执行</button><button class="btn ghost sm danger" type="button" data-act="tool-no" data-idx="' + ci + '">拒绝</button></div>';
+      } else {
+        opts.forEach(function (o, oi) {
+          extra += '<button class="opt" type="button" data-act="pick" data-idx="' + ci + '" data-oid="' + esc(o.id) + '">' +
+            '<span class="k">' + (oi < 9 ? oi + 1 : '·') + '</span><span class="m"><b>' + esc(o.label) + (o.recommended ? '<span class="rec">推荐</span>' : '') + '</b>' +
+            (o.desc ? '<small>' + esc(o.desc) + '</small>' : '') +
+            (o.opinion ? '<small class="op">意见：' + esc(o.opinion) + '</small>' : '') + '</span></button>';
+        });
+        extra += '<div style="height:10px"></div><button class="btn" type="button" data-act="submit" data-idx="' + ci + '">提交这张卡</button>';
+      }
+      return '<div class="card" data-card="' + ci + '">' + head + title + extra + '</div>';
+    }).join('');
+    // 恢复已选中的选项高亮
+    state.cards.forEach(function (c, ci) {
+      if (!c._sel) return;
+      var nodes = box.querySelectorAll('.opt[data-idx="' + ci + '"]');
+      nodes.forEach(function (n) { n.classList.toggle('is-on', n.dataset.oid === c._sel); });
+    });
+  }
+
+  async function loadCards() {
+    showErr('cardsErr', '');
+    try {
+      var d = await api('/m/api/cards', { token: state.token });
+      state.cards = (d && d.cards) || [];
+      $('deviceInfo').textContent = (state.name || '已配对设备') + ' · ' + state.cards.length + ' 张待处理';
+      renderCards();
+    } catch (e) {
+      if (e.code === 'unauthorized' || e.code === 'revoked' || e.status === 401) {
+        if (e.code === 'revoked') { localStorage.removeItem(TOKEN_KEY); state.token = ''; }
+        showPair();
+        toast(e.message || '请先配对', true);
+      } else {
+        showErr('cardsErr', e.message || '加载失败');
+      }
+    }
+  }
+
+  async function enterCards() {
+    $('pairView').classList.add('hidden');
+    $('linkView').classList.add('hidden');
+    $('cardsView').classList.remove('hidden');
+    setMode('已配对');
+    await loadCards();
+  }
+
+  /* ---------------- 二次确认提交 ---------------- */
+  function openSheet(title, desc, onOk) {
+    $('sheetTitle').textContent = title;
+    $('sheetDesc').textContent = desc;
+    state.pendingSubmit = onOk;
+    $('sheet').classList.add('on');
+  }
+  function closeSheet() { $('sheet').classList.remove('on'); state.pendingSubmit = null; }
+
+  async function decide(c, payload) {
+    if (state.busy) return;
+    state.busy = true;
+    try {
+      var body = Object.assign({ kind: c.kind, id: c.id, confirm: true }, payload);
+      if (state.link) {
+        body.link = state.link;
+        await api('/m/api/link/decide', { method: 'POST', body: body });
+        toast('已提交'); state.link = '';
+        $('linkCard').innerHTML = '<div class="card"><h2>已处理</h2><p class="muted">这张卡的决定已提交。可关闭页面。</p></div>';
+      } else {
+        await api('/m/api/decide', { method: 'POST', token: state.token, body: body });
+        toast('已提交');
+        await loadCards();
+      }
+    } catch (e) {
+      toast(e.message || '提交失败', true);
+      if (e.code === 'unauthorized' || e.code === 'revoked') showPair();
+    }
+    state.busy = false;
+  }
+
+  function confirmThenDecide(c, payload, label) {
+    var txt = c.title || '';
+    if (label) txt += ' → ' + label;
+    openSheet('确认提交？', '将执行：' + txt + '。提交后不可撤销（可在电脑端审计里查看）。', function () { decide(c, payload); });
+  }
+
+  $('cards').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]');
+    if (!b) return;
+    var ci = Number(b.dataset.idx);
+    var c = state.cards[ci];
+    if (!c) return;
+    var act = b.dataset.act;
+    if (act === 'pick') {
+      c._sel = b.dataset.oid;
+      $('cards').querySelectorAll('.opt[data-idx="' + ci + '"]').forEach(function (n) { n.classList.toggle('is-on', n.dataset.oid === c._sel); });
+      return;
+    }
+    if (act === 'submit') {
+      if (!c._sel) { toast('请先选一个选项', true); return; }
+      var opts = cardOptions(c);
+      var hit = opts.find(function (o) { return o.id === c._sel; }) || {};
+      confirmThenDecide(c, { option: c._sel, selected: [c._sel], action: 'submit' }, hit.label || c._sel);
+      return;
+    }
+    if (act === 'tool-ok') {
+      confirmThenDecide(c, { action: 'approve' }, '批准执行 ' + ((c.card && c.card.name) || ''));
+      return;
+    }
+    if (act === 'tool-no') {
+      confirmThenDecide(c, { action: 'deny' }, '拒绝执行');
+    }
+  });
+
+  /* ---------------- 一次性链接视图 ---------------- */
+  async function enterLink(token) {
+    state.link = token;
+    $('pairView').classList.add('hidden');
+    $('cardsView').classList.add('hidden');
+    $('linkView').classList.remove('hidden');
+    setMode('签名链接');
+    showErr('linkErr', '');
+    try {
+      var d = await api('/m/api/link/redeem', { method: 'POST', body: { token: token } });
+      var c = { kind: d.kind, id: d.id, title: '', subtitle: '一次性签名链接', card: d.card || {}, _sel: '' };
+      if (d.kind === 'question') c.title = (d.card && d.card.question) || '';
+      else if (d.kind === 'opinion') c.title = (d.card && d.card.headline) || '';
+      else if (d.kind === 'decision') c.title = (d.card && d.card.question) || '';
+      else if (d.kind === 'tool') c.title = '待批准工具：' + ((d.card && d.card.name) || '');
+      var opts = cardOptions(c);
+      var html = '<div class="card"><div class="row" style="margin-bottom:8px"><span class="chip ' + (KIND_CLS[c.kind] || '') + '">' + esc(KIND_LABEL[c.kind] || c.kind) + '</span><span class="tiny">一次性签名链接</span></div><h2>' + esc(c.title) + '</h2>';
+      if (c.kind === 'tool') {
+        html += '<p class="muted" style="margin-top:6px">工具：<b>' + esc((c.card && c.card.name) || '') + '</b></p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn sm" type="button" data-l="ok">批准执行</button><button class="btn ghost sm danger" type="button" data-l="no">拒绝</button></div>';
+      } else {
+        opts.forEach(function (o, oi) {
+          html += '<button class="opt" type="button" data-l="pick" data-oid="' + esc(o.id) + '"><span class="k">' + (oi + 1) + '</span><span class="m"><b>' + esc(o.label) + (o.recommended ? '<span class="rec">推荐</span>' : '') + '</b>' + (o.opinion ? '<small class="op">意见：' + esc(o.opinion) + '</small>' : (o.desc ? '<small>' + esc(o.desc) + '</small>' : '')) + '</span></button>';
+        });
+        html += '<div style="height:10px"></div><button class="btn" type="button" data-l="submit">确认提交这张卡</button>';
+      }
+      html += '</div>';
+      $('linkCard').innerHTML = html;
+      $('linkCard').onclick = function (ev) {
+        var b = ev.target.closest('[data-l]');
+        if (!b) return;
+        var act = b.dataset.l;
+        if (act === 'pick') { c._sel = b.dataset.oid; $('linkCard').querySelectorAll('.opt').forEach(function (n) { n.classList.toggle('is-on', n.dataset.oid === c._sel); }); return; }
+        if (act === 'submit') { if (!c._sel) { toast('请先选一个选项', true); return; } var hit = opts.find(function (o) { return o.id === c._sel; }) || {}; confirmThenDecide(c, { option: c._sel, selected: [c._sel], action: 'submit' }, hit.label || c._sel); return; }
+        if (act === 'ok') { confirmThenDecide(c, { action: 'approve' }, '批准执行'); return; }
+        if (act === 'no') confirmThenDecide(c, { action: 'deny' }, '拒绝执行');
+      };
+    } catch (e) {
+      showErr('linkErr', e.message || '链接无效');
+      setMode('链接失效');
+    }
+  }
+
+  /* ---------------- 事件绑定与启动 ---------------- */
+  $('pairBtn').addEventListener('click', doPair);
+  $('codeInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') doPair(); });
+  $('refreshBtn').addEventListener('click', function () { loadCards(); toast('已刷新'); });
+  $('unpairBtn').addEventListener('click', function () {
+    openSheet('解除本机绑定？', '会清除本机保存的设备令牌；再次使用需在电脑端重新配对（不会撤销设备，如需撤销请在电脑端操作）。', function () {
+      localStorage.removeItem(TOKEN_KEY);
+      state.token = '';
+      showPair();
+      toast('已清除本机令牌');
+    });
+  });
+  $('sheetCancel').addEventListener('click', closeSheet);
+  $('sheetOk').addEventListener('click', function () { var fn = state.pendingSubmit; closeSheet(); if (fn) fn(); });
+  $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) closeSheet(); });
+
+  (async function boot() {
+    if ('serviceWorker' in navigator) {
+      try { await navigator.serviceWorker.register('/m/sw.js', { scope: '/m/' }); } catch (e) {}
+    }
+    var q = new URLSearchParams(location.search);
+    var link = q.get('link');
+    if (link) { enterLink(link); return; }
+    var code = q.get('code');
+    if (code) { $('codeInput').value = code.replace(/\D/g, '').slice(0, 6); }
+    if (state.token) { enterCards(); } else { showPair(); }
+    if (state.name) $('nameInput').value = state.name;
+    // 页面可见时每 20 秒静默刷新一次卡片
+    setInterval(function () { if (document.visibilityState === 'visible' && state.token && !state.link) loadCards(); }, 20000);
+  })();
+})();
+</script>
+</body>
+</html>

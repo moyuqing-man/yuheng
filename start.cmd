@@ -1,24 +1,27 @@
 @echo off
 rem ============================================================
-rem  Tuzhu ATLAS-4 - one click launcher
+rem  Yuheng YUHENG - one click launcher
 rem  All messages are ASCII on purpose: keeps working under any
 rem  Windows code page (936 / 65001 / en-US).
 rem ============================================================
 setlocal enabledelayedexpansion
-title Tuzhu ATLAS-4
+title Yuheng YUHENG
 set "ROOT=%~dp0"
 if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
-set "EXE=%ROOT%\tuzhu-daemon\target\release\tuzhu.exe"
-set "DRONE=%ROOT%\tuzhu-daemon\target\release\tuzhu-drone.exe"
+set "EXE=%ROOT%\yuheng-daemon\target\release\yuheng.exe"
+if not exist "%EXE%" if exist "%ROOT%\yuheng.exe" set "EXE=%ROOT%\yuheng.exe"
+set "DRONE=%ROOT%\yuheng-daemon\target\release\yuheng-drone.exe"
+if not exist "%DRONE%" if exist "%ROOT%\yuheng-drone.exe" set "DRONE=%ROOT%\yuheng-drone.exe"
 set "PORT=7420"
 if not exist "%ROOT%\runs" mkdir "%ROOT%\runs" >nul 2>nul
-rem SQLite 放在项目内：%LOCALAPPDATA%\tuzhu 不可写时内核会退回 fallback，
+if not exist "%LOCALAPPDATA%\yuheng" mkdir "%LOCALAPPDATA%\yuheng" >nul 2>nul
+rem SQLite 放在项目内：%LOCALAPPDATA%\yuheng 不可写时内核会退回 fallback，
 rem 导致项目/会话标识每次启动都变、会话列表恒为空。
-set "TUZHU_DB=%ROOT%\runs\tuzhu.db"
+set "YUHENG_DB=%ROOT%\runs\yuheng.db"
 
 echo.
 echo  ==========================================
-echo   Tuzhu ATLAS-4   local delivery kernel
+echo   Yuheng YUHENG   local engineering agent
 echo   project: %ROOT%
 echo  ==========================================
 echo.
@@ -27,7 +30,7 @@ echo [1/5] kernel binary
 if not exist "%EXE%" (
   echo   [FAIL] not found: %EXE%
   echo   Build once:
-  echo     cd /d "%ROOT%\tuzhu-daemon"
+  echo     cd /d "%ROOT%\yuheng-daemon"
   echo     powershell -ExecutionPolicy Bypass -File build.ps1
   echo   The built exe is portable: copy it with ui\ to any machine.
   pause
@@ -35,16 +38,16 @@ if not exist "%EXE%" (
 )
 echo   OK
 if exist "%DRONE%" (
-  echo   plugin: tuzhu-drone.exe found
+  echo   plugin: yuheng-drone.exe found
 ) else (
   echo   plugin: NOT found - gates/bench/chain will be unavailable;
-  echo           build tuzhu-daemon (it produces tuzhu.exe + tuzhu-drone.exe together).
+  echo           build yuheng-daemon (it produces yuheng.exe + yuheng-drone.exe together).
 )
 
 echo [2/5] web ui
 if not exist "%ROOT%\ui\app\index.html" (
   echo   [FAIL] not found: %ROOT%\ui\app\index.html
-  echo   The ui is a single html file; keep it next to tuzhu.exe.
+  echo   The ui is a single html file; keep it next to yuheng.exe.
   pause
   exit /b 1
 )
@@ -75,7 +78,7 @@ if not errorlevel 1 (
   if not errorlevel 1 (
     curl -s -o nul "http://127.0.0.1:%PORT%/health"
     if not errorlevel 1 (
-      echo   yes, it is tuzhu-daemon. opening ui.
+      echo   yes, it is yuheng-daemon. opening ui.
       start "" "http://127.0.0.1:%PORT%/"
       exit /b 0
     )
@@ -86,7 +89,7 @@ if not errorlevel 1 (
   pause
   exit /b 1
 )
-start "tuzhu-daemon" /min "%EXE%" serve --port %PORT% --root "%ROOT%"
+start "yuheng-daemon" /min "%EXE%" serve --port %PORT% --root "%ROOT%"
 
 set /a WAIT=0
 :waitloop
@@ -96,7 +99,7 @@ if not errorlevel 1 goto :ready
 set /a WAIT+=1
 if %WAIT% lss 15 goto :waitloop
 echo   [FAIL] kernel did not answer in 15s.
-echo   Check the minimized "tuzhu-daemon" window for the real error.
+echo   Check the minimized "yuheng-daemon" window for the real error.
 pause
 exit /b 1
 
@@ -110,9 +113,9 @@ echo  ==========================================
 echo   ready: http://127.0.0.1:%PORT%/
 echo   data stays on this machine:
 echo     %ROOT%\deliverables   %ROOT%\runs
-echo   sqlite: %TUZHU_DB%
-echo   model config: %%LOCALAPPDATA%%\tuzhu\agent.json
-echo   stop: close the minimized "tuzhu-daemon" window
+echo   sqlite: %YUHENG_DB%
+echo   model config: %%LOCALAPPDATA%%\yuheng\agent.json
+echo   stop: close the minimized "yuheng-daemon" window
 echo  ==========================================
 echo.
 if exist "%ROOT%\local-llm.cmd" (

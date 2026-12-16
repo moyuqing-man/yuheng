@@ -12,7 +12,7 @@
     {
       "id": "product",
       "name": "产品落地 G8–G13（LUMA One 掌上共生 AI 终端）",
-      "script": ".trae/skills/product-chain/scripts/chain.py",
+      "script": "engine/skills/product-chain/scripts/chain.py",
       "args": [
         "--project", "work/luma/project.json",
         "--brief", "work/luma/brief.md",

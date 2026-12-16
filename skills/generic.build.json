@@ -1,9 +1,16 @@
 {
-  "schema": "tuzhu/skill@1",
+  "schema": "yuheng/skill@1",
   "id": "generic.build",
   "name": "造一个交付包",
   "version": "0.1.0",
   "domain": "generic",
+  "weight": 0,
+  "kind": "workflow",
+  "source": "builtin",
+  "author": "workspace",
+  "direction": "generic.build",
+  "domains": ["generic"],
+  "risk": { "writes": true, "executes": true, "needs_confirm": true },
   "summary": "起链路 → 看运行态 → 出交付包，产物落在指定 runs 目录",
   "when": "用户说「做一个 / 出一版交付包 / 把方案落地」时",
   "inputs": [

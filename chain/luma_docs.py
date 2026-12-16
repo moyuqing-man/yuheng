@@ -17,7 +17,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-PC = os.path.join(ROOT, ".trae", "skills", "product-chain", "scripts")
+PC = os.path.join(ROOT, "engine", "skills", "product-chain", "scripts")
 sys.path.insert(0, PC)
 from pc_core import ensure_dir, load_json, now_iso, save_json, utf8_stdout  # noqa: E402
 

@@ -226,7 +226,7 @@ def run_all(args: argparse.Namespace) -> int:
         for k, v in (step.get("env") or {}).items():
             sv = str(v)
             # 相对路径按 ROOT 解析成绝对路径：子进程 cwd 不是 ROOT，相对路径会失效
-            if sv.startswith(("work/", "spec/", "chain/", ".trae/", "output/")):
+            if sv.startswith(("work/", "spec/", "chain/", "engine/", "output/")):
                 cand = ROOT / sv
                 if cand.exists():
                     sv = str(cand.resolve())
@@ -970,7 +970,7 @@ def main() -> int:
                 "priority": "P2",
                 "code": "KNOWLEDGE_INDEX",
                 "detail": "知识层已有 SKILL references/查证 JSON/研究报告，但没有检索索引与版本冻结。",
-                "evidence": ".trae/skills/",
+                "evidence": "engine/skills/",
             },
             {
                 "level": "product",

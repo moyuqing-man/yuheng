@@ -1,0 +1,211 @@
+{
+  "mode": "image",
+  "schema": "yuheng/intake.result@1",
+  "sku": "ref-bracket",
+  "category": "bracket",
+  "brief": "# 需求简报 · 壁挂支架（参考图引导）\n\n## 输入\n\n- 参考图：`fixtures/intake/reference_bracket.png`（存在：True；像素：1×1）\n- 提示：壁挂支架参考图\n- 品类模板：`bracket`\n- 置信度：0.36（G0 状态：**degraded**）\n\n## assumed[]（全部尺寸均为假设，需标定）\n\n| 字段 | 假设值 | 原因 |\n|---|---|---|\n| scale_mm | 160.0 | 参考图无比例尺/参照物：按常见尺寸假设长边基准 160 mm，需实测标定 |\n| wall_width_mm | 120.0 | 墙板宽（按图像轮廓比例推算） |\n| wall_height_mm | 88.0 | 墙板高（按图像轮廓比例推算） |\n| wall_thickness_mm | 8.0 | 板厚（单图无法判厚度，工艺假设） |\n| arm_length_mm | 160.0 | 挂臂长（缩放自图像长边） |\n| arm_width_mm | 80.0 | 挂臂宽（假设） |\n| arm_height_mm | 40.0 | 挂臂高（假设） |\n| hook_width_mm | 90.0 | 挂钩宽（假设） |\n| hook_height_mm | 80.0 | 挂钩高（假设） |\n| hook_depth_mm | 50.0 | 挂钩深（单图不可测，假设） |\n| load_kg | 15.0 | 设计载荷（假设） |\n\n## 边界\n\n- 单图只能引导参数化整体；缺尺寸/比例尺/视角已记入 assumed[] 与 G0，不假装精确；\n- 真实可制造几何需多视图或实测尺寸（PC-23）。\n",
+  "concept": {
+    "L1_whole": {
+      "form": "壁挂式双锚点 + 悬臂 + 挂钩，整机挂墙承重",
+      "envelope_mm": [
+        120.0,
+        160.0,
+        50.0
+      ],
+      "mass_budget_kg": 1.2,
+      "load_case": "挂钩端静载 15.0 kg（147.2 N）",
+      "truth_level": "designed"
+    },
+    "L2_disciplines": [
+      {
+        "category": "structural",
+        "metric": "safety_factor",
+        "value": 3.2,
+        "threshold": 2.5,
+        "unit": ""
+      },
+      {
+        "category": "stability",
+        "metric": "first_freq_hz",
+        "value": 48.0,
+        "threshold": 20.0,
+        "unit": "Hz"
+      },
+      {
+        "category": "safety",
+        "metric": "anchor_capacity_n",
+        "value": 4800.0,
+        "threshold": 294.4,
+        "unit": "N"
+      }
+    ],
+    "L3_layout": {
+      "modules": [
+        "墙板（固定）",
+        "挂臂（可折叠转轴）",
+        "挂钩（螺栓连接）"
+      ],
+      "interfaces": [
+        "墙板-挂臂：销轴副",
+        "挂臂-挂钩：M5 螺栓",
+        "墙板-墙体：2×M8 膨胀螺栓"
+      ],
+      "assembly_dir": "+Z 套装，再由下向上锁螺栓"
+    }
+  },
+  "geometry_strategy": {
+    "kind": "parametric_plate_bracket",
+    "parameters": {
+      "wall_w": 120.0,
+      "wall_h": 88.0,
+      "wall_t": 8.0,
+      "arm_len": 160.0,
+      "arm_w": 80.0,
+      "arm_h": 40.0,
+      "hook_w": 90.0,
+      "hook_h": 80.0,
+      "hook_d": 50.0
+    },
+    "generator": "parametric template（PC-12 e2e 会用 part_geom 生成真实 STL/STEP）",
+    "manufacturability_notes": [
+      "墙板/挂臂/挂钩 ≤300 mm 可用 FDM 打印；转轴孔与销按 H9/h9 配作；墙固为设计假设"
+    ],
+    "input_limitation": "单张参考图只提供轮廓/比例先验：3D 为 2.5D 浅浮雕，不可直接打印；真实体积需多视图（PC-23）",
+    "image_meta": {
+      "path": "fixtures/intake/reference_bracket.png",
+      "exists": true,
+      "width_px": 1,
+      "height_px": 1,
+      "aspect_w_over_h": 1.0,
+      "scale_known": false
+    }
+  },
+  "assumed": [
+    {
+      "field": "scale_mm",
+      "value": 160.0,
+      "why": "参考图无比例尺/参照物：按常见尺寸假设长边基准 160 mm，需实测标定"
+    },
+    {
+      "field": "wall_width_mm",
+      "value": 120.0,
+      "why": "墙板宽（按图像轮廓比例推算）"
+    },
+    {
+      "field": "wall_height_mm",
+      "value": 88.0,
+      "why": "墙板高（按图像轮廓比例推算）"
+    },
+    {
+      "field": "wall_thickness_mm",
+      "value": 8.0,
+      "why": "板厚（单图无法判厚度，工艺假设）"
+    },
+    {
+      "field": "arm_length_mm",
+      "value": 160.0,
+      "why": "挂臂长（缩放自图像长边）"
+    },
+    {
+      "field": "arm_width_mm",
+      "value": 80.0,
+      "why": "挂臂宽（假设）"
+    },
+    {
+      "field": "arm_height_mm",
+      "value": 40.0,
+      "why": "挂臂高（假设）"
+    },
+    {
+      "field": "hook_width_mm",
+      "value": 90.0,
+      "why": "挂钩宽（假设）"
+    },
+    {
+      "field": "hook_height_mm",
+      "value": 80.0,
+      "why": "挂钩高（假设）"
+    },
+    {
+      "field": "hook_depth_mm",
+      "value": 50.0,
+      "why": "挂钩深（单图不可测，假设）"
+    },
+    {
+      "field": "load_kg",
+      "value": 15.0,
+      "why": "设计载荷（假设）"
+    }
+  ],
+  "confidence": 0.36,
+  "g0": {
+    "schema": "yuheng/input_quality@1",
+    "gate": "G0",
+    "checked_at": "2026-12-16T04:17:34+08:00",
+    "mode": "image",
+    "status": "degraded",
+    "pass": true,
+    "assumed_count": 11,
+    "assumed_fields": [
+      "scale_mm",
+      "wall_width_mm",
+      "wall_height_mm",
+      "wall_thickness_mm",
+      "arm_length_mm",
+      "arm_width_mm",
+      "arm_height_mm",
+      "hook_width_mm",
+      "hook_height_mm",
+      "hook_depth_mm",
+      "load_kg"
+    ],
+    "missing": [
+      "scale_calibration",
+      "depth_mm",
+      "wall_width_mm",
+      "wall_height_mm",
+      "wall_thickness_mm",
+      "arm_length_mm",
+      "arm_width_mm",
+      "arm_height_mm",
+      "hook_width_mm",
+      "hook_height_mm",
+      "hook_depth_mm",
+      "load_kg"
+    ],
+    "confidence": 0.36,
+    "checks": [
+      {
+        "id": "INPUT_PRESENT",
+        "pass": true,
+        "detail": "收到参考图路径"
+      },
+      {
+        "id": "IMAGE_FILE_EXISTS",
+        "pass": true,
+        "detail": "图像文件存在"
+      },
+      {
+        "id": "SCALE_CALIBRATED",
+        "pass": false,
+        "detail": "缺比例尺/参照物：尺寸全部假设"
+      },
+      {
+        "id": "VIEW_COVERAGE",
+        "pass": false,
+        "detail": "单视角（1 张）：缺侧视/后视，深度与背面结构只能假设"
+      },
+      {
+        "id": "ASSUMED_RECORDED",
+        "pass": true,
+        "detail": "assumed[11] 每条含 field + why"
+      }
+    ],
+    "notes": [
+      "参考图适配器只做参数化整体引导；不把单图 3D 当真体积"
+    ]
+  },
+  "warnings": [
+    "单张参考图没有深度/背面信息，零件连接为模板假设"
+  ]
+}

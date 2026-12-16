@@ -1,0 +1,27 @@
+{
+  "_comment": "新建技能模板（文件名以下划线开头，内核不加载、不参与列表）。默认 weight=61（草稿区），source=import，放进 skills/_draft/ 等用户审查。禁止把 weight 写成 0：0 只属于 skills/ 顶层且被 skills.lock.json 哈希保护的内置技能，伪造 weight 0 会被 skill.audit 判非法。",
+  "schema": "yuheng/skill@1",
+  "id": "example.verb",
+  "name": "示例技能（改成一句话名字）",
+  "version": "0.1.0",
+  "domain": "example",
+  "kind": "workflow",
+  "weight": 61,
+  "source": "import",
+  "author": "your-name",
+  "status": "pending_review",
+  "direction": "example.verb",
+  "domains": ["example"],
+  "summary": "一句话说清这条技能把哪些已注册工具串成什么流程。",
+  "when": "用户说什么 / 什么场景下触发。",
+  "inputs": [
+    { "name": "target", "type": "string", "required": true, "desc": "要处理的目标，如 deliverables/<name>" }
+  ],
+  "steps": [
+    { "id": "list", "tool": "fs.list", "args": { "path": "${target}", "limit": "40" }, "on_error": "stop", "desc": "先看目标目录里有什么" }
+  ],
+  "expects": ["runs/example"],
+  "gates": [],
+  "risk": { "writes": false, "executes": false, "needs_confirm": false },
+  "hint": "汇报口径：一句话结论 + 产物路径；没产物就说没产物，不要编。"
+}

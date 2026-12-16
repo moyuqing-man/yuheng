@@ -67,7 +67,7 @@ def main() -> int:
     ]
     ok = all(c["pass"] for c in checks) and proc.returncode == 0
     report = {"schema": "designchain/mcp-smoke@1", "server": SERVER,
-              "config": os.path.join(ROOT, ".trae", "mcp.json"),
+              "config": os.path.join(ROOT, "config", "mcp.json"),
               "checks": checks, "pass": ok,
               "stderr_tail": (proc.stderr or "")[-800:],
               "tool_names": [t.get("name") for t in tools]}
@@ -76,7 +76,7 @@ def main() -> int:
         json.dump(report, f, ensure_ascii=False, indent=2)
     md = ["# MCP 接线（E3）", "",
           f'> 生成于 {os.path.basename(OUT)} · 结论 **{"pass" if ok else "fail"}**', "",
-          "`.trae/mcp.json` 里挂了两个 stdio server：`designchain`（本项目门禁/复跑/PMI）"
+          "`config/mcp.json`（同步自 `.trae/mcp.json`）里挂了两个 stdio server：`designchain`（本项目门禁/复跑/PMI）"
           "与 `meshforge`（3D 资产编排）。冒烟测试真的起了进程，依次发 "
           "`initialize` → `tools/list` → `tools/call`。", "",
           "| 编号 | 检查 | 实测 | 判定 |", "|---|---|---|---|"]

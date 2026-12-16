@@ -54,8 +54,8 @@ def build_mats():
     MATS["tpe"] = mat("M_tpe", "#181A1D", 0.0, 0.88)
     MATS["rubber"] = mat("M_rubber", "#0E1012", 0.0, 0.95)
     MATS["glass"] = mat("M_glass", "#A9DCEB", 0.0, 0.05, transmission=1.0, ior=1.5)
-    MATS["screen"] = mat("M_screen", "#061014", 0.15, 0.08, emit="#12C9E6", emit_strength=3.2)
-    MATS["glow"] = mat("M_glow", "#0A1418", 0.0, 0.3, emit="#3BE3F8", emit_strength=8.0)
+    MATS["screen"] = mat("M_screen", "#061014", 0.15, 0.08, emit="#0FB6D2", emit_strength=1.05)
+    MATS["glow"] = mat("M_glow", "#0A1418", 0.0, 0.3, emit="#3BE3F8", emit_strength=4.6)
     MATS["dot"] = mat("M_reddot", "#140404", 0.0, 0.2, emit="#FF2B3A", emit_strength=14.0)
 
 
@@ -172,30 +172,34 @@ def build():
 
     # 枪管 / 枪口环
     P.append(ring_x("barrel", -80, 318, 10, 12, "accent", seg=56, bev=0.8))
+    # 枪口：单环 + 一道亮环，不做一叠片子（叠片看起来像消音器，不像电磁枪）
     P.append(ring_x("muzzle_collar", 292, 310, 10, 37, "gun", bev=1.8))
-    for k in range(3):
-        P.append(box(f"muzzle_fin_{k}", (301, 0, 0), (16, 50, 7), "accent", bev=2.4, seg=2,
-                     rot=(-60 + k * 60, 0, 0)))
+    P.append(ring_x("muzzle_accent", 300, 306, 37, 40, "accent", bev=0.9))
     P.append(cyl("muzzle_bore", (301, 0, 0), 10.4, 19, "x", "rubber", 48, 0.5))
     P.append(box("vent_window", (245, -19.9, 10), (36, 1.6, 7), "dot", bev=0, seg=1))
 
-    # 托 + 抵肩垫
-    P.append(box("stock", (-355, 0, 4), (110, 40, 52), "poly", bev=6.0, seg=3))
+    # 托：金属托体 + 下方斜切楔（让托不是一块方砖）+ 抵肩垫 + 贴腮板 + 背带孔
+    P.append(box("stock", (-358, 0, 4), (116, 42, 52), "gun", bev=6.0, seg=3))
+    P.append(box("stock_wedge", (-372, 0, -24), (86, 38, 30), "gun", bev=5.0, seg=2, rot=(0, -8, 0)))
+    P.append(box("stock_comb", (-350, 0, 32), (92, 34, 9), "dark", bev=4.0, seg=2))
     P.append(box("butt_pad", (-424, 0, 0), (22, 44, 60), "tpe", bev=5.0, seg=3))
+    for s in (1, -1):
+        P.append(box(f"sling_lug_{s}", (-392, s * 22, -18), (26, 4, 9), "accent",
+                     bev=2.0, seg=2))
 
     # 握把（后倾 18°）+ 贴片 + 底盖
-    P.append(box("grip", (-232, 0, -74), (44, 34, 86), "poly", bev=6.0, seg=3, rot=(0, 18, 0)))
+    P.append(box("grip", (-232, 0, -74), (52, 36, 88), "poly", bev=6.0, seg=3, rot=(0, 18, 0)))
     for s in (1, -1):
-        P.append(box(f"grip_pad_{s}", (-232, s * 17.4, -74), (40, 3.4, 80), "tpe",
+        P.append(box(f"grip_pad_{s}", (-232, s * 17.2, -74), (44, 3.0, 80), "tpe",
                      bev=2.0, seg=2, rot=(0, 18, 0)))
-    P.append(box("grip_cap", (-250, 0, -114), (40, 30, 8), "accent", bev=2.0, seg=2,
+    P.append(box("grip_cap", (-252, 0, -116), (46, 32, 8), "accent", bev=2.0, seg=2,
                  rot=(0, 18, 0)))
 
     # 扳机护圈（前柱 + 底梁 + 后柱）与扳机
-    P.append(box("guard_front", (-176, 0, -58), (8, 20, 34), "poly", bev=3.0, seg=2))
-    P.append(box("guard_bottom", (-200, 0, -74), (60, 20, 8), "poly", bev=3.0, seg=2))
-    P.append(box("guard_rear", (-224, 0, -58), (8, 20, 34), "poly", bev=3.0, seg=2))
-    P.append(box("trigger", (-192, 0, -54), (7, 12, 26), "accent", bev=2.0, seg=2, rot=(0, 14, 0)))
+    P.append(box("guard_front", (-168, 0, -58), (10, 22, 40), "poly", bev=3.0, seg=2))
+    P.append(box("guard_bottom", (-196, 0, -74), (56, 22, 9), "poly", bev=3.0, seg=2))
+    P.append(box("guard_rear", (-220, 0, -60), (10, 22, 34), "poly", bev=3.0, seg=2))
+    P.append(box("trigger", (-184, 0, -52), (8, 13, 28), "accent", bev=2.0, seg=2, rot=(0, 14, 0)))
 
     # 显示屏（左侧）：凹台 + 玻璃 + 发光 UI
     P.append(box("display_bezel", (-130, -23.6, 6), (86, 3.2, 44), "dark", bev=3.0, seg=2))
@@ -288,7 +292,8 @@ def studio(dark=True):
 
 
 def camera(name, direction, target, lens=58.0, radius=0.40, margin=1.06, ortho=False,
-           fstop=None):
+           fstop=None, fit_ob=None):
+    """按包围盒自动取景：把 8 个角点投到相机空间算需要的距离，避免"看起来差不多"却裁掉枪口。"""
     cd = bpy.data.cameras.new(name)
     cd.lens = lens
     cd.clip_start = 0.004
@@ -296,19 +301,52 @@ def camera(name, direction, target, lens=58.0, radius=0.40, margin=1.06, ortho=F
     ob = bpy.data.objects.new(name, cd)
     bpy.context.collection.objects.link(ob)
     d = Vector(direction).normalized()
+    ob.location = Vector(target) + d * 1.2
+    ob.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.view_layer.update()
+
+    corners = []
+    if fit_ob is not None:
+        corners = [fit_ob.matrix_world @ Vector(c) for c in fit_ob.bound_box]
+    sc = bpy.context.scene
+    aspect = sc.render.resolution_x / sc.render.resolution_y
+
     if ortho:
         cd.type = "ORTHO"
-        cd.ortho_scale = radius * 2.02
-        dist = 3.0
+        if corners:
+            inv = ob.matrix_world.inverted()
+            pts = [inv @ p for p in corners]
+            u = max(abs(p.x) for p in pts) * 2.0
+            v = max(abs(p.y) for p in pts) * 2.0
+            cd.ortho_scale = max(u, v * aspect) * margin
+        else:
+            cd.ortho_scale = radius * 2.02
+        ob.location = Vector(target) + d * 3.0
+        ob.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
     else:
-        fov = 2 * math.atan(SENSOR / (2 * lens))
-        dist = max(radius * margin / math.tan(fov / 2), 0.6)
-    ob.location = Vector(target) + d * dist
-    ob.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
-    if fstop:
-        cd.dof.use_dof = True
-        cd.dof.aperture_fstop = fstop
-        cd.dof.focus_distance = dist
+        tan_h = math.tan(math.atan(SENSOR / (2 * lens)))
+        tan_v = tan_h / aspect
+        dist = max(radius * margin / tan_h, 0.6)
+        for _ in range(3):
+            ob.location = Vector(target) + d * dist
+            bpy.context.view_layer.update()
+            inv = ob.matrix_world.inverted()
+            need = 0.0
+            for p in corners:
+                q = inv @ p
+                depth = -q.z
+                if depth <= 1e-6:
+                    continue
+                need = max(need, abs(q.x) / (tan_h * depth), abs(q.y) / (tan_v * depth))
+            if need <= 0:
+                break
+            dist *= need * margin
+        ob.location = Vector(target) + d * dist
+        ob.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
+        if fstop:
+            cd.dof.use_dof = True
+            cd.dof.aperture_fstop = fstop
+            cd.dof.focus_distance = dist
     return ob
 
 
@@ -335,7 +373,7 @@ def setup_render():
     try:
         sc.view_settings.view_transform = "AgX"
         sc.view_settings.look = "AgX - Medium High Contrast"
-        sc.view_settings.exposure = 0.45
+        sc.view_settings.exposure = 0.30
     except Exception:
         pass
 
@@ -345,23 +383,25 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     setup_render()
     build_mats()
-    build()
+    body = build()
     studio(dark=True)
 
-    c = Vector((-0.02, 0.0, -0.004))
+    c = Vector((0.0, 0.0, -0.004))
+    # (名称, 方向, 目标, 焦距, 正交, 半径(特写用), 余量, 光圈, 采样, 是否用整机包围盒自动取景)
     shots = [
-        ("gauss_01_hero", (0.82, -1.02, 0.38), c, 55.0, False, 0.375, 1.16, None, 128),
-        ("gauss_02_side", (0.0, -1.0, 0.03), c, 70.0, True, 0.395, 1.0, None, 140),
-        ("gauss_03_rear", (-0.88, 0.70, 0.34), Vector((-0.12, 0, -0.01)),
-         55.0, False, 0.375, 1.16, None, 128),
+        ("gauss_01_hero", (0.82, -1.02, 0.38), c, 55.0, False, 0.385, 1.07, None, 128, True),
+        ("gauss_02_side", (0.0, -1.0, 0.03), c, 70.0, True, 0.42, 1.10, None, 140, True),
+        ("gauss_03_rear", (-0.88, 0.70, 0.34), Vector((-0.10, 0, -0.01)),
+         55.0, False, 0.385, 1.07, None, 128, True),
         ("gauss_04_sight_display", (0.28, -0.66, 0.30), Vector((-0.10, 0, 0.03)),
-         85.0, False, 0.145, 1.05, 5.6, 160),
+         85.0, False, 0.145, 1.05, 5.6, 160, False),
         ("gauss_05_coils", (0.42, -0.62, 0.18), Vector((0.10, 0, 0.0)),
-         85.0, False, 0.185, 1.05, 5.6, 160),
-        ("gauss_06_top", (0.32, -0.40, 0.90), c, 45.0, False, 0.375, 1.18, None, 128),
+         85.0, False, 0.185, 1.05, 5.6, 160, False),
+        ("gauss_06_top", (0.32, -0.40, 0.90), c, 45.0, False, 0.385, 1.10, None, 128, True),
     ]
-    for name, d, t, lens, ortho, r, margin, fstop, sp in shots:
-        cam = camera("cam_" + name, d, t, lens, r, margin, ortho, fstop)
+    for name, d, t, lens, ortho, r, margin, fstop, sp, fit in shots:
+        cam = camera("cam_" + name, d, t, lens, r, margin, ortho, fstop,
+                     fit_ob=body if fit else None)
         render(cam, os.path.join(OUT, name + ".png"), sp)
 
     for ob in list(bpy.data.objects):
@@ -369,7 +409,7 @@ def main():
             bpy.data.objects.remove(ob, do_unlink=True)
     bpy.data.worlds.remove(bpy.context.scene.world)
     studio(dark=False)
-    cam = camera("cam_white", (0.80, -0.99, 0.36), c, 55.0, 0.38, 1.16)
+    cam = camera("cam_white", (0.80, -0.99, 0.36), c, 55.0, 0.38, 1.10, fit_ob=body)
     render(cam, os.path.join(OUT, "gauss_07_white.png"), 112)
     return 0
 

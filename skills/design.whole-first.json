@@ -1,0 +1,41 @@
+{
+  "schema": "yuheng/skill@1",
+  "id": "design.whole_first",
+  "name": "整体先行设计（L1 整体→L2 学科→L3 布局→L5 零件→L6 验证）",
+  "version": "0.1.0",
+  "domain": "design",
+  "weight": 0,
+  "kind": "workflow",
+  "source": "builtin",
+  "author": "workspace",
+  "direction": "design.whole_first",
+  "domains": ["design", "hardware"],
+  "risk": { "writes": true, "executes": true, "needs_confirm": true },
+  "summary": "把「整体先行」落成不可跳过的流程：需求 → L1 整体形态 → L2 学科评估（指标+阈值+证据）→ L3 总布局 → L4 模块 → L5 零件 → L6 验证；缺整机评估不得先出零件。",
+  "when": "用户要从需求/参考图/文字许愿得到硬件方案（spec 或零件树）时；或设计评审需要检查是否「没有整机评估直接给零件」时。",
+  "inputs": [
+    { "name": "brief", "type": "string", "required": true, "desc": "需求/简报文件路径（brief.md 或需求 JSON）" },
+    { "name": "out", "type": "string", "required": true, "desc": "方案输出目录（如 runs/whole-first/<name>）" },
+    { "name": "profile", "type": "string", "required": false, "default": "bracket", "desc": "品类 domain：bracket / handheld / enclosure / vehicle / rotorcraft / coilgun（决定必做学科）" },
+    { "name": "size_m", "type": "string", "required": false, "default": "0.2,0.1,0.05", "desc": "整机包络 (m)，用于 L2 初筛" },
+    { "name": "material", "type": "string", "required": false, "default": "aluminum6061", "desc": "主承力材料" },
+    { "name": "asset", "type": "string", "required": false, "default": "", "desc": "已有资产名（走到 L6 验证时用；没有就先记缺口）" }
+  ],
+  "steps": [
+    { "id": "read_brief", "tool": "fs.read", "args": { "path": "${brief}" }, "on_error": "stop", "desc": "L0 需求：读简报/许愿，明确目标、用户、关键指标与边界" },
+    { "id": "whole_concept", "tool": "fs.write", "args": { "path": "${out}/L1_whole_concept.md", "content": "# L1 整体形态（先定整机包络、姿态、质量预算与主承力路径；冻结前不得出零件或生产文件；需求来源：${brief}）" }, "on_error": "stop", "desc": "L1 整体形态：先定整机轮廓/包络/承载路径" },
+    { "id": "discipline_screen", "tool": "lab.estimate", "args": { "size_m": "${size_m}", "profile": "${profile}", "material": "${material}" }, "on_error": "stop", "desc": "L2 学科评估：按品类 domain 跑必做学科初筛（指标+阈值+证据，先估量级再建模）" },
+    { "id": "layout", "tool": "fs.write", "args": { "path": "${out}/L3_layout.md", "content": "# L3 总布局（模块划分、接口、连接特征与装配方向；必须晚于 L1 整体形态与 L2 学科评估）" }, "on_error": "stop", "desc": "L3 总布局：模块边界、接口与连接特征" },
+    { "id": "module_tree", "tool": "fs.write", "args": { "path": "${out}/L4_modules.md", "content": "# L4 模块（模块树与 depends_on，phase=module/layout）" }, "on_error": "stop", "desc": "L4 模块：模块树与依赖顺序" },
+    { "id": "part_tree", "tool": "fs.write", "args": { "path": "${out}/L5_parts.md", "content": "# L5 零件（几何引用、材料、工艺、接口；每个 part 的依赖链必须经过 whole/layout）" }, "on_error": "stop", "desc": "L5 零件：零件清单、材料、工艺与接口（必须晚于整体/布局）" },
+    { "id": "verify", "tool": "lab.experiment", "args": { "asset": "${asset}", "profile": "${profile}" }, "on_error": "continue", "desc": "L6 验证：整体→零件校验与返工；没有资产目录时记缺口，不跳过" }
+  ],
+  "expects": [
+    "${out}/L1_whole_concept.md",
+    "${out}/L3_layout.md",
+    "${out}/L4_modules.md",
+    "${out}/L5_parts.md"
+  ],
+  "gates": ["G8"],
+  "hint": "先给整机形态与必做学科评估（指标+阈值+证据），再给总布局/模块/零件；缺整机评估直接给零件会被 G8 以 WHOLE_ORDER_VIOLATION / WHOLE_DISCIPLINE_MISSING 拦住，并指明缺哪个学科/顺序。"
+}

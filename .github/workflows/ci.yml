@@ -7,31 +7,47 @@ on:
 jobs:
   test:
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: brand guard (check_brand)
+        shell: pwsh
+        run: python tools/check_brand.py --tracked
+
+      - name: weight guard (check_weights)
+        shell: pwsh
+        run: python tools/check_weights.py
+
+      - name: python compileall (chain + tools)
+        shell: pwsh
+        run: python -m compileall -q chain tools
+
+      - name: frontend js syntax (app.js)
+        shell: pwsh
+        run: node --check ui/app/app.js
 
       - name: cargo test (daemon)
-        working-directory: tuzhu-daemon
+        working-directory: yuheng-daemon
         run: cargo test --locked
 
-      - name: frontend js syntax
-        shell: pwsh
-        run: |
-          $t = Get-Content ui\app\index.html -Raw
-          $i = $t.IndexOf('<script>')
-          $j = $t.IndexOf('</script>')
-          if ($i -lt 0 -or $j -le $i) { throw "index.html 里找不到 <script> 段" }
-          Set-Content -Path "$env:TEMP\app.js" -Value $t.Substring($i + 8, $j - $i - 8) -Encoding UTF8
-          node --check "$env:TEMP\app.js"
+      - name: cargo clippy (warn)
+        working-directory: yuheng-daemon
+        run: cargo clippy --locked --all-targets -- -W warnings
 
-      - name: data contracts (optional, needs demo data)
+      - name: cargo build release
+        working-directory: yuheng-daemon
+        run: cargo build --release --locked
+
+      - name: kernel size budget (yuheng.exe <= 5MB)
         shell: pwsh
-        continue-on-error: true
-        run: |
-          $exe = "tuzhu-daemon\target\debug\tuzhu.exe"
-          if (-not (Test-Path $exe)) { Write-Host "skip: no exe"; exit 0 }
-          & $exe tool gates.open | Out-Null
-          & $exe tool gate.brief | Out-Null
-          & $exe tool sim.list | Out-Null
+        run: python tools/check_weights.py --exe yuheng-daemon/target/release/yuheng.exe --max-mb 5
+
+      - name: serve smoke (/health + /tools + /)
+        shell: pwsh
+        run: python tools/smoke_serve.py --exe yuheng-daemon/target/release/yuheng.exe

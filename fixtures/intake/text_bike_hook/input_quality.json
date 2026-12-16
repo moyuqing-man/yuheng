@@ -1,0 +1,57 @@
+{
+  "schema": "yuheng/input_quality@1",
+  "gate": "G0",
+  "checked_at": "2026-12-16T04:17:27+08:00",
+  "mode": "text",
+  "status": "degraded",
+  "pass": true,
+  "assumed_count": 9,
+  "assumed_fields": [
+    "wall_width_mm",
+    "wall_height_mm",
+    "wall_thickness_mm",
+    "arm_length_mm",
+    "arm_width_mm",
+    "arm_height_mm",
+    "hook_width_mm",
+    "hook_height_mm",
+    "hook_depth_mm"
+  ],
+  "missing": [
+    "wall_width_mm",
+    "wall_height_mm",
+    "wall_thickness_mm",
+    "arm_length_mm",
+    "arm_width_mm",
+    "arm_height_mm",
+    "hook_width_mm",
+    "hook_height_mm",
+    "hook_depth_mm"
+  ],
+  "confidence": 0.44,
+  "checks": [
+    {
+      "id": "INPUT_PRESENT",
+      "pass": true,
+      "detail": "收到文字许愿"
+    },
+    {
+      "id": "DIMENSIONS_COMPLETE",
+      "pass": false,
+      "detail": "缺 9 项尺寸 → 已记入 assumed[]"
+    },
+    {
+      "id": "CATEGORY_TEMPLATE",
+      "pass": true,
+      "detail": "命中模板：bracket"
+    },
+    {
+      "id": "ASSUMED_RECORDED",
+      "pass": true,
+      "detail": "assumed[9] 每条含 field + why"
+    }
+  ],
+  "notes": [
+    "文字许愿可信度 = designed（设计值）：几何是模板算出来的，不是识图测量"
+  ]
+}

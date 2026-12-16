@@ -1,7 +1,7 @@
 {
-  "schema": "tuzhu/glossary@1",
+  "schema": "yuheng/glossary@1",
   "version": 1,
-  "note": "术语表只做一件事：把项目里出现的专业名词翻成「是什么 + 为什么重要」。判据模板的文案与 tuzhu-daemon/src/env.rs 的 advice() 对齐。",
+  "note": "术语表只做一件事：把项目里出现的专业名词翻成「是什么 + 为什么重要」。判据模板的文案与 yuheng-daemon/src/env.rs 的 advice() 对齐。",
   "terms": [
     {
       "term": "spec 树",

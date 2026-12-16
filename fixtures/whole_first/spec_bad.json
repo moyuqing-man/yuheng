@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "spec_version": "v1",
+  "profile": "product-hardware",
+  "product": {
+    "name": "跳过整机评估直接给零件的反例",
+    "goal": "验证 G8 整体先行门禁：没有 L1 整机评估 / L3 总布局就直接给 phase=part 零件 → 必 fail",
+    "users": ["测试工程师"]
+  },
+  "nodes": [
+    {
+      "id": "PRT-01",
+      "parent": null,
+      "level": 1,
+      "title": "挂臂零件（直接给零件）",
+      "kind": "task",
+      "intent": "跳过整机形态与学科评估，直接出挂臂零件",
+      "phase": "part",
+      "spec": { "inputs": [], "outputs": [], "steps": [] },
+      "evidence": [{ "kind": "text", "ref": "brief.md#L5", "note": "零件规格" }],
+      "status": "confirmed",
+      "hypothesis": false,
+      "inference": "none",
+      "confidence": 0.8,
+      "depends_on": [],
+      "acceptance": ["AC-01"],
+      "note": ""
+    }
+  ],
+  "acceptance": [
+    { "id": "AC-01", "node": "PRT-01", "criterion": "挂臂零件外形符合图纸名义值 ±0.2 mm", "verify": "手动" }
+  ],
+  "conflicts": [],
+  "gaps": [],
+  "meta": {}
+}

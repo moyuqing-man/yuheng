@@ -2,24 +2,25 @@
 node_modules/
 __pycache__/
 *.pyc
-tuzhu-daemon/target/
+yuheng-daemon/target/
 *.rlib
 *.rmeta
 *.pdb
 *.d
 
-# ---- 运行期与中间产物 ----
+# ---- 运行期与中间产物（output/deliverables 只忽略根目录，fixtures/demo 下的要入库） ----
 runs/
-output/
+/output/
 work/
 sandbox/
-.tuzhu/
-.trae/attachments/
-.trae/*/attachments/
-.trae-html-share-packages/
-.screenshots/
+.yuheng/
+/.trae/attachments/
+/.trae/*/attachments/
+/.trae-html-share-packages/
+/.screenshots/
 logs/
 *.log
+/dist/
 
 # ---- 本地数据库与临时文件 ----
 *.db
@@ -42,5 +43,22 @@ logs/
 *.npz
 
 # ---- 3D 渲染图与大图（保留文档与界面素材） ----
-deliverables/*/render/
-deliverables/*/preview/
+/deliverables/*/render/
+/deliverables/*/preview/
+
+# ---- 仓库边界（PC-01）：只提交源码 + 约定文档 ----
+# 产出物、样件历史与界面备份不进仓库（本地文件保留）
+/deliverables/
+spec/*
+!spec/templates/
+!spec/templates/**
+vibemotion/
+labs/mvbuild/out/
+ui/app/_restore/
+docs/luma/
+docs/gauss/
+docs/atlas4/
+docs/team/
+docs/luma_chk/
+# 内部策划/派发文档留在本地，不进仓库
+workspace/

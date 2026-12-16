@@ -1,0 +1,35 @@
+{
+  "schema": "yuheng/skill@1",
+  "id": "core.advise",
+  "name": "顾问意见（一句话结论 + 推荐 + 备选代价 + 详细文档）",
+  "version": "0.2.0",
+  "domain": "core",
+  "kind": "policy",
+  "weight": 0,
+  "source": "builtin",
+  "author": "workspace",
+  "direction": "core.advise",
+  "domains": ["core", "assist"],
+  "aliases": ["opinion.card"],
+  "merged_from": ["opinion.card"],
+  "summary": "所有返回给用户的结论、建议、评审与决定卡必须遵循 opinion.card@1：最上面一句话 headline（≤40 字）+ 推荐与理由 + 备选与代价 + 风险 + 详细文档 doc_path（必填）+ 是否需用户拍板 need_user。",
+  "when": "任何要返回给用户的建议卡、评审卡、决定卡、意见卡；对话结论、团队意见与决定输出都按这份规则。",
+  "rules": [
+    "1. headline：任何返回给用户的结论、建议、评审、决定卡，最上方必须有一句话结论，不超过 40 字、用大白话写；不得只丢长文没有结论。",
+    "2. 推荐：必须给出推荐路线或推荐选项，并附一句推荐理由；不得只给选项不给意见。",
+    "3. 备选与代价：列出其他可选方案及各自的好处、代价与风险；options 至少 1 条，每条都要写清代价（成本/工期/下游影响）。",
+    "4. 详细文档：doc_path 必填，统一落 .yuheng/cards/<日期>/<id>.md（或交付 docs 内），由生成器在出卡前写入；卡片摘要与详细文档必须一致，没有详细文档不得出卡。",
+    "5. need_user：明确标注是否需要用户拍板；需要时写清要拍板什么，不需要时写清接下来自动推进什么。",
+    "6. 数据格式遵循 opinion.card@1（schemas/opinion.card.v1.json）：缺 headline、doc_path、recommendation、options 任一字段的卡片判无效，由校验器拦截，不得展示给用户。"
+  ],
+  "violations": [
+    "卡片缺少 headline，或 headline 超过 40 字、堆砌术语看不懂",
+    "缺 doc_path，或 doc_path 指向不存在的详细文档、绝对路径或含 ..",
+    "只有长篇分析没有一句话结论；或给出多个选项却没有推荐与理由",
+    "recommendation / options / need_user 缺失或类型不对；options 没有写代价",
+    "决定卡只存问题与选项，没有把一句话结论与详细文档带给用户"
+  ],
+  "apply_to": ["assist", "assistant", "team", "chat", "agent"],
+  "risk": { "writes": false, "executes": false, "needs_confirm": false },
+  "hint": "policy 技能，不绑定工具步骤。旧技能 id opinion.card 已合并为本技能别名，调用 opinion.card 会自动解析到 core.advise。校验器：opinion::validate_card；详细文档写入：.yuheng/cards/<日期>/<id>.md。"
+}

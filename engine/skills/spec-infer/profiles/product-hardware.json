@@ -1,0 +1,106 @@
+{
+  "profile": "product-hardware",
+  "title": "实体硬件产品（外观 + 结构 + 电气 + 固件 + 制造 + 交付）",
+  "required_product_fields": ["name", "goal", "users"],
+  "required_node_fields": ["id", "parent", "level", "title", "kind", "intent", "status", "confidence"],
+  "modules": [
+    {
+      "id": "PRD-01",
+      "title": "产品定义",
+      "intent": "这个产品是什么、给谁用、用什么指标判断做成了",
+      "children": [
+        { "id": "PRD-11", "title": "功能需求", "intent": "必须完成的功能与优先级" },
+        { "id": "PRD-12", "title": "性能指标", "intent": "可测量的指标与目标值" },
+        { "id": "PRD-13", "title": "约束与合规", "intent": "尺寸、重量、成本、安规与认证边界" }
+      ]
+    },
+    {
+      "id": "APP-01",
+      "title": "外观拆解",
+      "intent": "从图像拆出的外观件，及合模 / 分模关系",
+      "children": [
+        { "id": "APP-11", "title": "外观件分级", "intent": "模块 → 子模块 → 零件的外观拆解" },
+        { "id": "APP-12", "title": "合模与分件", "intent": "哪些件合为一个模具件，分型面在哪" }
+      ]
+    },
+    {
+      "id": "STR-01",
+      "title": "结构工程",
+      "intent": "承载、连接、零件选型与数学校核",
+      "children": [
+        { "id": "STR-11", "title": "结构方案", "intent": "主承力路径与工程件划分" },
+        { "id": "STR-12", "title": "连接与紧固", "intent": "接口、紧固件与防松" },
+        { "id": "STR-13", "title": "数学陈述", "intent": "解释原理与基本设计公式，作为设计纲领" }
+      ]
+    },
+    {
+      "id": "ELE-01",
+      "title": "电子电气",
+      "intent": "供电、控制、驱动与接口",
+      "children": [
+        { "id": "ELE-11", "title": "供电与电池", "intent": "电压平台、容量、保护" },
+        { "id": "ELE-12", "title": "主控板", "intent": "PCB 功能块、层叠与接口" }
+      ]
+    },
+    {
+      "id": "FW-01",
+      "title": "固件算法",
+      "intent": "控制律、状态机与通信",
+      "children": [
+        { "id": "FW-11", "title": "姿态控制", "intent": "控制回路与失效保护" }
+      ]
+    },
+    {
+      "id": "MFG-01",
+      "title": "制造工艺",
+      "intent": "板级制造、零件成型、装配与量产可行性",
+      "children": [
+        { "id": "MFG-11", "title": "PCB 制造", "intent": "Gerber / DFM / 打样" },
+        { "id": "MFG-12", "title": "结构件成型", "intent": "选材料、选工艺、出可制造模型" },
+        { "id": "MFG-13", "title": "装配与工装", "intent": "装配顺序、工装与扭矩" }
+      ]
+    },
+    {
+      "id": "TST-01",
+      "title": "测试验证",
+      "intent": "板级、结构、功能与主观反馈",
+      "children": [
+        { "id": "TST-11", "title": "板级测试", "intent": "上电、ICT、功能测试" },
+        { "id": "TST-12", "title": "结构与装配测试", "intent": "尺寸、干涉、振动" },
+        { "id": "TST-13", "title": "多端反馈与监测", "intent": "主观反馈与客观监测各自怎么采、怎么判" },
+        { "id": "TST-14", "title": "飞行与功能测试", "intent": "整机功能闭环与失效保护验证" }
+      ]
+    },
+    {
+      "id": "DLV-01",
+      "title": "交付",
+      "intent": "数学、图纸、BOM、文档、视频与回执",
+      "children": [
+        { "id": "DLV-11", "title": "设计与数学", "intent": "设计纲领与计算书" },
+        { "id": "DLV-12", "title": "3D 与工程图", "intent": "实体模型与名义尺寸图" },
+        { "id": "DLV-13", "title": "BOM 与采购", "intent": "件号、数量、价格与交期" },
+        { "id": "DLV-14", "title": "说明书与视频", "intent": "使用、装配与演示" },
+        { "id": "DLV-15", "title": "交付回执", "intent": "签收、验收结论与遗留项" }
+      ]
+    }
+  ],
+  "acceptance_templates": [
+    "每个外观件都能追溯到图像证据或显式假设",
+    "每个工程件有材料、工艺与可制造性结论",
+    "每个焊盘/孔径/线宽都能对上厂家能力表",
+    "交付包缺任何一项即视为未交付"
+  ],
+  "whole_first": {
+    "note": "整体先行（PC-08）：L1 整体形态 → L2 学科评估 → L3 总布局 → L4 模块 → L5 零件 → L6 工艺；phase=part 的依赖链必须经过 whole/layout，必做学科须有指标+阈值+证据",
+    "phase_order": ["whole", "layout", "module", "part"],
+    "required_disciplines": {
+      "default": ["structural"],
+      "handheld": ["ergo", "thermal", "structural"],
+      "coilgun": ["thermal", "structural", "safety", "regulatory"],
+      "bracket": ["structural", "stability", "safety"],
+      "enclosure": ["structural", "thermal", "safety"],
+      "vehicle": ["aero", "ergo", "structural", "safety"],
+      "rotorcraft": ["aero", "ergo", "structural", "safety"]
+    }
+  }
+}

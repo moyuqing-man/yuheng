@@ -1,9 +1,16 @@
 {
-  "schema": "tuzhu/skill@1",
+  "schema": "yuheng/skill@1",
   "id": "guard.plan",
   "name": "方案先行门禁",
   "version": "0.1.0",
   "domain": "guard",
+  "weight": 0,
+  "kind": "workflow",
+  "source": "builtin",
+  "author": "workspace",
+  "direction": "guard.plan",
+  "domains": ["guard"],
+  "risk": { "writes": true, "executes": true, "needs_confirm": true },
   "summary": "动手之前先查方案：spec 是否已冻结、hash 有没有被改过、计划书在不在、验收清单空不空、缺口有没有主。没过就回 spec-infer 补方案，不许直接开工。",
   "when": "要开始建模 / 出交付包 / 改结构之前；用户问「有方案吗、冻结没有、能不能开始做」。",
   "inputs": [

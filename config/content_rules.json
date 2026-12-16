@@ -1,0 +1,177 @@
+{
+  "schema": "yuheng/content_rules@1",
+  "note": "G12/G13 内容一致性规则（多品类可配置）。products 按 sku 覆盖；未命中 sku 时走 default（只校验产品名出现与教程可读）。",
+  "default": {
+    "display_name": "",
+    "product_patterns": [],
+    "core_entities": [],
+    "min_core_entities": 0,
+    "tutorial_file": "TUTORIAL.md",
+    "tutorial_must_contain": [],
+    "banned": [],
+    "numbers": []
+  },
+  "products": {
+    "gauss": {
+      "display_name": "Gauss-9",
+      "product_patterns": ["Gauss-9"],
+      "core_entities": [
+        "磁轨", "电磁投射", "线圈", "主梁", "导轨管", "电池包", "控制板",
+        "脉冲电容", "红点瞄具", "外壳", "扳机"
+      ],
+      "min_core_entities": 6,
+      "tutorial_file": "TUTORIAL.md",
+      "tutorial_must_contain": ["Gauss-9", "装配", "判据"],
+      "banned": [
+        {"word": "Atlas-4", "reason": "跨产品：Atlas-4 是四旋翼样件，不属于 Gauss-9"},
+        {"word": "四旋翼", "reason": "跨产品：Gauss-9 没有旋翼"},
+        {"word": "机臂", "reason": "跨产品：Gauss-9 没有机臂结构"},
+        {"word": "持证飞手", "reason": "跨产品：Gauss-9 不是飞行器，不需要飞手"},
+        {"word": "飞控", "reason": "跨产品：Gauss-9 的控制板是主控板，不是飞控板"}
+      ],
+      "numbers": [
+        {
+          "id": "total_energy_j",
+          "label": "总储能",
+          "unit": "J",
+          "from": {"sim": "derived.e_total_j"},
+          "expect": 285.5,
+          "fmt": "{:.1f}",
+          "claim_pattern": "总储能\\s*[：:=]?\\s*≈?\\s*([0-9]+(?:\\.[0-9]+)?)\\s*J",
+          "pattern_required": true,
+          "min_hits": 2,
+          "tol_rel": 0.01,
+          "tol_abs": 0.05
+        },
+        {
+          "id": "muzzle_velocity_mps",
+          "label": "初速",
+          "unit": "m/s",
+          "from": {"sim": "derived.v_mps"},
+          "expect": 46.8,
+          "fmt": "{:.1f}",
+          "claim_pattern": "(?:设计)?初速\\s*[：:=]?\\s*≈?\\s*([0-9]+(?:\\.[0-9]+)?)\\s*m/s",
+          "pattern_required": false,
+          "min_hits": 2,
+          "tol_rel": 0.01,
+          "tol_abs": 0.05
+        },
+        {
+          "id": "muzzle_ke_j",
+          "label": "弹丸动能",
+          "unit": "J",
+          "from": {"sim": "derived.ke_j"},
+          "expect": 27.4,
+          "fmt": "{:.1f}",
+          "claim_pattern": "动能\\s*[：:=]?\\s*≈?\\s*([0-9]+(?:\\.[0-9]+)?)\\s*J",
+          "pattern_required": false,
+          "min_hits": 2,
+          "tol_rel": 0.01,
+          "tol_abs": 0.05
+        },
+        {
+          "id": "efficiency_pct",
+          "label": "总效率",
+          "unit": "%",
+          "from": {"sim": "derived.eta_pct"},
+          "expect": 9.6,
+          "fmt": "{:.1f}",
+          "min_hits": 3,
+          "tol_rel": 0.01,
+          "tol_abs": 0.05
+        },
+        {
+          "id": "mass_with_pack_kg",
+          "label": "整机质量（含电池包）",
+          "unit": "kg",
+          "from": {"sim": "derived.mass_g"},
+          "scale": 0.001,
+          "expect": 5.21,
+          "fmt": "{:.2f}",
+          "min_hits": 1,
+          "tol_rel": 0.01,
+          "tol_abs": 0.02
+        },
+        {
+          "id": "mass_no_batt_kg",
+          "label": "整机质量（不含电池）",
+          "unit": "kg",
+          "from": {"sim": "derived.mass_no_batt_g"},
+          "scale": 0.001,
+          "expect": 4.59,
+          "fmt": "{:.2f}",
+          "min_hits": 1,
+          "tol_rel": 0.01,
+          "tol_abs": 0.02
+        },
+        {
+          "id": "charge_time_s",
+          "label": "单发充电时间",
+          "unit": "s",
+          "from": {"sim": "derived.charge_s"},
+          "expect": 5.6,
+          "fmt": "{:.1f}",
+          "min_hits": 2,
+          "tol_rel": 0.02,
+          "tol_abs": 0.1
+        },
+        {
+          "id": "bleed_time_s",
+          "label": "450→50 V 泄放时间",
+          "unit": "s",
+          "from": {"sim": "derived.bleed_s"},
+          "expect": 3.8,
+          "fmt": "{:.1f}",
+          "min_hits": 2,
+          "tol_rel": 0.03,
+          "tol_abs": 0.1
+        },
+        {
+          "id": "accuracy_moa",
+          "label": "机械复零散布",
+          "unit": "MOA",
+          "from": {"sim": "derived.acc_moa"},
+          "expect": 1.29,
+          "fmt": "{:.2f}",
+          "min_hits": 2,
+          "tol_rel": 0.01,
+          "tol_abs": 0.02
+        },
+        {
+          "id": "group_mm_25m",
+          "label": "25 m 落点圆",
+          "unit": "mm",
+          "from": {"sim": "derived.acc_mm_25m"},
+          "expect": 18.7,
+          "fmt": "{:.1f}",
+          "min_hits": 2,
+          "tol_rel": 0.01,
+          "tol_abs": 0.05
+        },
+        {
+          "id": "beam_length_mm",
+          "label": "主梁长度",
+          "unit": "mm",
+          "expect": 620.0,
+          "fmt": "{:.1f}",
+          "hit_pattern": "(?<![0-9.])620(?:\\.0+)?\\s*mm",
+          "min_hits": 2,
+          "tol_rel": 0.005,
+          "tol_abs": 1.0
+        },
+        {
+          "id": "bom_total_cny",
+          "label": "BOM 参考合计",
+          "unit": "CNY",
+          "from": {"bom": "sum_subtotal"},
+          "expect": 2643.2,
+          "fmt": "{:.1f}",
+          "hit_pattern": "2643\\.2",
+          "min_hits": 1,
+          "tol_rel": 0.005,
+          "tol_abs": 0.5
+        }
+      ]
+    }
+  }
+}

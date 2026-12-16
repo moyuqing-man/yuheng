@@ -87,7 +87,7 @@ def main():
             lines.append("| 旋翼数 | %s |" % rotor.get("count"))
         lines.append("")
     lines.append("## 4. 怎么用\n")
-    lines.append("1. 用 `图铸.exe` 启动，进入「3D」视图查看整机与拆件板；")
+    lines.append("1. 用 `玉衡.exe` 启动，进入「3D」视图查看整机与拆件板；")
     lines.append("2. 「试验台」里有 9 个工况的几何、运动、探针与判据；")
     lines.append("3. 需要 CAD 时导入 `atlas4_assembly.step`（分件在 `step_parts/`）；")
     lines.append("4. 清单见 `BOM.csv`，采购字段（单价/供应商/交期）仍为「待补」。\n")
