@@ -917,6 +917,7 @@ pub fn refresh(root: &Path, payload: &Json) -> Result<Json, ToolError> {
 
 /* ------------------------------ 报价 CSV / XLSX 导入 ------------------------------ */
 
+#[allow(dead_code)]
 const IMPORT_KEYS: [&str; 11] = [
     "match",
     "mpn",

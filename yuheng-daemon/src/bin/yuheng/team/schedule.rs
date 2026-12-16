@@ -496,7 +496,7 @@ pub fn save(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolErr
             v.to_string()
         }
     };
-    let expr = parse_expr(&expr_raw)?;
+    let _expr = parse_expr(&expr_raw)?;
     let tool = {
         let v = arg(args, "tool");
         if v.is_empty() {
@@ -736,7 +736,7 @@ fn run_once(
 
     let mut fail_count = 0i64;
     let mut disabled = false;
-    let mut next = 0.0f64;
+    let next: f64;
 
     match result {
         Ok(v) => {

@@ -24,7 +24,7 @@ fn err(code: &'static str, msg: impl Into<String>) -> ToolError {
 
 /* ------------------------------ 路径与编解码 ------------------------------ */
 
-/// 测试隔离：按线程覆盖密钥文件路径（不改进程级环境变量，避免并行测试互相干扰）。
+// 测试隔离：按线程覆盖密钥文件路径（不改进程级环境变量，避免并行测试互相干扰）。
 #[cfg(test)]
 thread_local! {
     static TEST_PATH: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
@@ -101,7 +101,8 @@ pub fn b64url_encode(data: &[u8]) -> String {
 #[cfg(windows)]
 fn os_random(buf: &mut [u8]) -> bool {
     #[repr(C)]
-    struct Handler;
+    #[allow(dead_code)]
+struct Handler;
     #[link(name = "bcrypt")]
     extern "system" {
         fn BCryptGenRandom(h_alg: *mut std::ffi::c_void, pb_buf: *mut u8, cb_buf: u32, flags: u32) -> i32;
@@ -404,11 +405,13 @@ pub fn get_one(conn_id: &str, field: &str) -> Option<String> {
 }
 
 /// 是否已配置密钥（只看有没有，不返回内容）。
+#[allow(dead_code)]
 pub fn has_any(conn_id: &str) -> bool {
     !get_fields(conn_id).is_empty()
 }
 
 /// 已配置的字段名（用于界面显示「哪些字段已填」）。
+#[allow(dead_code)]
 pub fn field_names(conn_id: &str) -> Vec<String> {
     get_fields(conn_id).keys().cloned().collect()
 }

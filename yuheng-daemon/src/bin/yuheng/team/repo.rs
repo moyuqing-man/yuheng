@@ -1268,6 +1268,7 @@ pub fn delete_channel(c: &Conn, id: i64) -> Result<(), ToolError> {
         .map_err(|e| err("db", e))
 }
 
+#[allow(dead_code)]
 pub fn touch_channel(c: &Conn, id: i64, ok: bool) -> Result<(), ToolError> {
     let sid = format!("{}", id);
     let now = format!("{}", crate::team::now_ts());
@@ -1285,6 +1286,7 @@ pub fn touch_channel(c: &Conn, id: i64, ok: bool) -> Result<(), ToolError> {
     .map_err(|e| err("db", e))
 }
 
+#[allow(dead_code)]
 pub fn outbox_insert(
     c: &Conn,
     decision_id: &str,

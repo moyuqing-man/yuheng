@@ -203,10 +203,10 @@ pub static TOOLS: &[ToolSpec] = &[
     ToolSpec {
         name: "deliverable.bom",
         group: "model",
-        summary: "按 asset.json 的真实部位生成 BOM.csv + BOM.md（采购字段留「待补」，不编价格）。",
+        summary: "按 asset.json 的真实部位生成 BOM.csv + BOM.md：价格/报价状态/来源/更新时间取自 bom_prices.json（与 5+1 B 包同模型），未提供保持 unquoted，不编价格。",
         safety: Safety::WritesFs,
         args: &[ArgSpec { name: "name", ty: "string", required: false, default: "drone3d", desc: "deliverables/<name>" }],
-        returns: "{dir,rows,files:[...],note}",
+        returns: "{dir,rows,quoted,unquoted,other_status,quoted_total,currency,files:[...],note}",
         lite: false,
     },
     ToolSpec {

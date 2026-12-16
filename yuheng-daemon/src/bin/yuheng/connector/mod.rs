@@ -102,6 +102,7 @@ fn payload_str(payload: &Json, key: &str) -> Option<String> {
     None
 }
 
+#[allow(dead_code)]
 fn payload_str_on(obj: &Json, key: &str) -> String {
     obj.get(key)
         .and_then(|x| match x {

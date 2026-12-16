@@ -194,6 +194,7 @@ pub fn handle(
 }
 
 /// 给 CLI / 测试用：不经过 HTTP 的简易命令分发（`yuheng connector list|connect|test|revoke` 等）。
+#[allow(dead_code)]
 pub fn cli(root: &Path, args: &[String]) -> Result<Json, crate::error::ToolError> {
     let sub = args.first().map(|s| s.as_str()).unwrap_or("list");
     match sub {

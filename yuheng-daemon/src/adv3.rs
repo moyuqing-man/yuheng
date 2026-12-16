@@ -16,7 +16,7 @@ use std::path::Path;
 
 use crate::error::ToolError;
 use crate::fea;
-use crate::json::{self, Json};
+use crate::json::Json;
 use crate::lab;
 
 const G: f64 = 9.80665;

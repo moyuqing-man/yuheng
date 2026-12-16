@@ -843,7 +843,7 @@ pub fn evaluate(graph: &Graph) -> Eval {
     /* 4) 装配顺序：拓扑排序（堆叠顺序 + 紧固件后装） */
     let mut adj: Vec<HashSet<usize>> = vec![HashSet::new(); n];
     let mut indeg: Vec<usize> = vec![0; n];
-    let mut add_edge = |a: usize, b: usize, adj: &mut Vec<HashSet<usize>>, indeg: &mut Vec<usize>| {
+    let add_edge = |a: usize, b: usize, adj: &mut Vec<HashSet<usize>>, indeg: &mut Vec<usize>| {
         if a != b && adj[a].insert(b) {
             indeg[b] += 1;
         }

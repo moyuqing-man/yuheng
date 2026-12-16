@@ -645,7 +645,7 @@ fn simulate(p: &P) -> Outcome {
         } else {
             1.0
         };
-        let mut f = [
+        let f = [
             drag * rel[0],
             -m * G + drag * rel[1] + p.thrust * ramp,
             drag * rel[2],
@@ -685,7 +685,7 @@ fn simulate(p: &P) -> Outcome {
             }
             landed = true;
             let vin = v[1];
-            let mut jn = 0.0;
+            let jn: f64;
             if vin < 0.0 {
                 jn = m * (-vin) * (1.0 + p.rest);
                 v[1] = -vin * p.rest;
@@ -1044,7 +1044,7 @@ fn build_default_spec(root: &Path, asset: &str, scale: f64) -> Result<Json, Tool
     let io = simulate(&ip);
     let accel_g = (io.peak_accel_g * 1.2).clamp(30.0, 400.0);
 
-    let mut lc = |name: &str, scenario: &str, params: Vec<(&str, f64)>| {
+    let lc = |name: &str, scenario: &str, params: Vec<(&str, f64)>| {
         let mut o = Json::obj();
         o.set("case", Json::Str(name.into()));
         o.set("scenario", Json::Str(scenario.into()));
@@ -1555,7 +1555,7 @@ pub fn iterate(root: &Path, args: &HashMap<String, String>) -> Result<Json, Tool
         sb.partial_cmp(&sa).unwrap_or(std::cmp::Ordering::Equal)
     });
     let mut ladder: Vec<(String, usize, usize, f64)> = Vec::new();
-    let mut push = |m: String, w: usize, r: usize, t: f64, ladder: &mut Vec<(String, usize, usize, f64)>| {
+    let push = |m: String, w: usize, r: usize, t: f64, ladder: &mut Vec<(String, usize, usize, f64)>| {
         if !ladder.iter().any(|(mm, ww, rr, tt)| *mm == m && *ww == w && *rr == r && (*tt - t).abs() < 1e-9) {
             ladder.push((m, w, r, t));
         }

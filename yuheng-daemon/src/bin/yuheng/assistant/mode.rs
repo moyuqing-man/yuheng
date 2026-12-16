@@ -574,6 +574,7 @@ pub fn guard_tool(root: &Path, name: &str) -> Result<(), ToolError> {
     ))
 }
 
+#[allow(dead_code)]
 pub fn mode_snapshot(root: &Path) -> Json {
     eval(root, false).unwrap_or_else(|_| Json::obj())
 }

@@ -57,7 +57,7 @@ pub fn event_push(root: &Path, args: &HashMap<String, String>) -> Result<Json, T
     deliver(root, v)
 }
 
-pub fn event_list(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
+pub fn event_list(_root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
     let c = repo::open()?;
     let project = repo::project_slug();
     let kind = args.get("kind").map(|s| s.as_str()).unwrap_or("");

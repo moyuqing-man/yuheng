@@ -108,7 +108,7 @@ pub fn available() -> bool {
 
 /* ------------------------------- 数据库位置 ------------------------------- */
 
-/// 测试隔离：按线程覆盖默认库路径，避免多个测试并行改进程级环境变量互相踩。
+// 测试隔离：按线程覆盖默认库路径，避免多个测试并行改进程级环境变量互相踩。
 #[cfg(test)]
 thread_local! {
     static TEST_DB: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };

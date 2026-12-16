@@ -55,6 +55,7 @@ pub fn arg<'a>(args: &'a HashMap<String, String>, key: &str) -> &'a str {
     args.get(key).map(|x| x.trim()).unwrap_or("")
 }
 
+#[allow(dead_code)]
 pub fn arg_owned(args: &HashMap<String, String>, key: &str) -> String {
     arg(args, key).to_string()
 }

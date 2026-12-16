@@ -302,6 +302,7 @@ pub fn thermal_mismatch_force(
 /* ============================ 装配静力模型 ============================ */
 
 #[derive(Clone, Debug)]
+#[allow(dead_code)]
 struct Body {
     id: String,
     name: String,
@@ -319,6 +320,7 @@ struct Body {
 }
 
 #[derive(Clone, Debug)]
+#[allow(dead_code)]
 struct Link {
     id: String,
     jtype: String,

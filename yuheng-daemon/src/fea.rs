@@ -234,6 +234,7 @@ impl Grid {
         self.solid_cells as f64 * self.hx * self.hy * self.hz
     }
 
+    #[allow(dead_code)]
     fn bbox_volume(&self) -> f64 {
         (self.nx * self.ny * self.nz) as f64 * self.hx * self.hy * self.hz
     }
@@ -1574,6 +1575,7 @@ fn gs<'a>(j: &'a Json, key: &str) -> Option<&'a str> {
     j.get(key).and_then(|x| x.as_str())
 }
 
+#[allow(dead_code)]
 fn gn(j: &Json, key: &str, default: f64) -> f64 {
     j.get(key).and_then(|x| x.as_f64()).unwrap_or(default)
 }

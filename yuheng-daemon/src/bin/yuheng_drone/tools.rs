@@ -11,7 +11,7 @@ use crate::audit;
 use crate::json::{self, Json};
 use crate::py;
 pub use yuheng_daemon::error::ToolError;
-use yuheng_daemon::fsutil::{backup_file, read_json, safe_path};
+use yuheng_daemon::fsutil::{backup_file, read_json};
 
 fn perr(message: impl Into<String>) -> ToolError {
     ToolError::new("path", message)
@@ -982,6 +982,46 @@ fn gate_brief(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolE
     Ok(out)
 }
 
+fn jstr_of(o: &Json, key: &str) -> String {
+    o.get(key)
+        .and_then(|x| x.as_str())
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default()
+}
+
+fn jnum_of(o: &Json, key: &str) -> Option<f64> {
+    o.get(key).and_then(|x| x.as_f64())
+}
+
+fn csv_cell(s: &str) -> String {
+    let t = s.trim();
+    if t.contains(',') || t.contains('"') || t.contains('\n') {
+        format!("\"{}\"", t.replace('"', "\"\""))
+    } else {
+        t.to_string()
+    }
+}
+
+/// 逐件询价覆盖：与 5+1 交付包（pack.rs）共用同一份 `deliverables/<name>/bom_prices.json`。
+fn load_bom_price_overrides(dir: &Path) -> HashMap<String, Json> {
+    let mut out = HashMap::new();
+    let p = dir.join("bom_prices.json");
+    if let Ok(v) = read_json(&p) {
+        let lines = v.get("lines").cloned().unwrap_or_else(|| v.clone());
+        if let Some(obj) = lines.as_obj() {
+            for (k, val) in obj.iter() {
+                if k == "schema" || k == "note" || k == "lines" {
+                    continue;
+                }
+                if val.as_obj().is_some() {
+                    out.insert(k.clone(), val.clone());
+                }
+            }
+        }
+    }
+    out
+}
+
 fn deliverable_bom(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
     let name = arg_or(args, "name", "drone3d");
     let dir = data_dir(root, &format!("deliverables/{}", name));
@@ -999,13 +1039,19 @@ fn deliverable_bom(root: &Path, args: &HashMap<String, String>) -> Result<Json, 
         return Err(ToolError::new("empty", "asset.json 里没有 parts，先跑 3D 重建"));
     }
 
-    let mut csv = String::from("\u{feff}序号,层级,部位,数量,材质,料号,单价,供应商,交期,体积(模型单位),备注\n");
+    let overrides = load_bom_price_overrides(&dir);
+    let mut csv = String::from("\u{feff}序号,层级,部位,数量,材质,料号,单价,小计,币种,供应商,交期,MOQ,价格来源,报价状态,价格更新时间,链接,备注,体积(模型单位)\n");
     let mut md = String::from(
-        "# BOM · 结构件清单\n\n来源：deliverables/drone3d/asset.json 的真实部位表。\n\n\
-| 序号 | 层级 | 部位 | 数量 | 材质 | 料号 | 单价 | 供应商 | 交期 |\n\
-|---|---|---|---|---|---|---|---|---|\n",
+        "# BOM · 结构件清单（价格来源契约见 docs；逐件询价写 deliverables/<name>/bom_prices.json）\n\n\
+| 序号 | 层级 | 部位 | 数量 | 材质 | 料号 | 单价 | 小计 | 币种 | 供应商 | 交期 | MOQ | 价格来源 | 报价状态 | 更新时间 |\n\
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n",
     );
     let mut n = 0;
+    let mut quoted_n = 0;
+    let mut other_n = 0;
+    let mut unquoted_n = 0;
+    let mut quoted_total = 0.0f64;
+    let mut currency = "CNY".to_string();
     for p in &parts {
         n += 1;
         let id = p.get("id").and_then(|x| x.as_str()).unwrap_or("");
@@ -1021,19 +1067,115 @@ fn deliverable_bom(root: &Path, args: &HashMap<String, String>) -> Result<Json, 
             .and_then(|m| m.get("volume"))
             .and_then(|x| x.as_f64())
             .unwrap_or(0.0);
-        let safe_label = label.replace(',', " ");
+        let ov = overrides.get(id);
+        let get_s = |keys: &[&str]| -> String {
+            if let Some(o) = ov {
+                for k in keys {
+                    let v = jstr_of(o, k);
+                    if !v.is_empty() {
+                        return v;
+                    }
+                }
+            }
+            String::new()
+        };
+        let supplier = get_s(&["supplier", "vendor"]);
+        let sku = get_s(&["sku", "mpn"]);
+        let sku_show = if sku.is_empty() { id.to_string() } else { sku.clone() };
+        let lead = get_s(&["lead_time", "lead_time_days"]);
+        let moq = get_s(&["moq"]);
+        let url = get_s(&["url", "link"]);
+        let remark = get_s(&["notes", "note", "remark"]);
+        let cur = get_s(&["currency"]);
+        if !cur.is_empty() {
+            currency = cur;
+        }
+        let unit_price = ov.and_then(|o| jnum_of(o, "unit_price"));
+        let subtotal = ov.and_then(|o| jnum_of(o, "subtotal")).or(unit_price);
+        let status_raw = get_s(&["quote_status"]).to_lowercase();
+        let quote_status = if !status_raw.is_empty() {
+            status_raw
+        } else if unit_price.is_some() {
+            "quoted".to_string()
+        } else {
+            "unquoted".to_string()
+        };
+        let price_source = {
+            let v = get_s(&["price_source"]);
+            if v.is_empty() {
+                if unit_price.is_some() {
+                    "bom_prices.json（逐件询价覆盖）".to_string()
+                } else {
+                    "无（未提供报价）".to_string()
+                }
+            } else {
+                v
+            }
+        };
+        let updated = get_s(&["price_updated_at"]);
+        match quote_status.as_str() {
+            "quoted" => {
+                quoted_n += 1;
+                if let Some(st) = subtotal {
+                    quoted_total += st;
+                }
+            }
+            "unquoted" => unquoted_n += 1,
+            _ => other_n += 1,
+        }
+        let up = unit_price.map(|x| format!("{:.2}", x)).unwrap_or_else(|| "-".to_string());
+        let sub = subtotal.map(|x| format!("{:.2}", x)).unwrap_or_else(|| "-".to_string());
+        let dash_s = |s: &str| if s.trim().is_empty() { "-".to_string() } else { s.trim().to_string() };
+        let supplier_d = dash_s(&supplier);
+        let lead_d = dash_s(&lead);
+        let moq_d = dash_s(&moq);
+        let updated_d = dash_s(&updated);
+        let url_d = dash_s(&url);
+        let remark_d = dash_s(&remark);
+        let cur_show = if currency.is_empty() { "CNY".to_string() } else { currency.clone() };
         csv.push_str(&format!(
-            "{},{},{},1,{},{},待补,待补,待补,{:.6},采购字段待人工补\n",
-            n, level, empty_dash(&safe_label), mat, id, vol
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{:.6}\n",
+            n,
+            level,
+            csv_cell(empty_dash(label)),
+            1,
+            csv_cell(empty_dash(mat)),
+            csv_cell(empty_dash(&sku_show)),
+            up,
+            sub,
+            csv_cell(&cur_show),
+            csv_cell(&supplier_d),
+            csv_cell(&lead_d),
+            csv_cell(&moq_d),
+            csv_cell(&price_source),
+            csv_cell(&quote_status),
+            csv_cell(&updated_d),
+            csv_cell(&url_d),
+            csv_cell(&remark_d),
+            vol
         ));
         md.push_str(&format!(
-            "| {} | L{} | {} | 1 | {} | {} | 待补 | 待补 | 待补 |\n",
-            n, level, label, mat, id
+            "| {} | L{} | {} | 1 | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+            n,
+            level,
+            label,
+            mat,
+            sku_show,
+            up,
+            sub,
+            cur_show,
+            supplier_d,
+            lead_d,
+            moq_d,
+            price_source,
+            quote_status,
+            updated_d
         ));
     }
-    md.push_str(
-        "\n> 单价 / 供应商 / 交期为占位：本工具只把 3D 部位表整理成清单，不生成任何采购价格。\n",
-    );
+    md.push_str(&format!(
+        "\n## 成本汇总\n\n- 行数：{}；已报价 quoted：{}；其他状态：{}；未报价 unquoted：{}\n- 已报价小计：{:.2} {}（仅 quote_status=quoted 行；未报价行不编造价格）\n\n> 价格字段取自 `deliverables/<name>/bom_prices.json`（逐件询价覆盖），与 5+1 交付包 B 包共用同一份数据；完整采购清单 + 成本汇总由 `asset.pack` 生成。未提供价格的行保持 `unquoted`，不生成任何假价格。\n",
+        n, quoted_n, other_n, unquoted_n, quoted_total, currency
+    ));
 
     // 覆盖旧 BOM 前先备份，采购字段填错过还能找回上一版
     let mut backups: Vec<Json> = Vec::new();
@@ -1071,11 +1213,16 @@ fn deliverable_bom(root: &Path, args: &HashMap<String, String>) -> Result<Json, 
     let mut out = Json::obj();
     out.set("dir", Json::Str(dir.display().to_string()));
     out.set("rows", Json::Num(n as f64));
+    out.set("quoted", Json::Num(quoted_n as f64));
+    out.set("unquoted", Json::Num(unquoted_n as f64));
+    out.set("other_status", Json::Num(other_n as f64));
+    out.set("quoted_total", Json::Num((quoted_total * 100.0).round() / 100.0));
+    out.set("currency", Json::Str(if currency.is_empty() { "CNY".into() } else { currency.clone() }));
     out.set("files", Json::Arr(files));
     out.set("backups", Json::Arr(backups));
     out.set(
         "note",
-        Json::Str("数量按每个部位 1 件记；单价/供应商/交期留「待补」，需人工填。".into()),
+        Json::Str("数量按每个部位 1 件记；价格/报价状态/来源/更新时间取自 bom_prices.json（与 5+1 B 包同模型），未提供保持 unquoted，不编造价格；完整采购包由 asset.pack 生成。".into()),
     );
     Ok(out)
 }

@@ -135,6 +135,7 @@ fn mat_t_vec(m: &[[f64; 3]; 3], v: V3) -> V3 {
         m[0][2] * v[0] + m[1][2] * v[1] + m[2][2] * v[2],
     ]
 }
+#[allow(dead_code)]
 fn q_vec(q: Q4) -> V3 {
     [q[1], q[2], q[3]]
 }
@@ -226,6 +227,7 @@ impl JType {
 }
 
 #[derive(Clone)]
+#[allow(dead_code)]
 struct MJoint {
     id: String,
     jtype: JType,
@@ -431,7 +433,7 @@ fn build_rows(mech: &Mech, dt: f64, beta: f64) -> Vec<Row> {
         let axis_w = unit3(mat_vec(&ra_m, j.axis_a));
         let (e1, e2) = perp_basis(axis_w);
 
-        let mut point_row = |rows: &mut Vec<Row>, e: V3| {
+        let point_row = |rows: &mut Vec<Row>, e: V3| {
             let bias = -k * dot3(err, e);
             rows.push(Row { joint: ji, a: j.a, b: j.b, ra, rb, e, angular: false, bias });
         };
@@ -450,7 +452,7 @@ fn build_rows(mech: &Mech, dt: f64, beta: f64) -> Vec<Row> {
             dv = sub3(dv, scale3(ax, along));
             mat_vec(&ra_m, dv)
         };
-        let mut angular_row = |rows: &mut Vec<Row>, e: V3, err_w: V3| {
+        let angular_row = |rows: &mut Vec<Row>, e: V3, err_w: V3| {
             // 目标：ω_rel·e = −(β/dt)·(θ_err·e)
             let bias = -k * dot3(err_w, e);
             rows.push(Row { joint: ji, a: j.a, b: j.b, ra, rb, e, angular: true, bias });
@@ -1199,7 +1201,7 @@ mod tests {
         let mut y = [th1, th2, 0.0, 0.0];
         let steps = (t_end / dt).round() as usize;
         let mut out = Vec::new();
-        let mut rec = |step: usize, y: &[f64; 4], out: &mut Vec<(f64, f64, f64)>| {
+        let rec = |step: usize, y: &[f64; 4], out: &mut Vec<(f64, f64, f64)>| {
             if step % every == 0 {
                 out.push((step as f64 * dt, y[0], y[1]));
             }
@@ -1245,7 +1247,7 @@ mod tests {
         let series = res.get("series").and_then(|x| x.as_arr()).unwrap();
         let dt_sim = 0.0002f64;
         let steps = (1.5 / dt_sim).round() as usize;
-        let every = (steps / 60).max(1);
+        let _every = (steps / 60).max(1);
         let reference = double_pendulum_ref(m1, m2, l1, l2, th1, th2, 1e-4, 1.5, 1);
         // 逐采样点比较：按时间四舍五入匹配参考解（每 1e-4 s 一点）
         let mut max_err = 0.0f64;

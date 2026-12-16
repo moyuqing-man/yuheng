@@ -17,6 +17,7 @@ use crate::json::{self, Json};
 use crate::tools::ToolError;
 
 /// 给 SSE 用：拿到这次运行的进度日志绝对路径。
+#[allow(dead_code)]
 pub fn progress_log_path(root: &Path, mode: &str, run: &str) -> PathBuf {
     state_dir(root, mode, run).join("ui_progress.log")
 }

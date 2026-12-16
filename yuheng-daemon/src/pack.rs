@@ -194,6 +194,7 @@ struct Part {
     size_units: [f64; 3],
     volume_units3: f64,
     surface_area: f64,
+    #[allow(dead_code)]
     triangles: f64,
     /// 部件材料原文（asset.json 的 material.name 或 gauss nodes[].material）
     mat_text: String,
@@ -1701,7 +1702,7 @@ pub fn run(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolErro
 
     // ---------------- E_PCB打样 ----------------
     let e_rows: Vec<&Row> = rows.iter().filter(|r| r.pkg == PKG_E).collect();
-    for r in e_rows.iter() {
+    for _r in e_rows.iter() {
         *counts.entry(PKG_E).or_insert(0) += 1;
         *proc_counts.entry("采购").or_insert(0) += 1;
     }

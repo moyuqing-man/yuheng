@@ -1927,10 +1927,9 @@ pub fn experiment(root: &Path, args: &HashMap<String, String>) -> Result<Json, T
     s5.set("step", Json::Str("evidence".into()));
     let mut ea: HashMap<String, String> = HashMap::new();
     ea.insert("asset".into(), asset.clone());
-    let mut ev_pass = false;
     match evidence(root, &ea) {
         Ok(r) => {
-            ev_pass = r.get("pass").and_then(|x| x.as_bool()).unwrap_or(false);
+            let ev_pass = r.get("pass").and_then(|x| x.as_bool()).unwrap_or(false);
             s5.set("ok", Json::Bool(ev_pass));
             s5.set("detail", Json::Str(format!(
                 "{}/{} 项就绪，缺口：{}",

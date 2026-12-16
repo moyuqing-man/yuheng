@@ -1680,7 +1680,7 @@ fn redeem_or_rule(
 
 fn handle_approval_issue(ctx: &Ctx, root: &Path, body: &str) -> Json {
     let v = json::parse(body.trim()).unwrap_or_else(|_| Json::obj());
-    let mut tool = String::new();
+    let tool: String;
     let mut args: HashMap<String, String> = HashMap::new();
     if let Some(p) = v.get("path").and_then(|x| x.as_str()) {
         if p == "/agent/upload" {

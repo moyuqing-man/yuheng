@@ -491,6 +491,7 @@ pub fn save(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolErr
     Ok(out)
 }
 
+#[allow(dead_code)]
 fn card_payload(kind: &str, title: &str, body: &str, decision_id: &str, caps: &Json) -> Json {
     let max_len = caps
         .get("max_len")
@@ -511,6 +512,7 @@ fn card_payload(kind: &str, title: &str, body: &str, decision_id: &str, caps: &J
     o
 }
 
+#[allow(dead_code)]
 fn write_card(root: &Path, channel_id: i64, outbox_id: i64, card: &Json) -> Result<PathBuf, ToolError> {
     let dir = team::team_dir(root).join("outbox").join(format!("{}", channel_id));
     fs::create_dir_all(&dir).map_err(|e| err("io", format!("建 outbox 失败: {}", e)))?;

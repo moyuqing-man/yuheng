@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use crate::error::ToolError;
 use crate::json::{self, Json};
 
+#[allow(dead_code)]
 pub const STATES: [&str; 7] = [
     "unconfigured",
     "configuring",

@@ -14,7 +14,7 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU16, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::json::{self, Json};
 use crate::tools::ToolError;
@@ -276,7 +276,7 @@ fn qr_encode_matrix(text: &str) -> Result<(usize, Vec<Vec<u8>>), String> {
     let (ver, dc, ec) = chosen.ok_or_else(|| format!("二维码内容过长（{} 字节，最多 106）", data.len()))?;
     // 数据位流
     let mut bits: Vec<u8> = Vec::new();
-    let mut push = |val: u32, len: usize, bits: &mut Vec<u8>| {
+    let push = |val: u32, len: usize, bits: &mut Vec<u8>| {
         for i in (0..len).rev() {
             bits.push(((val >> i) & 1) as u8);
         }
@@ -511,7 +511,7 @@ fn gen_pair_code(existing: &[Json]) -> String {
 }
 
 /// PC 端发起配对：生成一次性 6 位码（5 分钟）+ 局域网地址 + 二维码矩阵。
-pub fn pair_start(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
+pub fn pair_start(root: &Path, _args: &HashMap<String, String>) -> Result<Json, ToolError> {
     let mut pv = load_pairs(root);
     let now = now_ts();
     let old_pairs = pv.get("pairs").and_then(|x| x.as_arr()).cloned().unwrap_or_default();

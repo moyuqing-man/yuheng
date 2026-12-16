@@ -16,6 +16,7 @@ fn err(code: &'static str, msg: impl Into<String>) -> ToolError {
     ToolError::new(code, msg)
 }
 
+#[allow(dead_code)]
 const STANCES: [&str; 3] = ["support", "oppose", "unsure"];
 const MAX_QUICK_CHARS: usize = 200;
 const MAX_TURN_CHARS: usize = 500;

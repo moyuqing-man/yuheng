@@ -651,6 +651,7 @@ fn print_setup(v: &Json) {
     }
 }
 
+#[allow(dead_code)]
 fn doctor(root: &Path) -> Json {
     let mut o = Json::obj();
     o.set("daemon", Json::Str(env!("CARGO_PKG_VERSION").into()));
@@ -681,6 +682,7 @@ fn doctor(root: &Path) -> Json {
     o
 }
 
+#[allow(dead_code)]
 fn python_version() -> Option<(String, String)> {
     for cmd in [("python", Vec::<&str>::new()), ("py", vec!["-3"])] {
         let mut c = std::process::Command::new(cmd.0);
@@ -707,6 +709,7 @@ fn python_version() -> Option<(String, String)> {
     None
 }
 
+#[allow(dead_code)]
 fn print_doctor(v: &Json) {
     println!(
         "yuheng-daemon {}  项目根: {}",

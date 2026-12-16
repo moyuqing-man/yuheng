@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::json::{self, Json};
-use crate::plugin::{self, Manifest};
+use crate::plugin::{self};
 use crate::tools::ToolError;
 
 fn err(code: &'static str, msg: impl Into<String>) -> ToolError {
@@ -503,7 +503,7 @@ fn plugin_view(root: &Path, id: &str) -> Json {
 pub fn list(root: &Path, _args: &HashMap<String, String>) -> Result<Json, ToolError> {
     let mut rows: Vec<Json> = Vec::new();
     let mut seen_ids: Vec<String> = Vec::new();
-    for (dir, m, _exe) in plugin::discover_managed(root) {
+    for (_dir, m, _exe) in plugin::discover_managed(root) {
         let v = plugin_view(root, &m.id);
         rows.push(v);
         seen_ids.push(m.id);

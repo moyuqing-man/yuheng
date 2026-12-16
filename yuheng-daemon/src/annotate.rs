@@ -30,6 +30,7 @@ fn read_json_opt(p: &Path) -> Option<Json> {
     json::parse(txt.trim_start_matches('\u{feff}')).ok()
 }
 
+#[allow(dead_code)]
 fn arr3_json(v: [f64; 3]) -> Json {
     Json::Arr(vec![Json::Num(rnd(v[0])), Json::Num(rnd(v[1])), Json::Num(rnd(v[2]))])
 }

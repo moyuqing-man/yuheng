@@ -587,6 +587,7 @@ impl Hub {
         self.items.iter().find(|i| i.full == full)
     }
 
+    #[allow(dead_code)]
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
     }

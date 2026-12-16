@@ -327,6 +327,7 @@ struct Index {
     postings: HashMap<String, Vec<(u32, u32)>>,
     lengths: Vec<u32>,
     avgdl: f64,
+    #[allow(dead_code)]
     built_at: f64,
 }
 

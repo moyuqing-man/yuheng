@@ -2,7 +2,6 @@
 //!
 //! 这样内核不引入 TLS/HTTP 依赖，单元测试用本地 127.0.0.1 mock HTTP 服务即可闭环。
 
-use std::io::Write;
 use std::process::{Command, Stdio};
 
 use crate::error::ToolError;
@@ -132,6 +131,7 @@ pub fn request(
     })
 }
 
+#[allow(dead_code)]
 pub fn request_json(
     method: &str,
     url: &str,

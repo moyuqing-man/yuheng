@@ -692,6 +692,7 @@ fn resolve_thread(
 struct Cand {
     ty: &'static str,
     id: String,
+    #[allow(dead_code)]
     text: String,
     quote: String,
     overlap: f64,

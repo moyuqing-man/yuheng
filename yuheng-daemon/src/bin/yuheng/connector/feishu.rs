@@ -490,7 +490,7 @@ fn apply_card_action(root: &Path, value: &Json, operator: &str) -> Result<(Json,
     let session = s(value, "session");
     let mut applied = Json::obj();
     applied.set("action", Json::Str(act.clone()));
-    let mut note = String::new();
+    let note: String;
     let mut ok = true;
 
     if !decision_id.is_empty() && (act == "decide" || act == "option" || act == "approve" || act == "reject" || !option.is_empty()) {

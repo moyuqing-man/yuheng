@@ -32,6 +32,7 @@ fn s(o: &Json, key: &str) -> String {
     o.get(key).and_then(|v| v.as_str()).unwrap_or("").to_string()
 }
 
+#[allow(dead_code)]
 fn n(o: &Json, key: &str) -> f64 {
     o.get(key).and_then(|v| v.as_f64()).unwrap_or(0.0)
 }

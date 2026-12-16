@@ -10,12 +10,12 @@
 use std::collections::HashMap;
 use std::fs;
 use std::net::TcpStream;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
 use yuheng_daemon::asset;
-use yuheng_daemon::json::{self, Json};
+use yuheng_daemon::json::Json;
 
 fn obj_check(
     id: &str,
@@ -195,13 +195,6 @@ fn push_check(checks: &mut Vec<Json>, c: Json) {
 
 pub fn report(root: &Path, port: u16, redact: bool) -> Json {
     let mut checks: Vec<Json> = Vec::new();
-    let clean = |s: &str| -> String {
-        if redact {
-            sanitize(s, root)
-        } else {
-            s.to_string()
-        }
-    };
 
     /* 1) Python 与依赖 */
     match find_python() {
@@ -898,6 +891,7 @@ pub fn print_report(v: &Json) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     fn tmp_root(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(

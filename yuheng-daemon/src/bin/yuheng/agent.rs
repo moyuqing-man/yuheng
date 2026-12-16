@@ -69,6 +69,7 @@ fn config_candidates(root: &Path) -> Vec<PathBuf> {
     v
 }
 
+#[allow(dead_code)]
 pub fn config_path(root: &Path) -> PathBuf {
     config_candidates(root)
         .into_iter()
@@ -2655,7 +2656,7 @@ fn run_core(
         .unwrap_or(20000)
         .max(4000);
     let mut steps: Vec<Json> = Vec::new();
-    let mut reply = String::new();
+    let reply: String;
     let mut status = "done";
     let mut had_action = false;
     let mut used_route = String::new();
