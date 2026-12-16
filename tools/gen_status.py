@@ -249,8 +249,12 @@ def main() -> int:
     text = render(st)
     if "--check" in sys.argv[1:]:
         cur = read_text(OUT)
-        # 忽略生成时间行后比较内容
-        strip = lambda s: re.sub(r"> 生成时间：.*?\n", "", s, count=1).rstrip()
+        # 忽略生成时间与「最近提交/提交时间」这类随每次提交变化的行后比较内容
+        def strip(s: str) -> str:
+            s = re.sub(r"> 生成时间：.*?\n", "", s, count=1)
+            s = re.sub(r"(?m)^\| 最近提交 \|.*?\n", "", s)
+            s = re.sub(r"(?m)^\| 提交时间 \|.*?\n", "", s)
+            return s.rstrip()
         if strip(cur) == strip(text):
             print("[gen_status] OK: docs/STATUS.md 已是最新")
             return 0
