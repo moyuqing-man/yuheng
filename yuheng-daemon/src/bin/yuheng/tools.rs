@@ -225,6 +225,8 @@ pub fn call(root: &Path, name: &str, args: &HashMap<String, String>) -> Result<J
         "agent.local.stop" => crate::agent::agent_local_stop(root, args),
         "agent.local.status" => crate::agent::agent_local_status(root, args),
         "agent.local.log" => crate::agent::agent_local_log(root, args),
+        "deps.catalog" => crate::depfetch::deps_catalog(root, args),
+        "deps.fetch" => crate::depfetch::deps_fetch(root, args),
         "agent.chat" => crate::agent::agent_chat(root, args),
         "agent.run" => crate::agent::agent_run(root, args),
         "agent.cancel" => crate::agent::agent_cancel(root, args),

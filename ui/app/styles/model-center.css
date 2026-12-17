@@ -26,6 +26,12 @@
 .mc-grid label.mc-check{ flex-direction:row; align-items:center; gap:6px; }
 .mc-form__ops{ display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
 .mc-msg{ margin-top:8px; font-size:11.5px; color:var(--text-2); line-height:1.6; word-break:break-word; }
+.mc-dep{ display:flex; gap:8px; align-items:flex-start; padding:8px 10px; margin-top:6px; border:1px solid var(--line-2); border-radius:10px; background:rgba(0,0,0,.16); cursor:pointer; }
+.mc-dep:hover{ border-color:rgba(143,184,255,.45); }
+.mc-dep input{ margin-top:2px; }
+.mc-dep span{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+.mc-dep b{ font-size:12.5px; font-weight:600; }
+.mc-dep em{ font-style:normal; font-size:11px; color:var(--text-2); line-height:1.5; word-break:break-word; }
 .mc-sheet{ position:fixed; inset:0; z-index:95; display:flex; align-items:center; justify-content:center; background:rgba(4,6,5,.62); }
 .mc-sheet__box{ background:var(--ink-800,#0E0F10); border:1px solid var(--line-2); border-radius:12px; padding:12px; width:min(300px, 92vw); display:flex; flex-direction:column; gap:6px; }
 .mc-sheet__box button{ text-align:left; padding:9px 10px; border-radius:8px; border:1px solid var(--line); background:rgba(255,255,255,.02); color:var(--text); font-size:12.5px; }

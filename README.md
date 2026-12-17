@@ -56,6 +56,29 @@
 > 不装 Rust / Python 也能浏览当前工作区已有数据；当前工作区没有门禁/资产/仿真报告时，界面会显示“当前工作区暂无…”并提示刷新或切换/新建工作区，**不会悄悄回退到已删除的 fixtures 演示样件**。返回结果里的 `source` 始终标注真实来源（`workspace` / `empty`）。
 > 只有「跑链路 / 线稿 / 重建 3D / STEP / 重新审计」这些步骤才需要 Python；门禁、3D 预览和报告浏览不需要。核心标准库脚本可按自身依赖支持 Python 3.10+，但当前完整锁中的 numpy/scipy/shapely 要求 3.11；线稿/建模的轻量锁已在 **64 位 Python 3.11** 做干净 venv 验证，STEP 仅以 3.11 为兼容基线、OCP/STEP 功能未完成干净端到端验证，3.12+ 需逐版本验证，不能笼统视为“3.10+ 全部可用”。
 
+### 依赖获取：llama.cpp 与 GGUF 模型（可选）
+
+玉衡**默认不自动下载任何东西**：装好就能浏览工作区已有数据。想用本机模型时，有两条路：
+
+1. **用你自己已经装好的**（推荐）：设置 `YUHENG_LLAMA` 指向 `llama-server.exe`，把 `.gguf` 放进 `<项目>/models`，界面「模型」→「添加本地模型」会自动扫到；也可以用 `MODELS_DIR` 指定别的模型目录。
+2. **让玉衡帮你下**：界面上点「添加本地模型」→「找不到依赖？自动获取」，或在命令行执行：
+
+```powershell
+.\yuheng-daemon\target\release\yuheng.exe tool deps.catalog                 # 只读：本机现状 + 可下载清单
+.\yuheng-daemon\target\release\yuheng.exe tool deps.fetch --id llama-win-vulkan --yes
+.\yuheng-daemon\target\release\yuheng.exe tool deps.fetch --id gguf-qwen25-coder-3b --yes
+```
+
+`deps.fetch` 是执行类工具，**永远需要人工批准**，并且：
+
+- **多源兜底**：每个条目带多个下载源（GitHub 官方 → `gh-proxy` 代理；模型走 `hf-mirror` → `huggingface`），前一个失败自动换下一个，返回里如实写明每个源的成败与最终用了哪个。
+- **不静默落盘**：先下到 `.part`，完整后再改名；llama 包用 `tar -tf` 验证可读再解压，GGUF 校验文件头必须是 `GGUF` 且体积合理，坏包不会留在目录里。
+- **不谎报校验**：当前只做「包可读 / 文件头正确」级校验，返回固定标 `sha256_verified=false`，需要逐字节复核请自己跑 `certutil -hashfile <file> SHA256`。
+- **只写项目目录**：落到 `<项目>/tools/llama` 与 `<项目>/models`，不改系统 `PATH`、不装全局环境、不碰注册表。
+- 日志在 `%LOCALAPPDATA%\yuheng\logs\deps-fetch.log`（只记 id / 源 / 字节数 / 目标路径）。
+
+实测参考（本机 AMD Radeon RX 7600M XT + Vulkan 预编译包）：`Qwen2.5-Coder-3B-Instruct Q4_K_M` 约 48 tok/s，`-7B Q4_K_M` 约 9 tok/s（CPU 仅 4.4 tok/s，说明 Vulkan 确实生效，只是 8GB 移动卡上 7B 偏慢）。
+
 ### Python 可选环境（WP12）
 
 唯一引导入口是 `scripts/setup_py_env.ps1`。它优先用 `py -3.11` 创建项目 `.venv`，不会自动下载 Python，也不会卸载或升级系统 Python 包：

@@ -310,26 +310,69 @@ export function mountModelCenter({ api, toast, confirmGate, onModelChanged }) {
       </div>
       <div class="mc-form__ops">
         <button class="btn btn--primary btn--sm" type="button" id="mcStartLocal">启动并测试</button>
+        <button class="ghost-btn btn--sm" type="button" id="mcFetchDeps">找不到依赖？自动获取</button>
       </div>
+      <div id="mcDeps" class="mc-msg" role="alert"></div>
       <div id="mcFormMsg" class="mc-msg" role="alert"></div>`;
     const msg = form.querySelector('#mcFormMsg');
+    const fillModels = async () => {
+      const d = await api.tool('agent.local', { probe_devices: '1' });
+      const models = (d && d.models) || [];
+      const g = form.querySelector('#mcGguf');
+      g.innerHTML = models.length
+        ? models.map((m) => `<option value="${esc(m.path)}">${esc(m.name || m.file || m.path)}${m.group ? ' · ' + esc(m.group) : ''}</option>`).join('')
+        : '<option value="">未发现 .gguf：点上面「自动获取」，或设置 MODELS_DIR</option>';
+      if (models.length && r.model_path) g.value = r.model_path;
+      const dev = form.querySelector('#mcDevice');
+      const devices = (d && d.devices) || [];
+      dev.innerHTML = '<option value="cpu">CPU</option>' + devices.map((x) => `<option value="${esc(x.id)}"${x.recommended ? ' selected' : ''}>${esc(x.id)} · ${esc(x.name)}</option>`).join('');
+      if (r.gpu_device) dev.value = r.gpu_device;
+      if (d && d.recommended_device && !r.gpu_device) dev.value = d.recommended_device;
+      if (d && d.warning) msg.textContent = '设备提示：' + d.warning;
+      return { llama: (d && d.llama) || {}, models };
+    };
     (async () => {
       try {
-        const d = await api.tool('agent.local', { probe_devices: '1' });
-        const models = (d && d.models) || [];
-        const g = form.querySelector('#mcGguf');
-        g.innerHTML = models.length
-          ? models.map((m) => `<option value="${esc(m.path)}">${esc(m.name || m.file || m.path)}${m.group ? ' · ' + esc(m.group) : ''}</option>`).join('')
-          : '<option value="">未发现 .gguf：请设置 MODELS_DIR 或填写路径</option>';
-        if (models.length && r.model_path) g.value = r.model_path;
-        const dev = form.querySelector('#mcDevice');
-        const devices = (d && d.devices) || [];
-        dev.innerHTML = '<option value="cpu">CPU</option>' + devices.map((x) => `<option value="${esc(x.id)}"${x.recommended ? ' selected' : ''}>${esc(x.id)} · ${esc(x.name)}</option>`).join('');
-        if (r.gpu_device) dev.value = r.gpu_device;
-        if (d && d.recommended_device && !r.gpu_device) dev.value = d.recommended_device;
-        if (d && d.warning) msg.textContent = '设备提示：' + d.warning;
+        const st = await fillModels();
+        if (!st.llama.found) {
+          msg.textContent = '没找到 llama-server：本机已有可跳过，否则点「找不到依赖？自动获取」。';
+        }
       } catch (e) { msg.textContent = '读取本地模型失败：' + (e.message || e); }
     })();
+    /* 依赖自动获取：deps.catalog 只读列清单，deps.fetch 走审批后多源下载 */
+    form.querySelector('#mcFetchDeps').addEventListener('click', async () => {
+      const box = form.querySelector('#mcDeps');
+      if (box.dataset.open === '1') { box.dataset.open = ''; box.innerHTML = ''; return; }
+      box.dataset.open = '1';
+      box.textContent = '正在读取依赖清单…';
+      let entries = [];
+      try {
+        const c = await api.tool('deps.catalog', {});
+        entries = (c && c.entries) || [];
+      } catch (e) { box.textContent = '读取依赖清单失败：' + (e.message || e); return; }
+      if (!entries.length) { box.textContent = '依赖清单为空。'; return; }
+      box.innerHTML = entries.map((x) => `
+        <label class="mc-dep">
+          <input type="radio" name="mcDepPick" value="${esc(x.id)}"${x.id === 'llama-win-vulkan' ? ' checked' : ''}>
+          <span><b>${esc(x.title)}</b><em>${esc(x.note || '')}</em>
+          <em>约 ${esc(String(x.approx_mb || 0))} MB → ${esc(x.dest || '')}</em></span>
+        </label>`).join('') +
+        '<div class="mc-form__ops"><button class="btn btn--primary btn--sm" type="button" id="mcDepGo">下载并安装</button></div>' +
+        '<div id="mcDepMsg" class="mc-msg" role="alert"></div>';
+      box.querySelector('#mcDepGo').addEventListener('click', async () => {
+        const pick = box.querySelector('input[name="mcDepPick"]:checked');
+        const m = box.querySelector('#mcDepMsg');
+        if (!pick) { m.textContent = '先选一项。'; return; }
+        m.textContent = '正在下载（多源自动兜底，大模型可能几分钟）…';
+        try {
+          const r = await api.post('/deps/fetch', { id: pick.value });
+          const mb = Math.round(((r && r.bytes) || 0) / 1048576);
+          m.textContent = `已就位：${(r && (r.path || r.llama_path)) || (r && r.dest) || ''}（源 ${(r && r.source_used) || '-'}，${mb} MB）`;
+          toast('依赖已获取', 'ok');
+          await fillModels();
+        } catch (e) { m.textContent = '获取失败：' + (e.message || e); }
+      });
+    });
     form.querySelector('#mcStartLocal').addEventListener('click', async () => {
       const payload = {
         llama_path: form.querySelector('#mcLlama').value.trim(),

@@ -299,6 +299,7 @@ fn handle_at(mut stream: TcpStream, ctx: &Ctx, root: &PathBuf) -> std::io::Resul
             "/mobile/decide" => "mobile.decide".to_string(),
             "/agent/local/start" => "agent.local.start".to_string(),
             "/agent/local/stop" => "agent.local.stop".to_string(),
+        "/deps/fetch" => "deps.fetch".to_string(),
             "/rag/build" => "rag.build".to_string(),
             "/sandbox/run" => "sandbox.run".to_string(),
             "/mcp/refresh" => "mcp.refresh".to_string(),
@@ -961,6 +962,7 @@ fn handle_at(mut stream: TcpStream, ctx: &Ctx, root: &PathBuf) -> std::io::Resul
         "/agent/local" => wrap("agent.local", tools::call(root, "agent.local", &params)),
         "/agent/local/status" => wrap("agent.local.status", tools::call(root, "agent.local.status", &params)),
         "/agent/local/log" => wrap("agent.local.log", tools::call(root, "agent.local.log", &params)),
+        "/deps" => wrap("deps.catalog", tools::call(root, "deps.catalog", &params)),
         "/agent/config" => {
             let mut a = HashMap::new();
             a.insert("action".to_string(), "get".to_string());
@@ -2172,6 +2174,7 @@ fn post_tool(path: &str) -> Option<String> {
         "/plugin/disable" => "plugin.disable",
         "/agent/local/start" => "agent.local.start",
         "/agent/local/stop" => "agent.local.stop",
+        "/deps/fetch" => "deps.fetch",
         "/rag/build" => "rag.build",
         "/sandbox/run" => "sandbox.run",
         "/mcp/refresh" => "mcp.refresh",

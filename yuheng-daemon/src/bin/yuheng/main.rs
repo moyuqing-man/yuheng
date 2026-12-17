@@ -13,6 +13,7 @@ mod approvals;
 mod assistant;
 mod connector;
 mod db;
+mod depfetch;
 mod doctor;
 mod fwapproval;
 mod local_model;
@@ -951,6 +952,8 @@ fn print_help() {
   model add --base_url U --model M [--api_key K] [--priority 10] --yes
   model rm|up|down --id N --yes   删除 / 调整降级顺序
   model test [--id N] --yes       逐条测试连通性并回耗时
+  tool deps.catalog               依赖清单：本机 llama-server / GGUF 现状 + 可自动获取项（只读）
+  tool deps.fetch --id <ID> --yes 按多源兜底下载依赖（GitHub → 镜像 → 代理），可走审批
   setup                           首启状态：项目 / 模型两步是否就绪
   setup done --yes                把向导标记为完成
   agent config --base_url U --api_key K --model M --yes
