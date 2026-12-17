@@ -92,7 +92,9 @@ $devJunk = @(
   "ui\app\index_backup.html", "ui\app\index_new.html",
   "ui\app\_old_script.js", "ui\app\_final_check.js", "ui\app\_tmp_check.js", "ui\app\_check.js",
   "ui\app\_restore", "ui\app\__pycache__", "ui\__pycache__",
-  "runs\cleanup-backup"
+  "runs\cleanup-backup",
+  # 本地忽略的内部计划草稿与旧 UI 归档不随发布包分发
+  "docs\superpowers", "docs\archive\assets", "docs\archive\ui-restore"
 )
 foreach ($rel in $devJunk) {
   $p = Join-Path $stage $rel
