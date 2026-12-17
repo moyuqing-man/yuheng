@@ -1,7 +1,7 @@
 <!-- 本文件由 tools/gen_status.py 自动生成，请勿手改；重生成：python tools/gen_status.py -->
 # 玉衡 YUHENG · 仓库状态
 
-> 生成时间：2026-12-18 01:37:09　｜　生成命令：`python tools/gen_status.py`
+> 生成时间：2026-12-18 02:42:01　｜　生成命令：`python tools/gen_status.py`
 
 ## 版本与提交
 
@@ -9,17 +9,17 @@
 |---|---|
 | 内核版本 | `0.3.0`（`yuheng-daemon/Cargo.toml`） |
 | 分支 | `main` |
-| 最近提交 | `cd5e1b7` |
-| 提交时间 | 2026-12-16T13:34:37+08:00 |
-| 已跟踪文件 | 553 个 |
+| 最近提交 | `89312fd` |
+| 提交时间 | 2026-12-18T01:43:30+08:00 |
+| 已跟踪文件 | 554 个 |
 
 ## 代码规模
 
 | 层 | 文件数 | 行数 |
 |---|---|---|
 | Rust 内核与插件（`yuheng-daemon/src`） | 87 | 85424 |
-| Python（`chain/` + `tools/` + `engine/skills/product-chain/scripts`） | 161 | 66198 |
-| 前端（`ui/app/main.js` + core/templates/styles + `index.html`） | 16 | 12228 |
+| Python（`chain/` + `tools/` + `engine/skills/product-chain/scripts`） | 161 | 66201 |
+| 前端（`ui/app/main.js` + core/templates/styles + `index.html`） | 16 | 12239 |
 
 ## 测试
 
@@ -44,10 +44,7 @@
 |---|---|---|---|---|
 | `deliverables/bike-hook` | - | pass | 0/0 | - |
 | `deliverables/enclosure-demo` | - | pass | 0/0 | - |
-| `deliverables/gauss-product` | Gauss-9 磁轨手持电磁投射样机 | pass | 7/7 | 5 |
-| `deliverables/luma-chk` | LUMA One 掌上共生 AI 终端 | pass | 7/7 | 10 |
 | `deliverables/luma-product` | - | pass | 6/6 | - |
-| `deliverables/person-chain` | person | fail | 5/8 | - |
 
 > 门禁结论读自各交付目录的 `chain_report.json`；本地 `deliverables/` 是未入库产出物，干净 checkout 只含 `fixtures/demo/` 的最小通用夹具（不含无人机样件）。
 

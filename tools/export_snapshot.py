@@ -591,6 +591,7 @@ def build_html(ctx: dict) -> str:
     nav = []
     for label, key in ctx["sections"]:
         nav.append(f'<a href="#{key}">{esc(label)}</a>')
+    repo_url = "https://github.com/moyuqing-man/yuheng"
 
     doc = f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -631,6 +632,7 @@ footer{{margin-top:24px;color:var(--fg3);font-size:11.5px;text-align:center}}
     <span class="pill">提交 {esc(ctx['git']['commit'])}（{esc(ctx['git']['branch'])}）</span>
     <span class="pill">{'工作区有未提交改动' if ctx['git']['dirty'] else '工作区干净'}</span>
     <span class="pill">快照哈希 {esc(ctx['snapshot_hash'][:16])}…</span>
+    <a class="pill" href="{esc(repo_url)}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--accent)">源码仓库 ↗ github.com/moyuqing-man/yuheng</a>
   </div>
   <nav>{''.join(nav)}</nav>
 </header>
@@ -705,10 +707,11 @@ footer{{margin-top:24px;color:var(--fg3);font-size:11.5px;text-align:center}}
     <li><b>内核版本</b><span>{esc(ctx['version'])}</span></li>
     <li><b>Git 提交</b><span>{esc(ctx['git']['commit'])} · {esc(ctx['git']['branch'])}</span></li>
     <li><b>快照内容 sha256</b><span class="hash">{esc(ctx['snapshot_hash'])}</span></li>
+    <li><b>源码仓库</b><span><a href="{esc(repo_url)}" target="_blank" rel="noopener" style="color:var(--accent)">{esc(repo_url)}</a></span></li>
   </ul>
 </section>
 
-<footer>玉衡 YUHENG · 离线演示快照（PC-40）· 由 tools/export_snapshot.py 生成</footer>
+<footer>玉衡 YUHENG · 离线演示快照（PC-40）· 由 tools/export_snapshot.py 生成 · <a href="{esc(repo_url)}" target="_blank" rel="noopener" style="color:var(--accent)">源码仓库</a></footer>
 </div>
 </body>
 </html>

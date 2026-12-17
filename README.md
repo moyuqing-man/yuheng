@@ -4,6 +4,8 @@
 > 个人助手派活，工程 Agent 执行，所有门禁结论都能回到真实报告文件。
 >
 > 英文名 **YUHENG**，内部标识 `yuheng`。样件名 `Gauss-9`、`Luma`、`bike-hook` 等保留为演示样件，不再充当产品名；已移除的无人机样件不再作为默认演示数据。
+>
+> 源码仓库：<https://github.com/moyuqing-man/yuheng>
 
 ---
 
@@ -265,7 +267,7 @@ cookie jar 等同于本机会话凭证，应放在临时目录并在用完后删
 
 ## 9. 许可与第三方
 
-- 根 `LICENSE`：MIT 模板；版权行暂为 `YUHENG Project Contributors（署名主体待确认）`，正式个人/团队署名需用户确认后替换。
+- 根 `LICENSE`：MIT；版权行 `Copyright (c) 2026 moyuqing-man`（GitHub 账号 `moyuqing-man`）。
 - 根 `THIRD_PARTY.md`：按实际依赖列出随包分发（three.js r160 MIT 等）与可选外部依赖（numpy、opencv-contrib-python、Pillow、SciPy、cadquery-ocp、NetworkX、Shapely、Playwright 等），并说明未随包分发。
 - 前端依赖：`ui/vendor/three/` 为本地化的 three.js（MIT），保留 `ui/vendor/three/LICENSE`；`pack.ps1` 会把 `LICENSE`、`THIRD_PARTY.md` 与 three.js 许可证复制到发布包根目录。
 - 第三方技术声明：仍可用 `python chain/tech_declaration.py --help` 按交付产物生成声明；与 `THIRD_PARTY.md` 同步维护。

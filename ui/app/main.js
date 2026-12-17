@@ -5264,7 +5264,17 @@ import { initOnboarding } from './onboarding.js';
         <div class="cc-msg ${side.running ? 'cc-msg--ok' : (side.available ? 'cc-msg--warn' : 'cc-msg--warn')}">
           飞书长连接 sidecar：${side.running ? '在线' : (side.available ? '已安装未运行' : '未安装')} · ${esc(side.note || '')}
         </div>
-        <div class="cc-note">完整说明见 docs/平台能力矩阵.md。采购平台边界：只读价格/MOQ/交期，不写爬虫、不做自动下单/支付。</div>`;
+        <div class="cc-note">完整说明见 docs/平台能力矩阵.md。采购平台边界：只读价格/MOQ/交期，不写爬虫、不做自动下单/支付。</div>
+        <details class="cc-help" style="margin-top:10px">
+          <summary style="cursor:pointer;color:var(--accent);font-size:12px">不知道怎么申请/配置？把这段提示词发给你自己的 AI Agent，让它一步步带你弄</summary>
+          <textarea readonly onclick="this.focus();this.select()" rows="7" style="width:100%;margin-top:8px;font-size:12px;line-height:1.6;background:var(--surface-2,#14161b);color:var(--text-2,#b9bfc9);border:1px solid var(--border,#262a33);border-radius:8px;padding:8px 10px;resize:vertical">我是玉衡（YUHENG）的本地用户，想配置飞书或采购平台连接器。请你作为我的 AI 助手，一步步带我完成：
+1) 告诉我该去哪个平台的哪个页面申请（飞书：群自定义机器人 Webhook，或企业自建应用 App ID/Secret；采购：立创 / 1688 / 京东开放平台，或直接准备一份 CSV 报价单）；
+2) 每一步我该点什么、要申请哪些最小权限（只要收发消息/卡片回调，或只读价格/MOQ/交期；不要通讯录、文档、订单、支付权限）；
+3) 拿到凭证后，让我打开玉衡「通道中心 → 对应平台 → 开始配置」，把凭证填进去并点「测试」；
+4) 提醒我：凭证只存本机（Windows DPAPI，只写不读），不要粘贴到聊天记录、截图或代码仓库。
+不要替我自动登录、扫码或爬取个人账号数据；平台不支持直接授权时（如抖音个人号没有机器人 API），请直接告诉我替代方案。</textarea>
+          <div class="cc-note" style="margin-top:6px">点一下文本框即可全选复制。平台不支持的授权（如抖音个人号机器人）不会放假开关，会直接说明替代方案。</div>
+        </details>`;
     }
 
     function renderTabs() {
