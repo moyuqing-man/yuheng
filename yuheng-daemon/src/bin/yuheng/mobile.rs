@@ -10,7 +10,7 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU16, Ordering};
@@ -1216,59 +1216,350 @@ pub fn card_text(root: &Path, args: &HashMap<String, String>) -> Result<Json, To
     Ok(o)
 }
 
+/* ------------------------------ 固件证据：只读、白名单、无日志/路径 ------------------------------ */
+
+fn fw_str(v: Option<&Json>) -> &str {
+    v.and_then(|x| x.as_str()).unwrap_or("")
+}
+
+fn fw_bool(v: Option<&Json>, default: bool) -> bool {
+    v.and_then(|x| x.as_bool()).unwrap_or(default)
+}
+
+fn fw_short(value: &str) -> String {
+    let chars: Vec<char> = value.chars().collect();
+    if chars.len() <= 18 {
+        return value.to_string();
+    }
+    let head: String = chars.iter().take(12).collect();
+    let tail: String = chars.iter().rev().take(4).rev().collect();
+    format!("{head}…{tail}")
+}
+
+fn fw_safe_time(value: Option<&Json>) -> Json {
+    let raw = fw_str(value);
+    if !raw.is_empty() && raw.len() <= 40
+        && raw.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b':' | b'T' | b'Z' | b'+' | b'.'))
+    {
+        Json::Str(raw.to_string())
+    } else {
+        Json::Null
+    }
+}
+
+fn fw_safe_code(value: &str) -> String {
+    let trimmed = value.trim();
+    if !trimmed.is_empty()
+        && trimmed.len() <= 64
+        && trimmed.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+    {
+        trimmed.to_string()
+    } else {
+        "FW_REPORT_UNAVAILABLE".to_string()
+    }
+}
+
+fn fw_work_from_manifest(target: &Json) -> String {
+    let manifest = fw_str(target.get("images_manifest")).replace('\\', "/");
+    if let Some(at) = manifest.find("/firmware/") {
+        let prefix = &manifest[..at];
+        if prefix.starts_with("work/") {
+            return prefix.to_string();
+        }
+    }
+    String::new()
+}
+
+/// 从完整报告提取手机需要的最小事实。不复制 error.message、logs、路径、
+/// command_argv、硬件序列号或审批参数；未验证的实物结论保持未验证。
+fn firmware_entry_from_report(target: &Json, report: Option<&Json>, latest: Option<&Json>, unavailable: bool) -> Json {
+    let target_id = fw_str(target.get("id"));
+    let role = fw_str(target.get("role"));
+    let Some(r) = report.filter(|r| r.as_obj().is_some()) else {
+        let mut o = Json::obj();
+        o.set("target", Json::Str(target_id.to_string()));
+        o.set("role", Json::Str(role.to_string()));
+        o.set("mode", Json::Str(String::new()));
+        o.set("verdict", Json::Str(if unavailable { "unavailable".into() } else { "not_run".into() }));
+        o.set("status", Json::Str(if unavailable { "unavailable".into() } else { "not_run".into() }));
+        o.set("instruction_sim", Json::Str("not_run".into()));
+        o.set("image_short", Json::Str("—".into()));
+        o.set("generated_at", Json::Null);
+        o.set("error_code", Json::Null);
+        o.set("real_flash", Json::Str("not_executed".into()));
+        o.set("hardware_boot", Json::Str("not_verified".into()));
+        o.set("g7_eligible", Json::Bool(false));
+        o.set("report_hash_valid", Json::Null);
+        return o;
+    };
+
+    let mode = fw_str(r.get("mode"));
+    let verdict_raw = fw_str(r.get("verdict"));
+    let executed = fw_bool(r.get("executed"), false);
+    let evidence = fw_str(r.get("evidence_level"));
+    let error_code = r.get("error").and_then(|e| e.get("code")).and_then(|x| x.as_str()).unwrap_or("");
+    let image = r.get("image").cloned().unwrap_or(Json::Null);
+    let latest_image = latest.and_then(|l| l.get("image_set_sha256")).and_then(|x| x.as_str()).unwrap_or("");
+    let image_set = fw_str(image.get("image_set_sha256"));
+    let first_image = image.get("images").and_then(|x| x.as_arr()).and_then(|a| a.first())
+        .and_then(|i| i.get("sha256")).and_then(|x| x.as_str()).unwrap_or("");
+    // 没有 image_set/镜像记录时保持“—”，不能把 source_set 冒充镜像哈希。
+    let image_hash = if !image_set.is_empty() { image_set } else if !latest_image.is_empty() { latest_image } else { first_image };
+    let real = r.get("real_flash");
+    let boot = r.get("hardware_boot");
+    let write_verified = executed
+        && real.and_then(|x| x.get("write_pass")).and_then(|x| x.as_bool()).unwrap_or(false)
+        && real.and_then(|x| x.get("verify_pass")).and_then(|x| x.as_bool()).unwrap_or(false);
+    let flash_state = if write_verified {
+        "passed"
+    } else if mode == "flash" && executed {
+        "failed"
+    } else {
+        "not_executed"
+    };
+    let boot_pass = write_verified && boot.and_then(|x| x.get("pass")).and_then(|x| x.as_bool()).unwrap_or(false);
+    let boot_attempted = boot.and_then(|x| x.get("attempted")).and_then(|x| x.as_bool()).unwrap_or(false);
+    let boot_state = if boot_pass { "passed" } else if boot_attempted && executed { "failed" } else { "not_verified" };
+
+    let instruction = if mode == "simulate" {
+        if verdict_raw == "pass" && executed && evidence == "instruction_simulation" {
+            "pass"
+        } else if verdict_raw == "blocked" || !executed {
+            "blocked"
+        } else if verdict_raw == "cancelled" || verdict_raw == "timed_out" {
+            "stopped"
+        } else {
+            "fail"
+        }
+    } else if mode == "visual" {
+        "visual_only"
+    } else {
+        "not_run"
+    };
+    let support_verified = r.get("target_support_verified").and_then(|x| x.as_bool()).unwrap_or(false)
+        || r.get("tool").and_then(|t| t.get("target_support_verified")).and_then(|x| x.as_bool()).unwrap_or(false);
+    let report_claim = mode == "simulate" && verdict_raw == "pass" && executed
+        && evidence == "instruction_simulation"
+        && r.get("g7_eligible").and_then(|x| x.as_bool()).unwrap_or(false)
+        && support_verified
+        && r.get("error").map(|e| e.is_null()).unwrap_or(true);
+    let g7 = report_claim; // 仅报告自述；公开层还要求 source_current + 归档复验。
+    let status = if verdict_raw == "pass" || verdict_raw == "blocked" || verdict_raw == "fail" {
+        verdict_raw
+    } else if verdict_raw == "cancelled" || verdict_raw == "timed_out" {
+        "blocked"
+    } else {
+        "not_run"
+    };
+    let mut o = Json::obj();
+    o.set("target", Json::Str(target_id.to_string()));
+    o.set("role", Json::Str(role.to_string()));
+    o.set("mode", Json::Str(mode.to_string()));
+    o.set("verdict", Json::Str(verdict_raw.to_string()));
+    o.set("status", Json::Str(status.to_string()));
+    o.set("instruction_sim", Json::Str(instruction.to_string()));
+    o.set("image_short", Json::Str(if image_hash.is_empty() { "—".into() } else { fw_short(image_hash) }));
+    o.set("generated_at", r.get("generated_at").cloned().unwrap_or(Json::Null));
+    o.set("error_code", if error_code.is_empty() { Json::Null } else { Json::Str(fw_safe_code(error_code)) });
+    o.set("real_flash", Json::Str(flash_state.to_string()));
+    o.set("hardware_boot", Json::Str(boot_state.to_string()));
+    o.set("g7_eligible", Json::Bool(g7));
+    o.set("g7_report_claim", Json::Bool(g7));
+    o.set("g7_status", Json::Str("source_unverified".to_string()));
+    o.set("source_current", Json::Null);
+    o.set("report_hash_valid", Json::Null);
+    o
+}
+
+/// 对实时结果和离线快照都执行同一白名单。任何 source 路径、完整 hash、
+/// 日志、错误正文、审批字段都不会进入手机响应。
+fn public_firmware_summary(value: &Json, source: &str) -> Json {
+    let empty_rows = Vec::new();
+    let rows: Vec<Json> = match value.get("targets").and_then(|x| x.as_arr()) {
+        Some(list) => list.clone(),
+        None if !fw_str(value.get("target")).is_empty() => vec![value.clone()],
+        None => empty_rows,
+    };
+    let mut targets = Vec::new();
+    if !rows.is_empty() {
+        for row in rows.iter().take(12) {
+            if row.as_obj().is_none() {
+                continue;
+            }
+            let hash_valid = row.get("report_hash_valid").and_then(|x| x.as_bool());
+            let raw_target = fw_str(row.get("target"));
+            let safe_target = if !raw_target.is_empty() && raw_target.len() <= 64
+                && raw_target.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') {
+                raw_target
+            } else { "unknown" };
+            let mut o = Json::obj();
+            o.set("target", Json::Str(safe_target.to_string()));
+            for key in ["role", "mode", "verdict", "status", "instruction_sim", "real_flash", "hardware_boot"] {
+                let allowed = match key {
+                    "role" => matches!(fw_str(row.get(key)), "required" | "bringup"),
+                    "mode" => matches!(fw_str(row.get(key)), "visual" | "simulate" | "flash" | ""),
+                    "verdict" => matches!(fw_str(row.get(key)), "pass" | "fail" | "blocked" | "cancelled" | "timed_out" | "not_run" | "unavailable" | "invalid" | ""),
+                    "status" => matches!(fw_str(row.get(key)), "pass" | "fail" | "blocked" | "unverified" | "not_run" | "unavailable" | "invalid" | "mixed"),
+                    "instruction_sim" => matches!(fw_str(row.get(key)), "pass" | "blocked" | "fail" | "stopped" | "visual_only" | "not_run"),
+                    "real_flash" => matches!(fw_str(row.get(key)), "passed" | "failed" | "not_executed"),
+                    "hardware_boot" => matches!(fw_str(row.get(key)), "passed" | "failed" | "not_verified"),
+                    _ => true,
+                };
+                if allowed {
+                    o.set(key, Json::Str(fw_str(row.get(key)).chars().take(80).collect()));
+                }
+            }
+            let image = fw_str(row.get("image_short"));
+            o.set("image_short", Json::Str(if image.is_empty() { "—".into() } else { fw_short(image) }));
+            o.set("generated_at", fw_safe_time(row.get("generated_at")));
+            let code = fw_str(row.get("error_code"));
+            o.set("error_code", if code.is_empty() { Json::Null } else { Json::Str(fw_safe_code(code)) });
+            let hash_ok = hash_valid == Some(true);
+            let hash_known = hash_valid.is_some();
+            let g7_claim = fw_bool(row.get("g7_report_claim"), fw_bool(row.get("g7_eligible"), false));
+            let archive_ok = row.get("archive_verified").and_then(|x| x.as_bool());
+            let source_current = row.get("source_current").and_then(|x| x.as_bool());
+            let source_ok = source_current == Some(true);
+            let g7_verified = archive_ok.map(|a| a && source_ok && g7_claim && (!hash_known || hash_ok));
+            let incoming_g7_status = fw_str(row.get("g7_status"));
+            let g7_status = if g7_verified == Some(true) {
+                "verified"
+            } else if matches!(incoming_g7_status, "support_unverified" | "source_unverified" | "archive_unverified" | "not_applicable") {
+                incoming_g7_status
+            } else if g7_claim && !source_ok {
+                "source_unverified"
+            } else if g7_claim && archive_ok != Some(true) {
+                "archive_unverified"
+            } else {
+                "not_verified"
+            };
+            o.set("g7_report_claim", Json::Bool(g7_claim));
+            o.set("g7_status", Json::Str(g7_status.to_string()));
+            o.set("g7_verified", match g7_verified {
+                Some(v) => Json::Bool(v),
+                None => Json::Null,
+            });
+            o.set("g7_eligible", Json::Bool(g7_verified.unwrap_or(false)));
+            o.set("source_current", match source_current {
+                Some(v) => Json::Bool(v),
+                None => Json::Null,
+            });
+            o.set("archive_verified", match archive_ok {
+                Some(v) => Json::Bool(v),
+                None => Json::Null,
+            });
+            o.set("report_hash_valid", match hash_valid {
+                Some(v) => Json::Bool(v),
+                None => Json::Null,
+            });
+            if hash_known && !hash_ok && fw_str(o.get("status")) != "unavailable" {
+                o.set("status", Json::Str("invalid".to_string()));
+                o.set("verdict", Json::Str("invalid".to_string()));
+                o.set("g7_eligible", Json::Bool(false));
+                o.set("g7_verified", Json::Bool(false));
+                o.set("g7_status", Json::Str("invalid".to_string()));
+            }
+            targets.push(o);
+        }
+    }
+    let selected = targets.iter().find(|t| fw_str(t.get("role")) == "required")
+        .or_else(|| targets.first()).cloned();
+    let mut out = selected.unwrap_or_else(|| {
+        let mut o = Json::obj();
+        o.set("target", Json::Str(String::new()));
+        o.set("status", Json::Str("not_run".to_string()));
+        o.set("instruction_sim", Json::Str("not_run".to_string()));
+        o.set("image_short", Json::Str("—".to_string()));
+        o.set("generated_at", Json::Null);
+        o.set("error_code", Json::Null);
+        o.set("real_flash", Json::Str("not_executed".to_string()));
+        o.set("hardware_boot", Json::Str("not_verified".to_string()));
+        o
+    });
+    if targets.is_empty() {
+        let empty_status = fw_str(value.get("status"));
+        if matches!(empty_status, "unavailable" | "not_run" | "invalid") {
+            out.set("status", Json::Str(empty_status.to_string()));
+        }
+    }
+    out.set("schema", Json::Str("yuheng/fw-mobile-summary@1".into()));
+    out.set("source", Json::Str(source.to_string()));
+    out.set("targets", Json::Arr(targets));
+    out.set("logs_included", Json::Bool(false));
+    out.set("paths_included", Json::Bool(false));
+    out.set("full_paths_included", Json::Bool(false));
+    out.set("relative_source_included", Json::Bool(false));
+    out.set("peripherals_covered", Json::Bool(false));
+    out.set("boundary", Json::Str("仿真不代表外设/实物；真实烧录不证明启动；实物启动未覆盖全部接口与试飞。".into()));
+    out
+}
+
+fn live_firmware_summary(root: &Path) -> Json {
+    // 与主 HTTP 的 active_project_root 保持一致；设备配对文件仍存放在启动 root。
+    let project_root = match crate::store::active_project() {
+        Ok(Some(p)) => {
+            let candidate = PathBuf::from(&p.root);
+            if candidate.is_dir() { candidate } else { root.to_path_buf() }
+        }
+        _ => root.to_path_buf(),
+    };
+    let root = project_root.as_path();
+    let empty = HashMap::new();
+    let targets_doc = match crate::tools::call(root, "fwlab.targets", &empty) {
+        Ok(v) => v,
+        Err(_) => {
+            let mut o = Json::obj();
+            o.set("status", Json::Str("unavailable".to_string()));
+            o.set("targets", Json::Arr(Vec::new()));
+            return public_firmware_summary(&o, "live");
+        }
+    };
+    let empty_targets = Vec::new();
+    let targets = targets_doc.get("targets").and_then(|x| x.as_arr()).unwrap_or(&empty_targets);
+    let mut rows = Vec::new();
+    for target in targets.iter().take(8) {
+        let mut args = HashMap::new();
+        args.insert("target".to_string(), fw_str(target.get("id")).to_string());
+        let work = fw_work_from_manifest(target);
+        if !work.is_empty() {
+            args.insert("work".to_string(), work);
+        }
+        match crate::tools::call(root, "fwlab.report", &args) {
+            Ok(data) => {
+                let report = data.get("report");
+                let latest = data.get("latest_summary");
+                let mut row = firmware_entry_from_report(target, report, latest, false);
+                let actual_hash = data.get("report_sha256").and_then(|x| x.as_str()).unwrap_or("");
+                let listed_hash = latest.and_then(|l| l.get("report_sha256")).and_then(|x| x.as_str()).unwrap_or("");
+                let hash_ok = !actual_hash.is_empty() && actual_hash == listed_hash;
+                row.set("report_hash_valid", Json::Bool(hash_ok));
+                if !hash_ok {
+                    row.set("g7_eligible", Json::Bool(false));
+                }
+                rows.push(row);
+            }
+            Err(_) => rows.push(firmware_entry_from_report(target, None, None, false)),
+        }
+    }
+    let mut value = Json::obj();
+    value.set("targets", Json::Arr(rows));
+    public_firmware_summary(&value, "live")
+}
+
+fn snapshot_firmware_file(server_root: &Path) -> Option<PathBuf> {
+    let candidates = [
+        server_root.join("dist").join("snapshot").join("data").join("firmware-mobile.json"),
+        server_root.join("snapshot").join("data").join("firmware-mobile.json"),
+    ];
+    candidates.into_iter().find(|p| p.is_file())
+}
+
 /* ------------------------------ LAN HTTP 监听（只暴露 /m 页面与 /m/api 下接口） ------------------------------ */
 
-fn read_req(stream: &mut TcpStream) -> Option<(String, String, String, HashMap<String, String>)> {
-    let mut buf: Vec<u8> = Vec::new();
-    let mut tmp = [0u8; 8192];
-    let head_end;
-    loop {
-        let n = stream.read(&mut tmp).ok()?;
-        if n == 0 {
-            return None;
-        }
-        buf.extend_from_slice(&tmp[..n]);
-        if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
-            head_end = pos + 4;
-            break;
-        }
-        if buf.len() > (1 << 20) {
-            return None;
-        }
-    }
-    let head = String::from_utf8_lossy(&buf[..head_end]).to_string();
-    let mut lines = head.lines();
-    let first = lines.next().unwrap_or("");
-    let mut parts = first.split_whitespace();
-    let method = parts.next().unwrap_or("GET").to_string();
-    let target = parts.next().unwrap_or("/").to_string();
-    let mut content_len = 0usize;
-    let mut headers: HashMap<String, String> = HashMap::new();
-    for l in lines {
-        if let Some((k, v)) = l.split_once(':') {
-            let key = k.trim().to_ascii_lowercase();
-            if key == "content-length" {
-                content_len = v.trim().parse().unwrap_or(0);
-            }
-            headers.insert(key, v.trim().to_string());
-        }
-    }
-    let mut body: Vec<u8> = buf[head_end..].to_vec();
-    while body.len() < content_len {
-        let n = stream.read(&mut tmp).ok()?;
-        if n == 0 {
-            break;
-        }
-        body.extend_from_slice(&tmp[..n]);
-    }
-    if body.len() > content_len {
-        body.truncate(content_len);
-    }
-    // 手机上传音频走 /m/api/* 的 JSON base64，限制 32MB
-    if body.len() > 32 * 1024 * 1024 {
-        return None;
-    }
-    Some((method, target, String::from_utf8_lossy(&body).to_string(), headers))
+fn read_req(
+    stream: &mut TcpStream,
+) -> Result<Option<crate::server::ParsedHttpRequest>, crate::server::HttpParseError> {
+    crate::server::read_http_request(stream)
 }
 
 fn mime_of(path: &Path) -> &'static str {
@@ -1290,7 +1581,10 @@ fn respond_raw(stream: &mut TcpStream, code: u16, ctype: &str, body: &[u8]) {
         401 => "Unauthorized",
         404 => "Not Found",
         405 => "Method Not Allowed",
+        408 => "Request Timeout",
+        413 => "Payload Too Large",
         429 => "Too Many Requests",
+        431 => "Request Header Fields Too Large",
         _ => "OK",
     };
     let head = format!(
@@ -1335,53 +1629,43 @@ fn tool_code_status(code: &str) -> u16 {
     }
 }
 
-fn parse_query(q: &str) -> HashMap<String, String> {
-    let mut map = HashMap::new();
-    for pair in q.split('&').filter(|p| !p.is_empty()) {
-        let (k, v) = match pair.split_once('=') {
-            Some((k, v)) => (k, v),
-            None => (pair, ""),
-        };
-        let dec = |s: &str| -> String {
-            let b = s.as_bytes();
-            let mut out = Vec::new();
-            let mut i = 0;
-            while i < b.len() {
-                if b[i] == b'%' && i + 2 < b.len() {
-                    if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                        out.push(v);
-                        i += 3;
-                        continue;
-                    }
-                }
-                out.push(if b[i] == b'+' { b' ' } else { b[i] });
-                i += 1;
-            }
-            String::from_utf8_lossy(&out).to_string()
-        };
-        map.insert(dec(k), dec(v));
-    }
-    map
-}
-
-fn token_of(headers: &HashMap<String, String>, params: &HashMap<String, String>) -> String {
-    headers
-        .get("x-device-token")
-        .cloned()
-        .or_else(|| params.get("token").cloned())
-        .unwrap_or_default()
+fn token_of(headers: &HashMap<String, String>) -> String {
+    // 长期设备令牌只接受请求头，避免进入 URL、浏览器历史、代理与访问日志。
+    // 一次性签名链接仍由 POST body 的 link/token 字段独立处理。
+    headers.get("x-device-token").cloned().unwrap_or_default()
 }
 
 fn handle_lan(mut stream: TcpStream, root: &Path, server_root: &Path) {
     let (method, target, body, headers) = match read_req(&mut stream) {
-        Some(x) => x,
-        None => return,
+        Ok(Some(x)) => x,
+        Ok(None) => return,
+        Err(error) => {
+            let code = match error {
+                crate::server::HttpParseError::BadRequest => 400,
+                crate::server::HttpParseError::HeadersTooLarge => 431,
+                crate::server::HttpParseError::BodyTooLarge => 413,
+                crate::server::HttpParseError::Timeout => 408,
+            };
+            respond_m(
+                &mut stream,
+                code,
+                &api_err("bad_http_request", "手机端 HTTP 请求格式、大小或超时校验失败；连接已关闭"),
+            );
+            return;
+        }
     };
     let (path, query) = match target.split_once('?') {
         Some((p, q)) => (p, q),
         None => (target.as_str(), ""),
     };
-    let params = parse_query(query);
+    if crate::server::parse_query(query).is_none() {
+        respond_m(&mut stream, 400, &api_err("bad_query", "query 含非法百分号编码或 UTF-8；连接已关闭"));
+        return;
+    }
+    if method == "POST" && !body.trim().is_empty() && json::parse(body.trim()).is_err() {
+        respond_m(&mut stream, 400, &api_err("bad_json", "请求 body 不是完整合法 UTF-8 JSON；连接已关闭"));
+        return;
+    }
 
     // 静态页面（只允许 ui/app/m 下的白名单文件）
     if method == "GET" || method == "HEAD" {
@@ -1418,6 +1702,29 @@ fn handle_lan(mut stream: TcpStream, root: &Path, server_root: &Path) {
         });
         o.set("ok", Json::Bool(true));
         respond_m(&mut stream, 200, &o);
+        return;
+    }
+
+    // 随发布包提供的脱敏证据可在未配对时只读查看；不含完整快照、路径或日志。
+    if method == "GET" && path == "/m/api/firmware/snapshot" {
+        let summary = match snapshot_firmware_file(server_root) {
+            Some(file) => match fs::read_to_string(file).ok().and_then(|t| json::parse(t.trim_start_matches('\u{feff}')).ok()) {
+                Some(value) => public_firmware_summary(&value, "snapshot"),
+                None => {
+                    let mut o = Json::obj();
+                    o.set("status", Json::Str("unavailable".to_string()));
+                    o.set("targets", Json::Arr(Vec::new()));
+                    public_firmware_summary(&o, "snapshot_missing")
+                }
+            },
+            None => {
+                let mut o = Json::obj();
+                o.set("status", Json::Str("not_run".to_string()));
+                o.set("targets", Json::Arr(Vec::new()));
+                public_firmware_summary(&o, "snapshot_missing")
+            }
+        };
+        respond_m(&mut stream, 200, &api_ok(summary));
         return;
     }
 
@@ -1486,7 +1793,23 @@ fn handle_lan(mut stream: TcpStream, root: &Path, server_root: &Path) {
     }
 
     // —— 以下接口一律要求设备令牌
-    let token = token_of(&headers, &params);
+    let token = token_of(&headers);
+    if method == "GET" && path == "/m/api/firmware" {
+        let dev = match verify_token(root, &token) {
+            Ok(d) => d,
+            Err(e) => {
+                respond_m(&mut stream, tool_code_status(e.code), &api_err(e.code, &e.message));
+                return;
+            }
+        };
+        let did = s(&dev, "id").to_string();
+        if let Err(e) = rate_check(root, &format!("mfw:{}", did)) {
+            respond_m(&mut stream, tool_code_status(e.code), &api_err(e.code, &e.message));
+            return;
+        }
+        respond_m(&mut stream, 200, &api_ok(live_firmware_summary(root)));
+        return;
+    }
     if method == "GET" && path == "/m/api/cards" {
         match verify_token(root, &token) {
             Ok(_dev) => {
@@ -1586,16 +1909,60 @@ pub fn tool_decide(root: &Path, args: &HashMap<String, String>) -> Result<Json, 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Read;
 
     fn tmp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("yuheng-mobile-{}-{}", name, std::process::id()));
+        // 必须在 MobileTestEnv 守卫生命周期内调用；工作区随守卫目录一起清理。
+        let base = crate::db::test_db_override()
+            .and_then(|p| p.parent().map(Path::to_path_buf))
+            .unwrap_or_else(std::env::temp_dir);
+        let dir = base.join(format!("workspace-{}", name));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
     }
 
+    /// 每个 mobile 测试都使用独立临时库与用户级文件覆盖；RAII 保证 panic 时也清理。
+    struct MobileTestEnv {
+        #[allow(dead_code)] // 必须持有到 Drop：维持临时 DB 覆盖、全局锁与目录生命周期
+        db: crate::db::TestDbGuard,
+        config: Option<PathBuf>,
+        channels: Option<PathBuf>,
+        secrets: Option<PathBuf>,
+    }
+
+    impl MobileTestEnv {
+        fn new(tag: &str) -> Self {
+            let db = crate::db::TestDbGuard::new(tag);
+            let config = crate::agent::test_config_dir();
+            let channels = crate::team::channel::test_channels_path();
+            let secrets = crate::connector::secrets::test_path();
+            let dir = db.dir();
+            crate::agent::set_test_config_dir(Some(dir.join("config")));
+            crate::team::channel::set_test_channels_path(Some(dir.join("channels.json")));
+            crate::connector::secrets::set_test_path(Some(dir.join("secrets.dat")));
+            Self {
+                db,
+                config,
+                channels,
+                secrets,
+            }
+        }
+
+    }
+
+    impl Drop for MobileTestEnv {
+        fn drop(&mut self) {
+            crate::agent::set_test_config_dir(self.config.take());
+            crate::team::channel::set_test_channels_path(self.channels.take());
+            crate::connector::secrets::set_test_path(self.secrets.take());
+            // db 字段随后 Drop：恢复旧 DB 覆盖、释放全局锁并删除临时目录。
+        }
+    }
+
     #[test]
     fn qr_matrix_structure() {
+        let _env = MobileTestEnv::new("qr");
         let text = "http://192.168.1.5:7421/m?code=123456";
         let (ver, m) = qr_encode_matrix(text).unwrap();
         let size = 17 + 4 * ver;
@@ -1616,8 +1983,212 @@ mod tests {
         assert_eq!(j.get("modules").and_then(|x| x.as_arr()).map(|a| a.len()), Some(size));
     }
 
+    fn lan_once(root: &Path, request: &str) -> (u16, String) {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let addr = listener.local_addr().unwrap();
+        let r = root.to_path_buf();
+        let sr = root.to_path_buf();
+        // thread_local 覆盖不会自动继承；由测试主线程在 spawn 前取出并在线程内安装。
+        let db = crate::db::test_db_override();
+        let config = crate::agent::test_config_dir();
+        let channels = crate::team::channel::test_channels_path();
+        let secrets = crate::connector::secrets::test_path();
+        let handle = std::thread::spawn(move || {
+            crate::db::set_test_db(db);
+            crate::agent::set_test_config_dir(config);
+            crate::team::channel::set_test_channels_path(channels);
+            crate::connector::secrets::set_test_path(secrets);
+            if let Ok((stream, _)) = listener.accept() {
+                handle_lan(stream, &r, &sr);
+            }
+        });
+        let mut client = TcpStream::connect(addr).unwrap();
+        client
+            .set_read_timeout(Some(std::time::Duration::from_secs(10)))
+            .unwrap();
+        client.write_all(request.as_bytes()).unwrap();
+        client.flush().unwrap();
+        let mut raw = Vec::new();
+        let _ = client.read_to_end(&mut raw);
+        handle.join().unwrap();
+        let text = String::from_utf8_lossy(&raw).to_string();
+        let code = text
+            .lines()
+            .next()
+            .and_then(|line| line.split_whitespace().nth(1))
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0);
+        let body = text.split("\r\n\r\n").nth(1).unwrap_or("").to_string();
+        (code, body)
+    }
+
+    #[test]
+    fn wp0c_lan_invalid_query_percent_encoding_is_400() {
+        let _env = MobileTestEnv::new("lan-bad-query");
+        let root = tmp("lan-bad-query");
+        let (code, body) = lan_once(
+            &root,
+            "GET /m/api/ping?q=%FF HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n",
+        );
+        assert_eq!(code, 400, "{body}");
+        assert!(body.contains("bad_query"), "{body}");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn lan_cards_require_device_header_and_reject_query_token() {
+        let _env = MobileTestEnv::new("lan-auth");
+        let root = tmp("lan-auth");
+        let pair = pair_start(&root, &HashMap::new()).unwrap();
+        let code = pair.get("code").and_then(|x| x.as_str()).unwrap();
+        let claimed = pair_claim(&root, &{
+            let mut a = HashMap::new();
+            a.insert("code".to_string(), code.to_string());
+            a
+        })
+        .unwrap();
+        let token = claimed.get("token").and_then(|x| x.as_str()).unwrap();
+        let request = |extra: &str| {
+            format!(
+                "GET /m/api/cards HTTP/1.1\r\nHost: 127.0.0.1\r\n{}Connection: close\r\n\r\n",
+                extra
+            )
+        };
+
+        let (anon_code, _) = lan_once(&root, &request(""));
+        assert_eq!(anon_code, 401);
+        let (query_code, query_body) = lan_once(
+            &root,
+            &format!(
+                "GET /m/api/cards?token={} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n",
+                token
+            ),
+        );
+        assert_eq!(query_code, 401, "query token must not authenticate: {query_body}");
+        let (header_code, header_body) = lan_once(
+            &root,
+            &request(&format!("X-Device-Token: {}\r\n", token)),
+        );
+        assert_eq!(header_code, 200, "header auth failed: {header_body}");
+        assert!(header_body.contains("\"ok\":true"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn firmware_summary_is_whitelisted_and_tamper_invalidates_pass() {
+        let mut row = Json::obj();
+        row.set("target", Json::Str("atl-fc405".into()));
+        row.set("role", Json::Str("required".into()));
+        row.set("mode", Json::Str("simulate".into()));
+        row.set("verdict", Json::Str("pass".into()));
+        row.set("status", Json::Str("pass".into()));
+        row.set("instruction_sim", Json::Str("pass".into()));
+        row.set("image_short", Json::Str("a".repeat(64)));
+        row.set("generated_at", Json::Str("2026-12-16T00:00:00Z".into()));
+        row.set("error_code", Json::Str("FW_OK".into()));
+        row.set("g7_eligible", Json::Bool(true));
+        row.set("report_hash_valid", Json::Bool(false));
+        row.set("report_path", Json::Str("C:/secret/report.json".into()));
+        row.set("logs", Json::Arr(vec![Json::Str("secret full log".into())]));
+        row.set("error_message", Json::Str("sensitive absolute path / approval".into()));
+        let mut value = Json::obj();
+        value.set("targets", Json::Arr(vec![row]));
+        let out = public_firmware_summary(&value, "snapshot");
+        let body = out.to_compact();
+        assert_eq!(out.get("status").and_then(|x| x.as_str()), Some("invalid"));
+        assert_eq!(out.get("g7_eligible").and_then(|x| x.as_bool()), Some(false));
+        assert_eq!(out.get("g7_status").and_then(|x| x.as_str()), Some("invalid"));
+        assert_eq!(out.get("paths_included").and_then(|x| x.as_bool()), Some(false));
+        assert!(!body.contains("secret"));
+        assert!(!body.contains("approval"));
+        assert!(!body.contains("report_path"));
+        assert!(!body.contains(&"a".repeat(64)));
+        assert!(body.contains("atl-fc405"));
+        assert!(body.contains("FW_OK"));
+    }
+
+    #[test]
+    fn public_g7_requires_source_and_archive_verification() {
+        let mut row = Json::obj();
+        row.set("target", Json::Str("atl-fc405".into()));
+        row.set("role", Json::Str("required".into()));
+        row.set("mode", Json::Str("simulate".into()));
+        row.set("verdict", Json::Str("pass".into()));
+        row.set("status", Json::Str("unverified".into()));
+        row.set("instruction_sim", Json::Str("pass".into()));
+        row.set("g7_report_claim", Json::Bool(true));
+        row.set("report_hash_valid", Json::Bool(true));
+        row.set("archive_verified", Json::Bool(true));
+        row.set("source_current", Json::Bool(true));
+        let mut value = Json::obj();
+        value.set("targets", Json::Arr(vec![row.clone()]));
+        let out = public_firmware_summary(&value, "snapshot");
+        assert_eq!(out.get("g7_status").and_then(|x| x.as_str()), Some("verified"));
+        assert_eq!(out.get("g7_eligible").and_then(|x| x.as_bool()), Some(true));
+
+        row.set("source_current", Json::Bool(false));
+        value.set("targets", Json::Arr(vec![row]));
+        let out = public_firmware_summary(&value, "snapshot");
+        assert_eq!(out.get("g7_status").and_then(|x| x.as_str()), Some("source_unverified"));
+        assert_eq!(out.get("g7_eligible").and_then(|x| x.as_bool()), Some(false));
+    }
+
+    #[test]
+    fn blocked_report_keeps_flash_and_boot_unexecuted() {
+        let mut target = Json::obj();
+        target.set("id", Json::Str("atl-fc405".into()));
+        target.set("role", Json::Str("required".into()));
+        let mut report = Json::obj();
+        report.set("mode", Json::Str("simulate".into()));
+        report.set("verdict", Json::Str("blocked".into()));
+        report.set("executed", Json::Bool(false));
+        report.set("evidence_level", Json::Str("none".into()));
+        report.set("generated_at", Json::Str("2026-12-16T00:00:00Z".into()));
+        let mut error = Json::obj();
+        error.set("code", Json::Str("FW_PLATFORM_UNVERIFIED".into()));
+        error.set("message", Json::Str("must not leave this full error text".into()));
+        report.set("error", error);
+        let row = firmware_entry_from_report(&target, Some(&report), None, false);
+        assert_eq!(row.get("instruction_sim").and_then(|x| x.as_str()), Some("blocked"));
+        assert_eq!(row.get("real_flash").and_then(|x| x.as_str()), Some("not_executed"));
+        assert_eq!(row.get("hardware_boot").and_then(|x| x.as_str()), Some("not_verified"));
+        assert_eq!(row.get("error_code").and_then(|x| x.as_str()), Some("FW_PLATFORM_UNVERIFIED"));
+        assert!(!row.to_compact().contains("must not leave"));
+    }
+
+    #[test]
+    fn lan_firmware_requires_pairing_and_snapshot_is_sanitized() {
+        let _env = MobileTestEnv::new("lan-firmware");
+        let root = tmp("lan-firmware");
+        let snapshot_dir = root.join("dist").join("snapshot").join("data");
+        fs::create_dir_all(&snapshot_dir).unwrap();
+        fs::write(snapshot_dir.join("firmware-mobile.json"), br#"{"target":"atl-fc405","role":"required","status":"blocked","instruction_sim":"blocked","real_flash":"not_executed","hardware_boot":"not_verified","report_hash_valid":true,"secret_path":"C:/secret"}"#).unwrap();
+        let (anon, _) = lan_once(&root, "GET /m/api/firmware HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
+        assert_eq!(anon, 401);
+        let pair = pair_start(&root, &HashMap::new()).unwrap();
+        let code = pair.get("code").and_then(|x| x.as_str()).unwrap();
+        let claimed = pair_claim(&root, &{
+            let mut a = HashMap::new();
+            a.insert("code".to_string(), code.to_string());
+            a
+        }).unwrap();
+        let token = claimed.get("token").and_then(|x| x.as_str()).unwrap();
+        let (authorized, live_body) = lan_once(&root, &format!(
+            "GET /m/api/firmware HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Device-Token: {}\r\nConnection: close\r\n\r\n",
+            token
+        ));
+        assert_eq!(authorized, 200, "{live_body}");
+        assert!(live_body.contains("logs_included"));
+        let (public, body) = lan_once(&root, "GET /m/api/firmware/snapshot HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
+        assert_eq!(public, 200, "{body}");
+        assert!(body.contains("blocked"));
+        assert!(!body.contains("secret_path"));
+        let _ = fs::remove_dir_all(root);
+    }
+
     #[test]
     fn pair_claim_one_time_and_revoke() {
+        let _env = MobileTestEnv::new("pair");
         let root = tmp("pair");
         let st = pair_start(&root, &HashMap::new()).unwrap();
         let code = st.get("code").and_then(|x| x.as_str()).unwrap().to_string();
@@ -1665,6 +2236,7 @@ mod tests {
 
     #[test]
     fn cards_and_decide_with_confirm_and_rate_limit() {
+        let _env = MobileTestEnv::new("decide");
         let root = tmp("decide");
         let qid = make_question(&root);
         let c = cards(&root);
@@ -1699,6 +2271,7 @@ mod tests {
 
     #[test]
     fn signed_link_once_and_text_fallback() {
+        let _env = MobileTestEnv::new("link");
         let root = tmp("link");
         let qid = make_question(&root);
         let mut la = HashMap::new();

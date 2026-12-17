@@ -14,6 +14,8 @@ mod assistant;
 mod connector;
 mod db;
 mod doctor;
+mod fwapproval;
+mod local_model;
 mod mcp;
 mod mobile;
 mod orchestra;
@@ -34,13 +36,147 @@ pub use yuheng_daemon::{audit, error, fsutil, json, legacy, py, sandbox, spec};
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+static PANIC_PROJECT_ROOT: OnceLock<PathBuf> = OnceLock::new();
 
 use json::Json;
 use registry::Safety;
 
 fn main() {
+    install_panic_hook();
     let code = run();
     std::process::exit(code);
+}
+
+const PANIC_LOG_MAX_REPORTED_CHARS: usize = 160 * 1024;
+const PANIC_LOG_OMITTED: &str = "[panic message omitted: potentially sensitive]";
+
+/// panic 日志候选：显式配置目录优先；设置配置覆盖后不再尝试真实用户目录。
+/// 每个候选都只创建自己的 logs/runs 目录，失败由下一个候选接管。
+fn panic_log_candidates(
+    config_override: Option<&Path>,
+    project_root: &Path,
+    temp_dir: &Path,
+    local_appdata: Option<&Path>,
+) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Some(dir) = config_override {
+        out.push(dir.join("logs").join("panic.log"));
+    } else {
+        if let Some(base) = local_appdata {
+            if !base.as_os_str().is_empty() {
+                out.push(base.join("yuheng").join("logs").join("panic.log"));
+            }
+        }
+    }
+    out.push(project_root.join("runs").join("panic.log"));
+    out.push(temp_dir.join("yuheng").join("panic.log"));
+    out
+}
+
+/// 不复制 panic 动态消息正文：只识别有限的编译器静态类别并记录消息长度。
+/// 这样独立 token、x-api-key、任意 JSON 字段和 query 都不可能通过字符白名单混入日志。
+fn sanitize_panic_message(message: &str) -> String {
+    let lower = message.to_ascii_lowercase();
+    let category = if lower.contains("index out of bounds") {
+        "index-out-of-bounds"
+    } else if lower.contains("assertion") {
+        "assertion"
+    } else if lower.contains("unwrap") {
+        "unwrap-on-none-or-err"
+    } else if lower.contains("overflow") {
+        "arithmetic-overflow"
+    } else if lower.contains("already borrowed") || lower.contains("already mutably borrowed") {
+        "refcell-borrow-conflict"
+    } else {
+        "unclassified"
+    };
+    format!(
+        "category={category} chars={} text={PANIC_LOG_OMITTED}",
+        message.chars().count().min(PANIC_LOG_MAX_REPORTED_CHARS)
+    )
+}
+
+fn write_panic_record(
+    candidates: &[PathBuf],
+    time: &str,
+    thread: &str,
+    location: Option<&str>,
+    message: &str,
+) -> Option<PathBuf> {
+    let record = format!(
+        "[{}] thread={} location={} message={}\n",
+        time,
+        thread,
+        location.unwrap_or("unknown"),
+        sanitize_panic_message(message)
+    );
+    for path in candidates {
+        let Some(parent) = path.parent() else { continue };
+        if std::fs::create_dir_all(parent).is_err() {
+            continue;
+        }
+        let mut options = std::fs::OpenOptions::new();
+        options.create(true).append(true);
+        if let Ok(mut file) = options.open(path) {
+            use std::io::Write as _;
+            // 显式 write_all + sync_all；忽略单个失败并尝试下一候选，hook 内不 panic。
+            if file.write_all(record.as_bytes()).is_ok() && file.sync_all().is_ok() {
+                return Some(path.clone());
+            }
+        }
+    }
+    None
+}
+
+fn install_panic_hook() {
+    std::panic::set_hook(Box::new(move |info| {
+        // 不调用默认 hook：其 stderr 输出可能再次触发格式化/写入问题。
+        let config_override = legacy::config_dir_override();
+        let root = PANIC_PROJECT_ROOT
+            .get()
+            .cloned()
+            .or_else(|| {
+                std::env::var_os("YUHENG_ROOT")
+                    .filter(|v| !v.is_empty())
+                    .map(PathBuf::from)
+            })
+            .or_else(|| std::env::current_dir().ok())
+            .unwrap_or_else(|| PathBuf::from("."));
+        let temp_dir = std::env::temp_dir();
+        let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+        let candidates = panic_log_candidates(
+            config_override.as_deref(),
+            &root,
+            &temp_dir,
+            local.as_deref(),
+        );
+        let thread = std::thread::current();
+        let thread_name = thread.name().unwrap_or("unnamed");
+        let location = info
+            .location()
+            .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()));
+        let payload = info.payload();
+        let message = payload
+            .downcast_ref::<&str>()
+            .copied()
+            .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+            .unwrap_or("Box<dyn Any>");
+        let time = crate::team::iso_local(crate::team::now_ts());
+        if let Some(path) = write_panic_record(
+            &candidates,
+            &time,
+            thread_name,
+            location.as_deref(),
+            message,
+        ) {
+            // 即使 stderr 已关闭，也不能让打印路径在 panic hook 内再次 panic。
+            use std::io::Write as _;
+            let _ = writeln!(std::io::stderr(), "[yuheng] panic 已写入 {}", path.display());
+        }
+        // panic=abort 时 hook 返回后进程立即终止；sync_all 已确保记录落盘。
+    }));
 }
 
 fn run() -> i32 {
@@ -89,6 +225,7 @@ fn run() -> i32 {
     // 先归一化成绝对路径：Python 桥会切换 current_dir，相对根会让脚本路径算错。
     // canonicalize 在 Windows 会带 \\?\ 前缀，展示给前端前去掉。
     root = strip_verbatim(root.canonicalize().unwrap_or(root));
+    let _ = PANIC_PROJECT_ROOT.set(root.clone());
 
     // 旧名数据首启迁移：旧 .yuheng/、旧库、旧用户目录复制到新位置（不删旧数据）。
     legacy::migrate(&root);
@@ -508,7 +645,14 @@ fn run() -> i32 {
                 .get("port")
                 .and_then(|s| s.parse().ok())
                 .unwrap_or(7420);
-            match server::serve(root, port) {
+            // 测试/便携模式可只把静态 UI 根指向发布目录；项目与工具仍用 --root。
+            let ui_root = flags
+                .get("ui-root")
+                .cloned()
+                .or_else(|| legacy::env_var("UI_ROOT"))
+                .map(PathBuf::from)
+                .map(|p| strip_verbatim(p.canonicalize().unwrap_or(p)));
+            match server::serve(root, port, ui_root) {
                 Ok(()) => 0,
                 Err(e) => {
                     eprintln!("{}", e);
@@ -567,6 +711,13 @@ fn emit(v: &Json, as_json: bool) {
 
 fn fail(e: &tools::ToolError) -> i32 {
     eprintln!("[{}] {}", e.code, e.message);
+    if let Some(details) = &e.details {
+        if let Some(tail) = details.get("log_tail").and_then(|x| x.as_str()) {
+            if !tail.trim().is_empty() {
+                eprintln!("--- llama log tail ---\n{tail}");
+            }
+        }
+    }
     1
 }
 
@@ -823,7 +974,8 @@ fn print_help() {
   mcp serve                       把本机工具注册表暴露成 MCP server（stdio）
   audit [--limit 20] [--action fs.write]
                                   审计日志：写文件 / 执行 / 审批 / 取消 / 压缩
-  serve [--port 7420]             本地 HTTP/JSON 服务
+  serve [--port 7420] [--ui-root DIR]
+                                  本地 HTTP/JSON 服务；--ui-root 仅分离静态 UI 根（亦可用 YUHENG_UI_ROOT）
   version
 
 领域命令（gates / bench / chain）由插件提供：
@@ -846,4 +998,117 @@ fn print_help() {
         env!("CARGO_PKG_VERSION"),
         root
     );
+}
+
+#[cfg(test)]
+mod wp0c_panic_tests {
+    use super::*;
+
+    fn temp(tag: &str) -> PathBuf {
+        let p = std::env::temp_dir().join(format!(
+            "yuheng-wp0c-panic-{tag}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&p);
+        std::fs::create_dir_all(&p).unwrap();
+        p
+    }
+
+    #[test]
+    fn wp0c_panic_candidates_honor_config_override_without_real_user_dir() {
+        let base = temp("candidates");
+        let cfg = base.join("isolated-config");
+        let root = base.join("project");
+        let temp_dir = base.join("temp");
+        let local = base.join("real-local-appdata-must-not-be-used");
+        let candidates = panic_log_candidates(Some(&cfg), &root, &temp_dir, Some(&local));
+        assert_eq!(candidates[0], cfg.join("logs").join("panic.log"));
+        assert!(candidates.contains(&root.join("runs").join("panic.log")));
+        assert!(candidates.contains(&temp_dir.join("yuheng").join("panic.log")));
+        assert!(!candidates.iter().any(|p| p.starts_with(&local)));
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn wp0c_panic_record_keeps_safe_message_summary() {
+        let base = temp("write");
+        let path = base.join("logs").join("panic.log");
+        let safe_message = "index out of bounds: len=4, index=9";
+        let written = write_panic_record(
+            &[path.clone()],
+            "2026-12-16T00:00:00+08:00",
+            "wp0c-thread",
+            Some("server.rs:12:34"),
+            safe_message,
+        );
+        assert_eq!(written.as_deref(), Some(path.as_path()));
+        let text = std::fs::read_to_string(path).unwrap();
+        assert!(text.contains("2026-12-16T00:00:00+08:00"));
+        assert!(text.contains("wp0c-thread"));
+        assert!(text.contains("server.rs:12:34"));
+        assert!(text.contains("category=index-out-of-bounds"));
+        assert!(text.contains(&format!("chars={}", safe_message.chars().count())));
+        assert!(!text.contains(safe_message));
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn wp0c_panic_redacts_each_request_secret_independently() {
+        let cases = [
+            ("query", "GET /health?token=QUERY_SECRET HTTP/1.1"),
+            ("cookie", "Cookie: yh_session=COOKIE_SECRET"),
+            ("token", "token=TOKEN_SECRET"),
+            ("bare-token", "sk-THIS_IS_A_BARE_SECRET_VALUE"),
+            ("x-api-key", "x-api-key: API_KEY_SECRET"),
+            ("json-body", r#"{"message":"JSON_BODY_SECRET"}"#),
+            ("authorization", "Authorization: Bearer BEARER_SECRET"),
+        ];
+        for (name, message) in cases {
+            let safe = sanitize_panic_message(message);
+            assert!(
+                safe.contains("[panic message omitted: potentially sensitive]"),
+                "{name} must be wholly omitted, got {safe:?}"
+            );
+            assert!(safe.starts_with("category=unclassified chars="), "{name}: {safe}");
+            for secret in [
+                "QUERY_SECRET",
+                "COOKIE_SECRET",
+                "TOKEN_SECRET",
+                "THIS_IS_A_BARE_SECRET_VALUE",
+                "API_KEY_SECRET",
+                "JSON_BODY_SECRET",
+                "BEARER_SECRET",
+            ] {
+                assert!(!safe.contains(secret), "{name} leaked {secret}");
+            }
+        }
+    }
+
+    #[test]
+    fn wp0c_panic_write_falls_back_to_next_candidate() {
+        let base = temp("fallback");
+        // 用普通文件占据父路径，令 `first/logs` 目录创建必然失败。
+        let blocker = base.join("not-a-directory");
+        std::fs::write(&blocker, b"x").unwrap();
+        let first = blocker.join("logs").join("panic.log");
+        let second = base.join("runs").join("panic.log");
+        let written = write_panic_record(
+            &[first.clone(), second.clone()],
+            "t",
+            "th",
+            None,
+            "safe panic",
+        );
+        assert_eq!(written.as_deref(), Some(second.as_path()));
+        assert!(!first.exists());
+        let text = std::fs::read_to_string(second).unwrap();
+        assert!(text.contains("category=unclassified"));
+        assert!(text.contains(PANIC_LOG_OMITTED));
+        assert!(!text.contains("safe panic"));
+        let _ = std::fs::remove_dir_all(base);
+    }
 }

@@ -1,0 +1,13 @@
+{
+  "schema": "yuheng/gate_result@1",
+  "gate": "G1",
+  "name": "E2E 测试门禁",
+  "pass": false,
+  "status": "fail",
+  "severity": "hard",
+  "test_fixture": true,
+  "note": "自动化测试中性夹具，不代表真实工程结论",
+  "violations": [
+    {"code": "TEST_FIXTURE_ONLY", "detail": "此失败为测试夹具固定值，用于验证门禁可见与确认框取消"}
+  ]
+}

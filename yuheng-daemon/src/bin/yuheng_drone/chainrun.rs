@@ -23,7 +23,7 @@ pub fn progress_log_path(root: &Path, mode: &str, run: &str) -> PathBuf {
 }
 
 fn terr(code: &'static str, msg: impl Into<String>) -> ToolError {
-    ToolError { code, message: msg.into() }
+    ToolError { code, message: msg.into(), details: None }
 }
 
 fn now_secs() -> f64 {
@@ -54,6 +54,99 @@ fn safe_rel(rel: &str) -> Result<&str, ToolError> {
         return Err(terr("path", format!("不接受的路径: {}", rel)));
     }
     Ok(rel)
+}
+
+fn is_safe_name(name: &str) -> bool {
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && !name.contains('/')
+        && !name.contains('\\')
+        && !name.contains(':')
+        && !name.contains("..")
+}
+
+fn sorted_subdirs(root: &Path, rel: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Ok(rd) = fs::read_dir(root.join(rel)) {
+        for ent in rd.flatten() {
+            if ent.path().is_dir() {
+                let name = ent.file_name().to_string_lossy().to_string();
+                if is_safe_name(&name) {
+                    out.push(name);
+                }
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+fn asset_candidates(root: &Path) -> Vec<String> {
+    sorted_subdirs(root, "deliverables")
+        .into_iter()
+        .filter(|n| root.join("deliverables").join(n).join("asset.json").is_file())
+        .collect()
+}
+
+fn project_candidates(root: &Path) -> Vec<String> {
+    sorted_subdirs(root, "deliverables")
+        .into_iter()
+        .filter(|n| {
+            let p = root.join("deliverables").join(n);
+            p.join("chain_report.json").is_file() || p.join("gates").is_dir()
+        })
+        .collect()
+}
+
+/// 未显式指定 deliverable 时：取当前唯一交付包；多个时要求显式选择，不再写死无人机样件。
+fn resolve_deliverable(root: &Path, args: &HashMap<String, String>) -> Result<String, ToolError> {
+    let d = arg_or(args, "deliverable", "").trim();
+    if !d.is_empty() {
+        safe_rel(d)?;
+        return Ok(d.to_string());
+    }
+    let assets = asset_candidates(root);
+    if assets.len() == 1 {
+        return Ok(format!("deliverables/{}", assets[0]));
+    }
+    let projects = project_candidates(root);
+    if projects.len() == 1 {
+        return Ok(format!("deliverables/{}", projects[0]));
+    }
+    if assets.len() > 1 || projects.len() > 1 {
+        return Err(terr(
+            "arg",
+            "当前工作区存在多个交付包，请显式指定 deliverable（例如 deliverables/<name>）",
+        ));
+    }
+    Ok(String::new())
+}
+
+fn default_run(root: &Path) -> Option<String> {
+    let assets = asset_candidates(root);
+    if assets.len() == 1 {
+        return Some(format!("runs/{}", assets[0]));
+    }
+    let projects = project_candidates(root);
+    if projects.len() == 1 {
+        return Some(format!("runs/{}", projects[0]));
+    }
+    None
+}
+
+fn resolve_run(root: &Path, args: &HashMap<String, String>) -> Result<String, ToolError> {
+    let raw = arg_or(args, "run", "").trim();
+    if !raw.is_empty() {
+        safe_rel(raw)?;
+        return Ok(raw.to_string());
+    }
+    default_run(root).ok_or_else(|| {
+        terr(
+            "no_project",
+            "未指定 run，且当前工作区没有唯一可用交付包可推断 runs/<name>；请显式传 run 或先选择项目",
+        )
+    })
 }
 
 fn state_dir(root: &Path, mode: &str, run: &str) -> PathBuf {
@@ -186,7 +279,7 @@ fn find_running(root: &Path) -> Option<(String, String, u32)> {
         }
         if let Ok(v) = read_json(&p) {
             let mode = v.get("mode").and_then(|x| x.as_str()).unwrap_or("audit").to_string();
-            let run = v.get("run").and_then(|x| x.as_str()).unwrap_or("runs/drone").to_string();
+            let run = v.get("run").and_then(|x| x.as_str()).unwrap_or("").to_string();
             let pid = v
                 .get("worker_pid")
                 .or_else(|| v.get("python_pid"))
@@ -207,10 +300,12 @@ fn chain_run_impl(
     if mode != "audit" && mode != "all" {
         return Err(terr("path", "mode 只能是 audit 或 all"));
     }
-    let run = arg_or(args, "run", "runs/drone").to_string();
-    safe_rel(&run)?;
-    let deliverable = arg_or(args, "deliverable", "deliverables/drone3d").to_string();
-    safe_rel(&deliverable)?;
+    let run = resolve_run(root, args)?;
+    let deliverable = if mode == "all" {
+        String::new()
+    } else {
+        resolve_deliverable(root, args)?
+    };
     let fast = arg_bool(args, "fast", true);
 
     if let Some((m, r, _)) = find_running(root) {
@@ -373,9 +468,12 @@ pub fn worker(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolE
     if mode != "audit" && mode != "all" {
         return Err(terr("path", "mode 只能是 audit 或 all"));
     }
-    let run = arg_or(args, "run", "runs/drone").to_string();
-    safe_rel(&run)?;
-    let deliverable = arg_or(args, "deliverable", "deliverables/drone3d").to_string();
+    let run = resolve_run(root, args)?;
+    let deliverable = if mode == "all" {
+        String::new()
+    } else {
+        resolve_deliverable(root, args)?
+    };
     let fast = arg_bool(args, "fast", true);
 
     let script = root.join("chain").join("run_chain.py");
@@ -690,8 +788,13 @@ pub fn task_history(root: &Path, args: &HashMap<String, String>) -> Result<Json,
 
 pub fn chain_state(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
     let mode = arg_or(args, "mode", "audit").to_string();
-    let run = arg_or(args, "run", "runs/drone").to_string();
-    safe_rel(&run)?;
+    let run = match arg_or(args, "run", "").trim() {
+        "" => default_run(root).unwrap_or_else(|| "runs".to_string()),
+        r => {
+            safe_rel(r)?;
+            r.to_string()
+        }
+    };
     let dir = state_dir(root, &mode, &run);
 
     let mut running = false;
@@ -866,8 +969,13 @@ pub fn chain_state(root: &Path, args: &HashMap<String, String>) -> Result<Json, 
 /// 只回「完整行」，offset 停在上一个换行处，避免把半行推给前端。
 pub fn chain_stream(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
     let mode = arg_or(args, "mode", "audit").to_string();
-    let run = arg_or(args, "run", "runs/drone").to_string();
-    safe_rel(&run)?;
+    let run = match arg_or(args, "run", "").trim() {
+        "" => default_run(root).unwrap_or_else(|| "runs".to_string()),
+        r => {
+            safe_rel(r)?;
+            r.to_string()
+        }
+    };
     let offset: usize = arg_or(args, "offset", "0").trim().parse().unwrap_or(0);
     let dir = state_dir(root, &mode, &run);
     let log = dir.join("ui_progress.log");

@@ -1,5 +1,13 @@
 {
+  "name": "yuheng-console",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check:ui": "node --check ui/app/main.js && node --check ui/app/core/api.js && node --check ui/app/core/store.js && node --check ui/app/core/dom.js && node --check ui/app/core/format.js && node --check ui/app/views/model-center.js && node --check ui/app/onboarding.js",
+    "test:ui": "node ui/app/recovery_state.test.mjs && node ui/app/assistant_ui.test.mjs && node ui/app/team_model.test.mjs && node ui/app/model_route_ui.test.mjs && node ui/app/model_center.test.mjs && node ui/app/context_budget.test.mjs && node ui/app/onboarding.test.mjs && node ui/app/store.test.mjs && node ui/app/templates.test.mjs && node ui/app/firmware.test.mjs"
+  },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "playwright": "^1.66.0"
   }
 }

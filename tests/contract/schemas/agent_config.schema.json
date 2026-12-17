@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GET /agent/config",
+  "type": "object",
+  "required": ["tool", "ok", "data"],
+  "properties": {
+    "tool": {"const": "agent.config"},
+    "ok": {"type": "boolean"},
+    "data": {
+      "type": "object",
+      "required": ["configured", "local", "base_url", "model", "api_key", "routes", "usable", "usable_known", "selected_route_id", "selected_model", "active_fallback"],
+      "properties": {
+        "configured": {"type": "boolean"},
+        "local": {"type": "boolean"},
+        "base_url": {"type": "string"},
+        "model": {"type": "string"},
+        "api_key": {"type": "string"},
+        "usable": {"type": ["boolean", "null"]},
+        "usable_known": {"type": "boolean"},
+        "selected_route_id": {"type": ["number", "null"]},
+        "selected_model": {"type": "string"},
+        "active_fallback": {"type": "boolean"},
+        "fallback_from": {"type": "number"},
+        "fallback_to": {"type": "number"},
+        "fallback_count": {"type": "number"},
+        "route_attempts": {"type": "array"},
+        "routes": {"type": "array"},
+        "routes_known": {"type": "boolean"},
+        "degraded": {"type": "boolean"},
+        "storage_error": {"type": "string"}
+      }
+    },
+    "error": {"type": "object", "required": ["code", "message"]}
+  }
+}

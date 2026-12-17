@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GET /assistant/state",
+  "type": "object",
+  "required": ["tool", "ok", "data"],
+  "properties": {
+    "tool": {"const": "assistant.state"},
+    "ok": {"type": "boolean"},
+    "data": {
+      "type": "object",
+      "required": ["schema", "mode", "top_route", "suggestions", "reminders", "goals", "inbox"],
+      "properties": {
+        "schema": {"type": "string"},
+        "mode": {
+          "type": "object",
+          "required": ["schema", "effective", "pref", "label", "stats"],
+          "properties": {
+            "effective": {"type": "string"},
+            "pref": {"type": "string"},
+            "label": {"type": "string"},
+            "stats": {"type": "object", "required": ["routes_total", "routes_enabled", "routes_usable", "distinct"]}
+          }
+        },
+        "top_route": {"type": "object", "required": ["headline", "recommendation", "source"]},
+        "suggestions": {"type": "array"},
+        "reminders": {"type": "array"},
+        "goals": {"type": "array"},
+        "inbox": {"type": "array"}
+      }
+    },
+    "error": {"type": "object", "required": ["code", "message"]}
+  }
+}

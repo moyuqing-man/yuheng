@@ -794,6 +794,17 @@ mod tests {
         dir
     }
 
+    /// 测试用：把静默时段设成空区间（00:00–00:00），让依赖真实时钟的用例不受夜间 DND 影响。
+    fn disable_dnd(root: &Path) {
+        let d = root.join("config");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(
+            d.join("assistant.json"),
+            r#"{"dnd_start":"00:00","dnd_end":"00:00"}"#,
+        )
+        .unwrap();
+    }
+
     #[test]
     fn should_notify_handles_dnd_and_daily_cap() {
         let cfgv = cfg(Path::new("."));
@@ -824,6 +835,7 @@ mod tests {
     #[test]
     fn create_card_writes_doc_notifies_and_dedupes() {
         let root = tmp_root("create");
+        disable_dnd(&root);
         let mut a = HashMap::new();
         a.insert("trigger".into(), "manual".into());
         a.insert("title".into(), "检查交付包".into());
@@ -886,6 +898,8 @@ mod tests {
     #[test]
     fn daily_cap_suppresses_notification_but_keeps_card() {
         let root = tmp_root("cap");
+        // 该用例验证的是每日上限；先关闭静默时段，避免夜间运行时被 dnd 抢先命中。
+        disable_dnd(&root);
         let cfgv = cfg(&root);
         let max = cfg_num(&cfgv, "daily_max", 6.0);
         let today = crate::team::day_key(crate::team::now_ts());

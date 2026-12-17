@@ -1,7 +1,14 @@
 # ---- 依赖与构建产物 ----
 node_modules/
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 __pycache__/
-*.pyc
+*.py[cod]
 yuheng-daemon/target/
 *.rlib
 *.rmeta
@@ -62,3 +69,15 @@ docs/team/
 docs/luma_chk/
 # 内部策划/派发文档留在本地，不进仓库
 workspace/
+
+# ---- WP9 忽略规则 ----
+.tuzhu/
+.trae/work/
+skills/_archive/
+promo/
+test-results/
+playwright-report/
+# 内部 AI 计划草稿与旧 UI 归档只留本地，不进仓库
+docs/superpowers/
+docs/archive/assets/
+docs/archive/ui-restore/

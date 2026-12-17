@@ -4,6 +4,8 @@
 pub struct ToolError {
     pub code: &'static str,
     pub message: String,
+    /// 可选的机器可读诊断（例如 local_model 的 log_path/log_tail/suggestion）。
+    pub details: Option<crate::json::Json>,
 }
 
 impl ToolError {
@@ -11,7 +13,13 @@ impl ToolError {
         ToolError {
             code,
             message: message.into(),
+            details: None,
         }
+    }
+
+    pub fn with_details(mut self, details: crate::json::Json) -> Self {
+        self.details = Some(details);
+        self
     }
 }
 

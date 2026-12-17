@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GET /health",
+  "type": "object",
+  "required": ["ok", "name", "version", "root", "server_root", "project_root", "ui_root", "tool_count", "db", "db_available"],
+  "properties": {
+    "ok": {"type": "boolean"},
+    "name": {"const": "yuheng-daemon"},
+    "version": {"type": "string"},
+    "root": {"type": "string"},
+    "server_root": {"type": "string"},
+    "project_root": {"type": "string"},
+    "ui_root": {"type": "string"},
+    "tool_count": {"type": "number"},
+    "builtin_count": {"type": "number"},
+    "plugins": {"type": "array"},
+    "db": {"type": "boolean"},
+    "db_available": {"type": "boolean"},
+    "db_path": {"type": "string"},
+    "schema_version": {"type": ["number", "null"]},
+    "active_project": {"type": ["object", "null"]},
+    "root_exists": {"type": "boolean"},
+    "root_missing": {"type": "boolean"},
+    "degraded": {"type": "boolean"},
+    "storage_error": {"type": "string"}
+  }
+}

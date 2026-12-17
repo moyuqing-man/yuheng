@@ -25,7 +25,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pc_core import ensure_dir, load_json, now_iso
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+# 保持历史 work/cad_backend.json 位置不变；venv 发现必须回到真正仓库根。
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(SCRIPT_DIR)))
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(SCRIPT_DIR))))
 
 CANDIDATE_DIRS = [
     r"C:\Program Files\FreeCAD*\bin",
@@ -128,14 +130,53 @@ OCP_PROBE = ("import importlib.metadata as m;"
              "print(m.version('cadquery-ocp'))")
 
 
-def _python_candidates() -> list:
+def _current_python_has_ocp() -> bool:
+    """只查 spec，不在父进程真正加载 OCP/DLL；find_ocp 随后会做 -c 实测。"""
+    try:
+        import importlib.util
+        return importlib.util.find_spec("OCP") is not None
+    except Exception:
+        return False
+
+
+def _dedupe_commands(commands: list[list[str]]) -> list[list[str]]:
     out = []
+    seen = set()
+    for cmd in commands:
+        if not cmd or not cmd[0]:
+            continue
+        normalized = list(cmd)
+        first = normalized[0]
+        if os.path.isabs(first) or "/" in first or "\\" in first:
+            normalized[0] = os.path.normcase(os.path.abspath(first))
+        key = tuple(normalized)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append([str(part) for part in cmd])
+    return out
+
+
+def _python_candidates(probe_current: bool = True) -> list[list[str]]:
+    """统一 OCP 子进程发现顺序；不新增机器专属绝对路径。"""
+    out: list[list[str]] = []
+    configured = os.environ.get("YUHENG_PYTHON", "").strip()
+    if configured:
+        out.append([configured])
+    if not probe_current or _current_python_has_ocp():
+        out.append([sys.executable])
+    venv_python = os.path.join(
+        REPO_ROOT, ".venv",
+        "Scripts", "python.exe" if os.name == "nt" else "python",
+    ) if os.name == "nt" else os.path.join(REPO_ROOT, ".venv", "bin", "python")
+    if os.path.isfile(venv_python):
+        out.append([venv_python])
     for exe, args in (("py", ["-3.11"]), ("py", ["-3.12"]), ("python3.11", []),
                       ("python3.12", []), ("python", [])):
         hit = shutil.which(exe)
         if hit:
             out.append([hit] + args)
-    return out
+    return _dedupe_commands(out)
 
 
 def find_ocp() -> dict:
@@ -147,6 +188,7 @@ def find_ocp() -> dict:
     forced = cfg.get("ocp_python") or []
     cands = [[forced] if isinstance(forced, str) else list(forced)] if forced else []
     cands += _python_candidates()
+    cands = _dedupe_commands(cands)
     tried = []
     for cmd in cands:
         if not cmd or not cmd[0]:

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "contract": "yuheng/http-contract@1",
+  "endpoints": [
+    "/health",
+    "/project",
+    "/agent/config",
+    "/models/routes",
+    "/assets",
+    "/gates",
+    "/bench",
+    "/assistant/state"
+  ]
+}

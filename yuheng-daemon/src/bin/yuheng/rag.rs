@@ -32,10 +32,6 @@ struct Source {
 
 const SOURCES: &[Source] = &[
     Source { dir: "docs", recursive: true, exts: &["md", "json", "txt"] },
-    Source { dir: "output/drone-full/docs", recursive: true, exts: &["md", "json"] },
-    Source { dir: "spec/atlas4", recursive: true, exts: &["json", "md"] },
-    Source { dir: "deliverables/drone-product/gates", recursive: true, exts: &["json"] },
-    Source { dir: "work/atlas4/sim", recursive: false, exts: &["json"] },
     Source { dir: "chain", recursive: false, exts: &["json"] },
     Source { dir: "", recursive: false, exts: &["md"] },
 ];
@@ -113,8 +109,26 @@ fn walk(dir: &Path, depth: usize, exts: &[&str], out: &mut Vec<PathBuf>) {
     }
 }
 
+fn child_dirs(dir: &Path) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = Vec::new();
+    if let Ok(rd) = fs::read_dir(dir) {
+        for ent in rd.flatten() {
+            let p = ent.path();
+            if p.is_dir() {
+                let name = ent.file_name().to_string_lossy().to_string();
+                if !name.starts_with('.') && name != "target" && name != "node_modules" {
+                    out.push(p);
+                }
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
 fn collect_files(root: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = Vec::new();
+    // 固定基础来源：当前工作区 docs / chain / 根目录 md
     for s in SOURCES {
         let dir = if s.dir.is_empty() { root.to_path_buf() } else { root.join(s.dir) };
         if !dir.is_dir() {
@@ -122,6 +136,20 @@ fn collect_files(root: &Path) -> Vec<PathBuf> {
         }
         // 非递归来源 depth=1，walk 只收该目录第一层的文件
         walk(&dir, if s.recursive { 3 } else { 1 }, s.exts, &mut out);
+    }
+    // 动态发现：spec/*、deliverables/*（含 gates / docs / 顶层报告）、output/*/docs
+    // 不再索引固定无人机目录，也不回退已清理的 fixtures/demo。
+    for d in child_dirs(&root.join("spec")) {
+        walk(&d, 2, &["json", "md"], &mut out);
+    }
+    for d in child_dirs(&root.join("deliverables")) {
+        walk(&d, 2, &["md", "json", "txt"], &mut out);
+    }
+    for d in child_dirs(&root.join("output")) {
+        let docs = d.join("docs");
+        if docs.is_dir() {
+            walk(&docs, 3, &["md", "json"], &mut out);
+        }
     }
     out.sort();
     out.dedup();

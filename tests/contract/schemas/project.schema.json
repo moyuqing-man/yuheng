@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GET /project (wrapped tool envelope)",
+  "type": "object",
+  "required": ["tool", "ok"],
+  "properties": {
+    "tool": {"const": "project.current"},
+    "ok": {"type": "boolean"},
+    "data": {
+      "type": "object",
+      "required": ["slug", "name", "root", "root_exists", "root_missing"],
+      "properties": {
+        "slug": {"type": "string"},
+        "name": {"type": "string"},
+        "root": {"type": "string"},
+        "active": {"type": "boolean"},
+        "exists": {"type": "boolean"},
+        "root_exists": {"type": "boolean"},
+        "root_missing": {"type": "boolean"},
+        "deliverable_count": {"type": "number"},
+        "deliverable_pass": {"type": "number"},
+        "projects": {"type": "array"},
+        "source": {"type": "string"}
+      }
+    },
+    "error": {"type": "object", "required": ["code", "message"], "properties": {"code": {"type": "string"}, "message": {"type": "string"}}}
+  }
+}

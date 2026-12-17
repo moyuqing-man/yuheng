@@ -1,6 +1,6 @@
 {
   "schema": "yuheng/skills.lock@1",
-  "generated_at": "2026-12-16",
+  "generated_at": "20261217",
   "aliases": {
     "opinion.card": "core.advise"
   },
@@ -62,6 +62,16 @@
       "version": "0.1.0",
       "path": "skills/doc.plain.json",
       "sha256": "e60dd8d9410b3af7343617d84c5ebdefbef2f5d9eb91df455ddb41e39fd0abc7",
+      "weight": 0,
+      "source": "builtin",
+      "builtin": true,
+      "aliases": []
+    },
+    {
+      "id": "firmware.verify",
+      "version": "0.1.0",
+      "path": "skills/firmware.verify.json",
+      "sha256": "bb4fb7f3a4ccc67c000622429c9e442a51a5ebcb9efde724cbfd02b5bc2e1560",
       "weight": 0,
       "source": "builtin",
       "builtin": true,

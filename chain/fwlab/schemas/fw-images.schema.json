@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yuheng.local/fwlab/fw-images.schema.json",
+  "title": "yuheng/fw-images@1",
+  "type": "object",
+  "required": ["schema", "generated_at", "target_id", "source_set_sha256", "source_files", "build", "images"],
+  "properties": {
+    "schema": {"const": "yuheng/fw-images@1"},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "target_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"},
+    "source_set_sha256": {"$ref": "#/$defs/sha256"},
+    "source_files": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "build": {
+      "type": "object",
+      "properties": {
+        "tool": {"type": ["string", "null"]},
+        "version": {"type": ["string", "null"]},
+        "build_id": {"type": ["string", "null"]}
+      }
+    },
+    "images": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["role", "format", "path", "sha256", "size_bytes", "load_base", "flash_offset", "required"],
+        "properties": {
+          "role": {"type": "string", "minLength": 1},
+          "format": {"enum": ["elf", "bin", "hex"]},
+          "path": {"type": "string", "minLength": 1},
+          "sha256": {"$ref": "#/$defs/sha256"},
+          "size_bytes": {"type": "integer", "minimum": 0, "maximum": 16777216},
+          "load_base": {"$ref": "#/$defs/hexAddress"},
+          "flash_offset": {"$ref": "#/$defs/hexAddress"},
+          "required": {"type": "boolean"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"},
+    "hexAddress": {"type": "string", "pattern": "^0x[0-9a-fA-F]+$"}
+  }
+}

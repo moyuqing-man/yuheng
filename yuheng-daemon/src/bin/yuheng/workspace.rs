@@ -88,51 +88,143 @@ fn fallback_projects(root: &Path) -> Vec<store::Project> {
     }]
 }
 
-fn projects_or_fallback(root: &Path) -> (Vec<store::Project>, bool) {
-    match store::list_projects() {
-        Ok(list) if !list.is_empty() => (list, true),
-        _ => (fallback_projects(root), false),
-    }
+fn apply_root_flags(o: &mut Json, root: &Path) -> bool {
+    let exists = root.is_dir();
+    o.set("root_exists", Json::Bool(exists));
+    o.set("root_missing", Json::Bool(!exists));
+    exists
 }
 
-pub fn project_list(root: &Path, _args: &HashMap<String, String>) -> Result<Json, ToolError> {
-    let (projects, db_ok) = projects_or_fallback(root);
-    let active = store::active_project()
-        .ok()
-        .flatten()
-        .map(|p| p.slug)
-        .or_else(|| projects.first().map(|p| p.slug.clone()))
-        .unwrap_or_default();
+fn mark_storage_error(out: &mut Json, error: &str) {
+    out.set("degraded", Json::Bool(true));
+    out.set(
+        "storage_error",
+        Json::Str(db::public_storage_error(error)),
+    );
+}
+
+fn db_tool_error(error: &str) -> ToolError {
+    err("db", db::public_storage_error(error))
+}
+
+/// `/health` 的活动项目字段。数据库不可用时明确给 `active_project=null` + storage_error，
+/// 不把启动目录冒充成已登记活动项目。
+pub fn project_health(fallback_root: &Path) -> Json {
     let mut out = Json::obj();
-    out.set("db", Json::Bool(db_ok && db::available()));
+    out.set("root_missing", Json::Bool(false));
+    out.set("root_exists", Json::Bool(fallback_root.is_dir()));
+    match store::active_project() {
+        Ok(Some(p)) => {
+            let exists = p.root_path().is_dir();
+            out.set("project", Json::Str(p.slug.clone()));
+            out.set("project_name", Json::Str(p.name.clone()));
+            out.set("root_missing", Json::Bool(!exists));
+            out.set("root_exists", Json::Bool(exists));
+            let mut value = p.to_json();
+            value.set("root_exists", Json::Bool(exists));
+            value.set("root_missing", Json::Bool(!exists));
+            out.set("active_project", value);
+        }
+        Ok(None) => {
+            out.set("active_project", Json::Null);
+        }
+        Err(error) => {
+            out.set("active_project", Json::Null);
+            mark_storage_error(&mut out, &error);
+        }
+    }
+    out
+}
+
+pub fn project_list(_root: &Path, _args: &HashMap<String, String>) -> Result<Json, ToolError> {
+    let listed = store::list_projects();
+    let active_result = store::active_project();
+    let active = match &active_result {
+        Ok(Some(p)) => Some(p.slug.clone()),
+        _ => None,
+    };
+    let mut out = Json::obj();
+    let mut storage_error = None;
+    let empty_projects = Vec::new();
+    let projects = match &listed {
+        Ok(list) => list,
+        Err(error) => {
+            storage_error = Some(error.clone());
+            &empty_projects
+        }
+    };
+    if let Err(error) = &active_result {
+        if storage_error.is_none() {
+            storage_error = Some(error.clone());
+        }
+    }
+    out.set(
+        "db",
+        Json::Bool(db::available() && storage_error.is_none()),
+    );
+    out.set(
+        "db_available",
+        Json::Bool(db::available() && storage_error.is_none()),
+    );
     out.set(
         "db_path",
         Json::Str(db::default_path().display().to_string()),
     );
-    out.set("active", Json::Str(active.clone()));
+    out.set(
+        "active",
+        Json::Str(active.clone().unwrap_or_default()),
+    );
     out.set("count", Json::Num(projects.len() as f64));
     out.set(
         "projects",
-        Json::Arr(projects.iter().map(|p| project_json(p, &active)).collect()),
+        Json::Arr(projects.iter().map(|p| project_json(p, active.as_deref().unwrap_or(""))).collect()),
     );
+    out.set("empty", Json::Bool(listed.as_ref().map(|v| v.is_empty()).unwrap_or(false)));
+    out.set("degraded", Json::Bool(storage_error.is_some()));
+    if let Some(error) = storage_error {
+        mark_storage_error(&mut out, &error);
+    }
     Ok(out)
 }
 
 pub fn project_current(root: &Path, _args: &HashMap<String, String>) -> Result<Json, ToolError> {
-    let active = store::active_project().ok().flatten();
+    let active = store::active_project().map_err(|e| db_tool_error(&e))?;
+    let listed = store::list_projects();
     let mut out = match active {
         Some(p) => {
             let mut o = project_json(&p, &p.slug);
             o.set("source", Json::Str("sqlite".into()));
+            apply_root_flags(&mut o, &p.root_path());
             o
         }
         None => {
+            // 空库可以显式回退到启动目录，但必须标明未登记，不能伪装成 SQLite 当前项目。
             let p = fallback_projects(root).remove(0);
-            let mut o = project_json(&p, &p.slug);
+            let mut o = project_json(&p, "");
             o.set("source", Json::Str("fallback".into()));
+            o.set("registered", Json::Bool(false));
+            apply_root_flags(&mut o, root);
             o
         }
     };
+    if out.get("registered").is_none() {
+        out.set("registered", Json::Bool(true));
+    }
+    match &listed {
+        Ok(projects) => {
+            let active_slug = out.get("slug").and_then(|x| x.as_str()).unwrap_or("");
+            out.set(
+                "projects",
+                Json::Arr(projects.iter().map(|p| project_json(p, active_slug)).collect()),
+            );
+            out.set("projects_known", Json::Bool(true));
+        }
+        Err(error) => {
+            out.set("projects", Json::Arr(vec![]));
+            out.set("projects_known", Json::Bool(false));
+            mark_storage_error(&mut out, error);
+        }
+    }
     let summary = deliverables_summary(Path::new(
         out.get("root").and_then(|x| x.as_str()).unwrap_or("."),
     ));
@@ -171,32 +263,77 @@ pub fn project_switch(_root: &Path, args: &HashMap<String, String>) -> Result<Js
 /* ------------------------------ 首启向导 ------------------------------ */
 
 pub fn setup_state(root: &Path, _args: &HashMap<String, String>) -> Result<Json, ToolError> {
-    let db_ok = db::available();
-    let done = store::setting("setup_done").ok().flatten().as_deref() == Some("1");
-    let (projects, _) = projects_or_fallback(root);
-    let active = store::active_project().ok().flatten();
-    let routes = store::list_routes(false).unwrap_or_default();
+    let health = db::health();
+    let mut storage_errors: Vec<String> = Vec::new();
+    let done = match store::setting("setup_done") {
+        Ok(value) => value.as_deref() == Some("1"),
+        Err(error) => {
+            storage_errors.push(error);
+            false
+        }
+    };
+    let projects_result = store::list_projects();
+    let projects = match &projects_result {
+        Ok(list) => list.as_slice(),
+        Err(error) => {
+            storage_errors.push(error.clone());
+            &[]
+        }
+    };
+    let active_result = store::active_project();
+    let active = match &active_result {
+        Ok(value) => value.clone(),
+        Err(error) => {
+            storage_errors.push(error.clone());
+            None
+        }
+    };
+    let routes_result = store::list_routes(false);
+    let routes = match &routes_result {
+        Ok(list) => list.as_slice(),
+        Err(error) => {
+            storage_errors.push(error.clone());
+            &[]
+        }
+    };
+    if !health.available {
+        if let Some(error) = &health.error {
+            storage_errors.push(error.clone());
+        }
+    }
+    if let Some(error) = &health.schema_version_error {
+        storage_errors.push(error.clone());
+    }
 
-    // 模型这步：有启用的路由，或旧配置文件里已经填了 base_url
+    // 模型这步：有启用的路由，或配置文件里已经填了 base_url。
+    // 路由查询失败时 routes_known=false，不能显示成“确认没有路由”。
     let legacy_base = agent::load_config(root)
         .get("base_url")
         .and_then(|x| x.as_str())
         .unwrap_or("")
         .trim()
         .to_string();
+    let routes_known = routes_result.is_ok();
     let model_ready = routes.iter().any(|r| r.enabled) || !legacy_base.is_empty();
-    let project_ready = !projects.is_empty();
+    let active_root_missing = active.as_ref().map(|p| !p.root_path().is_dir()).unwrap_or(false);
+    let project_ready = active.as_ref().map(|p| p.root_path().is_dir()).unwrap_or(false);
 
     let mut steps = Json::obj();
     steps.set("project", Json::Bool(project_ready));
     steps.set("model", Json::Bool(model_ready));
 
-    let hint = if !db_ok {
-        "这台机器没有 winsqlite3.dll（需要 Win10 1803+）：项目/会话会退回文件存储。"
+    let hint = if health.available && !storage_errors.is_empty() {
+        "部分项目或模型设置读取失败；请检查数据库结构与连接，当前空列表不代表没有数据。"
+    } else if !health.available {
+        "数据库当前不可用或不可写：项目、会话与模型路由可能无法读取；请检查 db.path 和目录权限。"
+    } else if active_root_missing {
+        "当前工作区目录不存在：请切换到其他已有工作区，或重新选择目录新建工作区。"
+    } else if !project_ready {
+        "还没有可进入的已登记工作区：请新建工作区，或选择一个存在的目录。"
+    } else if !routes_known {
+        "模型路由读取失败；请先检查数据库存储，不要把错误当成未配置模型。"
     } else if !model_ready {
         "还差一步：配一条模型路由（本地 llama.cpp 或云端 OpenAI 兼容接口都行）。"
-    } else if !project_ready {
-        "还差一步：建一个项目，或直接用当前目录。"
     } else {
         "都就绪了：可以直接在对话里让 agent 查本机交付包。"
     };
@@ -206,12 +343,31 @@ pub fn setup_state(root: &Path, _args: &HashMap<String, String>) -> Result<Json,
     out.set("first_run", Json::Bool(!done));
     out.set("steps", steps);
     out.set("hint", Json::Str(hint.into()));
+    out.set("degraded", Json::Bool(!storage_errors.is_empty()));
+    out.set("projects_known", Json::Bool(projects_result.is_ok()));
+    out.set("routes_known", Json::Bool(routes_known));
+    out.set("empty", Json::Bool(projects_result.as_ref().map(|v| v.is_empty()).unwrap_or(false)));
+    if let Some(error) = storage_errors.first() {
+        mark_storage_error(&mut out, error);
+    }
     out.set(
         "db",
         {
             let mut d = Json::obj();
-            d.set("available", Json::Bool(db_ok));
+            d.set("available", Json::Bool(health.available));
+            d.set("sqlite_available", Json::Bool(db::available()));
+            d.set("writable", Json::Bool(health.available));
             d.set("path", Json::Str(db::default_path().display().to_string()));
+            match health.schema_version {
+                Some(version) => d.set("schema_version", Json::Num(version as f64)),
+                None => d.set("schema_version", Json::Null),
+            };
+            if let Some(error) = &health.schema_version_error {
+                d.set("schema_version_error", Json::Str(error.clone()));
+            }
+            if let Some(error) = &health.error {
+                d.set("error", Json::Str(db::public_storage_error(error)));
+            }
             d
         },
     );
@@ -230,8 +386,16 @@ pub fn setup_state(root: &Path, _args: &HashMap<String, String>) -> Result<Json,
     );
     out.set("route_count", Json::Num(routes.len() as f64));
     match &active {
-        Some(a) => out.set("active", a.to_json()),
-        None => out.set("active", Json::Null),
+        Some(a) => {
+            let mut value = a.to_json();
+            apply_root_flags(&mut value, &a.root_path());
+            out.set("root_missing", value.get("root_missing").cloned().unwrap_or(Json::Bool(false)));
+            out.set("active", value);
+        }
+        None => {
+            out.set("active", Json::Null);
+            out.set("root_missing", Json::Bool(false));
+        }
     };
     Ok(out)
 }
@@ -248,8 +412,12 @@ pub fn setup_complete(_root: &Path, _args: &HashMap<String, String>) -> Result<J
 /* ------------------------------ 会话列表 ------------------------------ */
 
 /// 工作区里的对话目录：`<root>/.yuheng/sessions`。
+fn session_dir_path(root: &Path) -> PathBuf {
+    root.join(".yuheng").join("sessions")
+}
+
 fn ensure_sessions_dir(root: &Path) -> PathBuf {
-    let dir = root.join(".yuheng").join("sessions");
+    let dir = session_dir_path(root);
     let _ = std::fs::create_dir_all(&dir);
     dir
 }
@@ -259,16 +427,39 @@ pub fn session_list(root: &Path, args: &HashMap<String, String>) -> Result<Json,
         .and_then(|s| s.parse::<usize>().ok())
         .unwrap_or(30)
         .clamp(1, 100);
-    let active = store::active_project().ok().flatten();
-    let slug = active
-        .as_ref()
-        .map(|p| p.slug.clone())
-        .unwrap_or_else(|| store::slugify(&root.to_string_lossy()));
-    let ws_root = match &active {
-        Some(p) if Path::new(&p.root).is_dir() => PathBuf::from(&p.root),
-        _ => root.to_path_buf(),
+    let active = match store::active_project() {
+        Ok(value) => value,
+        Err(error) => return Err(db_tool_error(&error)),
     };
-    let mut items = store::session_list(&slug, limit).unwrap_or_default();
+    let (slug, root_missing, root_exists) = match &active {
+        Some(p) => {
+            let exists = p.root_path().is_dir();
+            (p.slug.clone(), !exists, exists)
+        }
+        None => (store::slugify(&root.to_string_lossy()), false, root.is_dir()),
+    };
+    // 已登记活动根失效时明确返回 missing，不静默把启动 root 当成当前项目。
+    let ws_root = match &active {
+        Some(p) => p.root_path(),
+        None => root.to_path_buf(),
+    };
+    let mut items = match store::session_list(&slug, limit) {
+        Ok(value) => value,
+        Err(error) => {
+            let mut out = Json::obj();
+            out.set("project", Json::Str(slug));
+            out.set("root", Json::Str(ws_root.display().to_string()));
+            out.set("root_missing", Json::Bool(root_missing));
+            out.set("root_exists", Json::Bool(root_exists));
+            out.set("degraded", Json::Bool(true));
+            out.set("sessions_known", Json::Bool(false));
+            out.set("sessions", Json::Arr(vec![]));
+            out.set("count", Json::Num(0.0));
+            out.set("recent_tools", Json::Arr(vec![]));
+            mark_storage_error(&mut out, &error);
+            return Ok(out);
+        }
+    };
     // 工作区目录里的 .yuheng/sessions/*.json 才是对话本体：库里没登记的文件也列出来
     let files = filesystem_sessions(&ws_root);
     let mut seen: Vec<String> = Vec::new();
@@ -291,17 +482,43 @@ pub fn session_list(root: &Path, args: &HashMap<String, String>) -> Result<Json,
         bt.partial_cmp(&at).unwrap_or(std::cmp::Ordering::Equal)
     });
     items.truncate(limit);
-    let recent = store::recent_tool_runs(&slug, 10).unwrap_or_default();
+    let recent = match store::recent_tool_runs(&slug, 10) {
+        Ok(value) => value,
+        Err(error) => {
+            let mut out = Json::obj();
+            out.set("project", Json::Str(slug));
+            out.set("root", Json::Str(ws_root.display().to_string()));
+            out.set("root_missing", Json::Bool(root_missing));
+            out.set("root_exists", Json::Bool(root_exists));
+            out.set("sessions_known", Json::Bool(true));
+            out.set("recent_tools_known", Json::Bool(false));
+            out.set("count", Json::Num(items.len() as f64));
+            out.set("sessions", Json::Arr(items));
+            out.set("recent_tools", Json::Arr(vec![]));
+            out.set(
+                "dir",
+                Json::Str(session_dir_path(&ws_root).to_string_lossy().to_string()),
+            );
+            mark_storage_error(&mut out, &error);
+            return Ok(out);
+        }
+    };
+    let session_dir = if root_exists {
+        ensure_sessions_dir(&ws_root)
+    } else {
+        session_dir_path(&ws_root)
+    };
     let mut out = Json::obj();
     out.set("project", Json::Str(slug));
     out.set("root", Json::Str(ws_root.to_string_lossy().to_string()));
+    out.set("root_missing", Json::Bool(root_missing));
+    out.set("root_exists", Json::Bool(root_exists));
+    out.set("sessions_known", Json::Bool(true));
+    out.set("recent_tools_known", Json::Bool(true));
+    out.set("degraded", Json::Bool(false));
     out.set(
         "dir",
-        Json::Str(
-            ensure_sessions_dir(&ws_root)
-                .to_string_lossy()
-                .to_string(),
-        ),
+        Json::Str(session_dir.to_string_lossy().to_string()),
     );
     out.set("count", Json::Num(items.len() as f64));
     out.set("sessions", Json::Arr(items));
@@ -374,11 +591,9 @@ fn filesystem_sessions(root: &Path) -> Vec<Json> {
 
 /* ---------------------------- 模型路由管理 ---------------------------- */
 
-fn routes_json(mask: bool) -> Json {
-    match store::list_routes(false) {
-        Ok(list) => Json::Arr(list.iter().map(|r| r.to_json(mask)).collect()),
-        Err(_) => Json::Arr(vec![]),
-    }
+fn routes_json(mask: bool) -> Result<Json, ToolError> {
+    let list = store::list_routes(false).map_err(|e| db_tool_error(&e))?;
+    Ok(Json::Arr(list.iter().map(|r| r.to_json(mask)).collect()))
 }
 
 pub fn model_routes(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
@@ -399,42 +614,84 @@ pub fn model_routes_write(root: &Path, args: &HashMap<String, String>) -> Result
     model_routes_inner(root, args)
 }
 
+fn route_i64(args: &HashMap<String, String>, key: &str) -> Result<Option<i64>, ToolError> {
+    let Some(raw) = arg(args, key).map(str::trim).filter(|s| !s.is_empty()) else { return Ok(None) };
+    raw.parse::<i64>().map(Some).map_err(|_| err("invalid_argument", format!("{key} 必须是整数，收到 {raw:?}")))
+}
+
+fn route_bool(args: &HashMap<String, String>, key: &str) -> Result<Option<bool>, ToolError> {
+    let Some(raw) = arg(args, key).map(str::trim).filter(|s| !s.is_empty()) else { return Ok(None) };
+    match raw.to_ascii_lowercase().as_str() {
+        "1" | "true" | "on" | "yes" => Ok(Some(true)),
+        "0" | "false" | "off" | "no" => Ok(Some(false)),
+        _ => Err(err("invalid_argument", format!("{key} 必须是 true/false/1/0，收到 {raw:?}"))),
+    }
+}
+
+fn validate_route_args(args: &HashMap<String, String>) -> Result<(), ToolError> {
+    const ALLOWED: &[&str] = &[
+        "action", "id", "label", "base_url", "api_key", "model", "priority", "enabled",
+        "timeout", "timeout_s", "dir", "provider", "context_window", "max_output_tokens",
+        "context_auto", "llama_path", "model_path", "gpu_device", "clear_api_key",
+        "_approval_source", "_approval_id", "_rule_id",
+    ];
+    if let Some(key) = args.keys().find(|k| !ALLOWED.contains(&k.as_str())) {
+        return Err(err("unknown_argument", format!("model.route.set 不识别参数 {key:?}；请检查拼写和版本")));
+    }
+    Ok(())
+}
+
 fn model_routes_inner(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
+    validate_route_args(args)?;
     let action = arg(args, "action").unwrap_or("list");
     let mut out = Json::obj();
     out.set("action", Json::Str(action.to_string()));
+    let timeout_key = if args.contains_key("timeout_s") { "timeout_s" } else { "timeout" };
 
     match action {
         "list" => {}
         "add" => {
             let base = arg(args, "base_url").ok_or_else(|| err("arg", "缺少 base_url"))?;
-            let label = arg(args, "label").unwrap_or("");
-            let key = arg(args, "api_key").unwrap_or("");
-            let model = arg(args, "model").unwrap_or("");
-            let priority = arg(args, "priority").and_then(|s| s.parse().ok());
-            let timeout = arg(args, "timeout").and_then(|s| s.parse().ok());
-            let r = store::add_route(label, base, key, model, priority, timeout)
-                .map_err(|e| err("db", e))?;
+            let priority = route_i64(args, "priority")?;
+            let timeout = route_i64(args, timeout_key)?;
+            let r = store::add_route_ex(store::NewRoute {
+                label: arg(args, "label").unwrap_or("").to_string(),
+                base_url: base.to_string(),
+                api_key: arg(args, "api_key").unwrap_or("").to_string(),
+                model: arg(args, "model").unwrap_or("").to_string(),
+                priority,
+                timeout_s: timeout,
+                provider: arg(args, "provider").map(str::to_string),
+                context_window: route_i64(args, "context_window")?,
+                max_output_tokens: route_i64(args, "max_output_tokens")?,
+                context_auto: route_bool(args, "context_auto")?,
+                llama_path: arg(args, "llama_path").map(str::to_string),
+                model_path: arg(args, "model_path").map(str::to_string),
+                gpu_device: arg(args, "gpu_device").map(str::to_string),
+            })
+            .map_err(|e| err("db", e))?;
             out.set("route", r.to_json(true));
         }
         "update" => {
-            let id = arg(args, "id")
-                .and_then(|s| s.parse().ok())
-                .ok_or_else(|| err("arg", "缺少 id"))?;
-            let enabled = arg(args, "enabled").map(|s| s == "1" || s == "true");
-            let priority = arg(args, "priority").and_then(|s| s.parse().ok());
-            let timeout = arg(args, "timeout").and_then(|s| s.parse().ok());
-            let r = store::update_route(
-                id,
-                arg(args, "label"),
-                arg(args, "base_url"),
-                arg(args, "api_key"),
-                arg(args, "model"),
-                priority,
-                enabled,
-                timeout,
-            )
-            .map_err(|e| err("db", e))?;
+            let id = route_i64(args, "id")?.ok_or_else(|| err("arg", "缺少 id"))?;
+            let patch = store::RouteUpdate {
+                label: arg(args, "label").map(str::to_string),
+                base_url: arg(args, "base_url").map(str::to_string),
+                api_key: arg(args, "api_key").map(str::to_string),
+                clear_api_key: route_bool(args, "clear_api_key")?.unwrap_or(false),
+                model: arg(args, "model").map(str::to_string),
+                priority: route_i64(args, "priority")?,
+                enabled: route_bool(args, "enabled")?,
+                timeout_s: route_i64(args, timeout_key)?,
+                provider: arg(args, "provider").map(str::to_string),
+                context_window: route_i64(args, "context_window")?,
+                max_output_tokens: route_i64(args, "max_output_tokens")?,
+                context_auto: route_bool(args, "context_auto")?,
+                llama_path: arg(args, "llama_path").map(str::to_string),
+                model_path: arg(args, "model_path").map(str::to_string),
+                gpu_device: arg(args, "gpu_device").map(str::to_string),
+            };
+            let r = store::update_route_ex(id, patch).map_err(|e| err("db", e))?;
             out.set("route", r.to_json(true));
         }
         "delete" | "remove" => {
@@ -457,7 +714,7 @@ fn model_routes_inner(root: &Path, args: &HashMap<String, String>) -> Result<Jso
             return Ok(out);
         }
         "test" => {
-            let routes = store::list_routes(true).unwrap_or_default();
+            let routes = store::list_routes(true).map_err(|e| db_tool_error(&e))?;
             if routes.is_empty() {
                 return Err(err("config", "还没有可测试的路由"));
             }
@@ -491,19 +748,186 @@ fn model_routes_inner(root: &Path, args: &HashMap<String, String>) -> Result<Jso
             }
             out.set("results", Json::Arr(results));
             out.set("ok", Json::Bool(any_ok));
-            out.set("routes", routes_json(true));
+            out.set("routes", routes_json(true)?);
             return Ok(out);
         }
         other => return Err(err("usage", format!("未知 action: {}", other))),
     }
 
-    let _ = root;
-    out.set("routes", routes_json(true));
+    let list = crate::agent::routes_for_views(root)?;
+    let overview = crate::agent::route_status_overview(&list);
+    overview.apply(&mut out, None);
+    out.set("routes_known", Json::Bool(true));
+    out.set("degraded", Json::Bool(false));
     match store::active_project() {
         Ok(Some(p)) => {
             out.set("project", Json::Str(p.slug));
         }
-        _ => {}
+        Ok(None) => {}
+        Err(error) => mark_storage_error(&mut out, &error),
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn isolated(tag: &str) -> (PathBuf, crate::db::TestDbGuard) {
+        let guard = crate::db::TestDbGuard::new(tag);
+        (guard.dir().to_path_buf(), guard)
+    }
+
+    #[test]
+    fn wp2_route_set_accepts_new_fields_and_rejects_unknown_or_bad_values() {
+        if !db::available() {
+            return;
+        }
+        let (dir, _guard) = isolated("wp2-route-args");
+        crate::agent::set_test_config_dir(Some(dir.join("config")));
+        let mut args = HashMap::from([
+            ("action".to_string(), "add".to_string()),
+            ("base_url".to_string(), "http://127.0.0.1:8090/v1".to_string()),
+            ("model".to_string(), "q4".to_string()),
+            ("provider".to_string(), "llama.cpp".to_string()),
+            ("context_window".to_string(), "8192".to_string()),
+            ("max_output_tokens".to_string(), "2048".to_string()),
+            ("context_auto".to_string(), "true".to_string()),
+            ("gpu_device".to_string(), "Vulkan0".to_string()),
+        ]);
+        let out = model_routes_write(&dir, &args).unwrap();
+        let route = out.get("route").unwrap();
+        let id = route.get("id").and_then(|x| x.as_f64()).unwrap() as i64;
+        assert_eq!(route.get("context_window").and_then(|x| x.as_f64()), Some(8192.0));
+        assert_eq!(route.get("gpu_device").and_then(|x| x.as_str()), Some("Vulkan0"));
+
+        args.insert("action".into(), "update".into());
+        args.insert("id".into(), id.to_string());
+        args.insert("context_window".into(), "not-a-number".into());
+        let err = model_routes_write(&dir, &args).unwrap_err();
+        assert_eq!(err.code, "invalid_argument");
+        args.insert("context_window".into(), "16384".into());
+        args.insert("typo_field".into(), "x".into());
+        let err = model_routes_write(&dir, &args).unwrap_err();
+        assert_eq!(err.code, "unknown_argument");
+        args.remove("typo_field");
+        args.insert("context_auto".into(), "maybe".into());
+        let err = model_routes_write(&dir, &args).unwrap_err();
+        assert_eq!(err.code, "invalid_argument");
+        args.insert("context_auto".into(), "false".into());
+        let updated = model_routes_write(&dir, &args).unwrap();
+        assert_eq!(updated.get("route").and_then(|r| r.get("context_auto")).and_then(|x| x.as_bool()), Some(false));
+        crate::agent::set_test_config_dir(None);
+    }
+
+    #[test]
+    fn missing_active_root_is_explicit_in_current_list_and_health() {
+        if !db::available() {
+            return;
+        }
+        let (dir, _guard) = isolated("missing-root");
+        let created = dir.join("created-workspace");
+        let p = store::create_project("待恢复", Some("missing-root"), Some(created.to_string_lossy().as_ref())).unwrap();
+        // 不递归删除刚创建的目录（Windows 上可能有短暂句柄/时序）；直接改登记为从未存在的路径，
+        // 所有临时文件和 DB 都由 TestDbGuard 在连接释放后统一清理。
+        let missing = dir.join("never-created-workspace");
+        let conn = db::Conn::open().unwrap();
+        conn.exec_params(
+            "UPDATE projects SET root=? WHERE slug=?",
+            &[Some(&missing.to_string_lossy()), Some(&p.slug)],
+        )
+        .unwrap();
+        drop(conn);
+        let normal = dir.join("normal-workspace");
+        let healthy = store::create_project("正常", Some("normal"), Some(normal.to_string_lossy().as_ref())).unwrap();
+        store::set_active_project(&p.slug).unwrap();
+
+        let current = project_current(&dir, &HashMap::new()).unwrap();
+        assert_eq!(current.get("slug").and_then(|x| x.as_str()), Some("missing-root"));
+        assert_eq!(current.get("root_missing").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(current.get("root_exists").and_then(|x| x.as_bool()), Some(false));
+        assert_eq!(current.get("projects").and_then(|x| x.as_arr()).map(|x| x.len()), Some(2));
+
+        let health = project_health(&dir);
+        assert_eq!(health.get("root_missing").and_then(|x| x.as_bool()), Some(true));
+        assert!(health.get("active_project").and_then(|x| x.get("root_missing")).and_then(|x| x.as_bool()).unwrap_or(false));
+
+        store::set_active_project(&healthy.slug).unwrap();
+        let recovered = project_current(&dir, &HashMap::new()).unwrap();
+        assert_eq!(recovered.get("root_missing").and_then(|x| x.as_bool()), Some(false));
+        assert_eq!(recovered.get("root_exists").and_then(|x| x.as_bool()), Some(true));
+        let health = project_health(&dir);
+        assert_eq!(health.get("root_missing").and_then(|x| x.as_bool()), Some(false));
+    }
+
+    #[test]
+    fn project_and_setup_surface_storage_errors_instead_of_empty_data() {
+        if !db::available() {
+            return;
+        }
+        let (dir, _guard) = isolated("storage-error");
+        let bad_path = dir.join("database-path-is-a-directory");
+        std::fs::create_dir_all(&bad_path).unwrap();
+        crate::db::set_test_db(Some(bad_path.clone()));
+        crate::agent::set_test_config_dir(Some(dir.join("config")));
+
+        let list = project_list(&dir, &HashMap::new()).unwrap();
+        assert_eq!(list.get("degraded").and_then(|x| x.as_bool()), Some(true));
+        assert!(list.get("storage_error").and_then(|x| x.as_str()).is_some());
+        assert!(list.get("db_available").and_then(|x| x.as_bool()) == Some(false));
+
+        let setup = setup_state(&dir, &HashMap::new()).unwrap();
+        assert_eq!(setup.get("degraded").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(setup.get("projects_known").and_then(|x| x.as_bool()), Some(false));
+        assert_eq!(setup.get("routes_known").and_then(|x| x.as_bool()), Some(false));
+        assert!(setup.get("storage_error").and_then(|x| x.as_str()).is_some());
+
+        let routes = model_routes(&dir, &HashMap::new());
+        assert_eq!(routes.unwrap_err().code, "db");
+        let config = agent::agent_config(&dir, &HashMap::new());
+        assert_eq!(config.unwrap_err().code, "db");
+        let current = project_current(&dir, &HashMap::new());
+        assert_eq!(current.unwrap_err().code, "db");
+
+        for value in [
+            list.get("storage_error").and_then(|x| x.as_str()).unwrap(),
+            setup.get("storage_error").and_then(|x| x.as_str()).unwrap(),
+        ] {
+            assert!(!value.contains(&bad_path.display().to_string()));
+            assert!(!value.contains("SQL:"));
+        }
+        crate::agent::set_test_config_dir(None);
+    }
+
+    #[test]
+    fn session_list_marks_unknown_storage_and_missing_root() {
+        if !db::available() {
+            return;
+        }
+        let (dir, _guard) = isolated("session-storage");
+        let missing = dir.join("never-created-session-root");
+        let p = store::create_project("会话失效根", Some("session-missing"), Some(dir.join("created-session-root").to_string_lossy().as_ref())).unwrap();
+        let conn = db::Conn::open().unwrap();
+        conn.exec_params(
+            "UPDATE projects SET root=? WHERE slug=?",
+            &[Some(&missing.to_string_lossy()), Some(&p.slug)],
+        )
+        .unwrap();
+        drop(conn);
+        store::set_active_project(&p.slug).unwrap();
+
+        let out = session_list(&dir, &HashMap::new()).unwrap();
+        assert_eq!(out.get("root_missing").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(out.get("root_exists").and_then(|x| x.as_bool()), Some(false));
+        assert_eq!(out.get("sessions_known").and_then(|x| x.as_bool()), Some(true));
+        assert!(!missing.join(".yuheng").exists(), "不得在失效根下创建会话目录");
+
+        let conn = db::Conn::open().unwrap();
+        conn.exec("DROP TABLE sessions; CREATE TABLE sessions(id INTEGER);").unwrap();
+        drop(conn);
+        let out = session_list(&dir, &HashMap::new()).unwrap();
+        assert_eq!(out.get("degraded").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(out.get("sessions_known").and_then(|x| x.as_bool()), Some(false));
+        assert!(out.get("storage_error").and_then(|x| x.as_str()).is_some());
+    }
 }

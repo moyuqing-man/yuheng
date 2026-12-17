@@ -1,0 +1,12 @@
+{
+  "active_fallback": false,
+  "configured": false,
+  "ok": true,
+  "route_count": 0,
+  "routes_known": true,
+  "selected_model": "",
+  "selected_route_id": null,
+  "tool": "model.routes",
+  "usable": false,
+  "usable_known": true
+}

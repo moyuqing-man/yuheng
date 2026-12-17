@@ -10,7 +10,7 @@ use crate::json::{self, Json};
 use crate::tools::ToolError;
 
 fn terr(code: &'static str, msg: impl Into<String>) -> ToolError {
-    ToolError { code, message: msg.into() }
+    ToolError { code, message: msg.into(), details: None }
 }
 
 fn read_json(path: &Path) -> Result<Json, ToolError> {
@@ -44,33 +44,45 @@ fn fnum(v: &Json, path: &[&str]) -> Option<f64> {
     dig(v, path).and_then(|x| x.as_f64())
 }
 
-/// 报告目录：优先 output/drone-full/docs/sim，其次任一 output/*/docs/sim；
-/// 项目目录缺失时回退 `fixtures/demo/output/...`（PC-06）。
+/// 报告目录：遍历当前工作区 `output/*/docs/sim`，按报告最新修改时间倒序（时间相同按目录名），
+/// 不再对 drone-full 做直连特判，也不回退已清理的 fixtures/demo。
 fn sim_dir(root: &Path) -> Option<PathBuf> {
-    for base in [root.join("output"), root.join("fixtures").join("demo").join("output")] {
-        let direct = base.join("drone-full").join("docs").join("sim");
-        if direct.join("rig_report.json").is_file() {
-            return Some(direct);
+    let base = root.join("output");
+    let mut cands: Vec<(f64, String, PathBuf)> = Vec::new();
+    let rd = fs::read_dir(&base).ok()?;
+    for ent in rd.flatten() {
+        let p = ent.path().join("docs").join("sim");
+        if !p.is_dir() {
+            continue;
         }
-        if let Ok(rd) = fs::read_dir(&base) {
-            for ent in rd.flatten() {
-                let p = ent.path().join("docs").join("sim");
-                if p.join("rig_report.json").is_file() {
-                    return Some(p);
+        let mut newest = 0.0f64;
+        let mut has_json = false;
+        if let Ok(inner) = fs::read_dir(&p) {
+            for f in inner.flatten() {
+                let fp = f.path();
+                if fp.extension().and_then(|x| x.to_str()) != Some("json") {
+                    continue;
+                }
+                has_json = true;
+                if let Ok(meta) = fs::metadata(&fp) {
+                    newest = newest.max(mtime_secs(&meta));
                 }
             }
         }
+        if has_json {
+            cands.push((newest, ent.file_name().to_string_lossy().to_string(), p));
+        }
     }
-    None
+    cands.sort_by(|a, b| {
+        b.0.partial_cmp(&a.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.1.cmp(&b.1))
+    });
+    cands.into_iter().next().map(|x| x.2)
 }
 
-fn sim_source(root: &Path, dir: &Path) -> &'static str {
-    let demo = root.join("fixtures").join("demo");
-    if dir.starts_with(&demo) {
-        "fixtures/demo"
-    } else {
-        "workspace"
-    }
+fn sim_source(_root: &Path, _dir: &Path) -> &'static str {
+    "workspace"
 }
 
 /// 15 份报告的展示名。手写一张表，避免把文件名直接丢给用户。

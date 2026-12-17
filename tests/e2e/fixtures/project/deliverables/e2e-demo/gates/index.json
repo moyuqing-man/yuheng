@@ -1,0 +1,13 @@
+{
+  "schema": "yuheng/gates_index@1",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "test_fixture": true,
+  "entries": [
+    {
+      "id": "G1",
+      "name": "E2E 测试门禁",
+      "severity": "hard",
+      "effective": {"pass": false, "status": "fail"}
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "contract": "yuheng/http-contract@1",
+  "notes": "核心只读接口登记表；新增前端调用应先在此登记，并由 tests/contract/run_contract_snapshots.py 校验 schema 与脱敏快照。破坏性变更（删除字段/改类型/改枚举）必须提升 contract 版本。",
+  "auth": {
+    "public": ["/", "/health", "/tools", "/favicon.ico", "/manifest.webmanifest", "/sw.js", "/icon.svg", "/ui/*", "/m/* (except /m/api/*)"],
+    "session_cookie": "其余 GET/POST 管理接口；POST 还需同源 Origin/Sec-Fetch-Site 与一次性审批令牌（写/执行）"
+  },
+  "endpoints": [
+    {"method": "GET", "path": "/health", "auth": "public", "schema": "tests/contract/schemas/health.schema.json", "snapshot": "tests/contract/snapshots/health.snapshot.json"},
+    {"method": "GET", "path": "/project", "auth": "session", "schema": "tests/contract/schemas/project.schema.json", "snapshot": "tests/contract/snapshots/project.snapshot.json"},
+    {"method": "GET", "path": "/agent/config", "auth": "session", "schema": "tests/contract/schemas/agent_config.schema.json", "snapshot": "tests/contract/snapshots/agentConfig.snapshot.json"},
+    {"method": "GET", "path": "/models/routes", "auth": "session", "schema": "tests/contract/schemas/model_routes.schema.json", "snapshot": "tests/contract/snapshots/modelRoutes.snapshot.json"},
+    {"method": "GET", "path": "/assets", "auth": "session", "schema": "tests/contract/schemas/assets.schema.json", "snapshot": "tests/contract/snapshots/assets.snapshot.json"},
+    {"method": "GET", "path": "/gates", "auth": "session", "schema": "tests/contract/schemas/gates_or_error.schema.json", "snapshot": "tests/contract/snapshots/gates.snapshot.json"},
+    {"method": "GET", "path": "/bench", "auth": "session", "schema": "tests/contract/schemas/gates_or_error.schema.json", "snapshot": "tests/contract/snapshots/bench.snapshot.json"},
+    {"method": "GET", "path": "/assistant/state", "auth": "session", "schema": "tests/contract/schemas/assistant_state.schema.json", "snapshot": "tests/contract/snapshots/assistantState.snapshot.json"},
+    {"method": "GET", "path": "/sessions", "auth": "session"},
+    {"method": "GET", "path": "/audit", "auth": "session"},
+    {"method": "GET", "path": "/doctor", "auth": "session"},
+    {"method": "GET", "path": "/approvals", "auth": "session"},
+    {"method": "GET", "path": "/backup/list", "auth": "session"},
+    {"method": "GET", "path": "/setup", "auth": "session"},
+    {"method": "GET", "path": "/agent/local", "auth": "session"},
+    {"method": "GET", "path": "/agent/local/status", "auth": "session"},
+    {"method": "GET", "path": "/agent/local/log", "auth": "session"},
+    {"method": "POST", "path": "/agent/local/start", "auth": "session+approval"},
+    {"method": "POST", "path": "/agent/local/stop", "auth": "session+approval"}
+  ]
+}

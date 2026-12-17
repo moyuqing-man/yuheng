@@ -1168,11 +1168,40 @@ pub fn delete(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolE
 mod tests {
     use super::*;
 
-    fn tmp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("yuheng-voice-{}-{}", name, std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        let _ = fs::create_dir_all(&dir);
-        dir
+    struct VoiceTestEnv {
+        root: PathBuf,
+        #[allow(dead_code)]
+        db: crate::db::TestDbGuard,
+        config: Option<PathBuf>,
+        channels: Option<PathBuf>,
+        secrets: Option<PathBuf>,
+    }
+
+    impl VoiceTestEnv {
+        fn new(tag: &str) -> Self {
+            let db = crate::db::TestDbGuard::new(tag);
+            let root = db.dir().join("workspace");
+            fs::create_dir_all(&root).unwrap();
+            let config = crate::agent::test_config_dir();
+            let channels = crate::team::channel::test_channels_path();
+            let secrets = crate::connector::secrets::test_path();
+            crate::agent::set_test_config_dir(Some(db.dir().join("config")));
+            crate::team::channel::set_test_channels_path(Some(db.dir().join("channels.json")));
+            crate::connector::secrets::set_test_path(Some(db.dir().join("secrets.dat")));
+            Self { root, db, config, channels, secrets }
+        }
+
+        fn root(&self) -> &Path {
+            &self.root
+        }
+    }
+
+    impl Drop for VoiceTestEnv {
+        fn drop(&mut self) {
+            crate::agent::set_test_config_dir(self.config.take());
+            crate::team::channel::set_test_channels_path(self.channels.take());
+            crate::connector::secrets::set_test_path(self.secrets.take());
+        }
     }
 
     fn amap(pairs: &[(&str, &str)]) -> HashMap<String, String> {
@@ -1181,7 +1210,8 @@ mod tests {
 
     #[test]
     fn upload_limits_and_delete() {
-        let root = tmp("limits");
+        let env = VoiceTestEnv::new("limits");
+        let root = env.root();
         // 扩展名校验
         assert_eq!(upload_bytes(&root, "a.txt", b"x", 1.0, "").unwrap_err().code, "usage");
         // 超时长
@@ -1209,12 +1239,12 @@ mod tests {
         let p = delete(&root, &amap(&[("id", &id), ("purge", "1")])).unwrap();
         assert_eq!(p.get("purge").and_then(|x| x.as_bool()), Some(true));
         assert!(!meta_path(&root, &id).exists());
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn cloud_requires_consent_recorded_before_call() {
-        let root = tmp("consent");
+        let env = VoiceTestEnv::new("consent");
+        let root = env.root();
         let meta = upload_bytes(&root, "a.wav", b"RIFFxxxx", 3.0, "audio/wav").unwrap();
         let id = meta.get("id").and_then(|x| x.as_str()).unwrap().to_string();
         // 不带同意 → consent_required，且不留同意记录
@@ -1233,12 +1263,12 @@ mod tests {
         // 审计里有 voice.consent
         let aud = crate::audit::read(&root, 20, Some("voice.consent"));
         assert!(aud.get("count").and_then(|x| x.as_f64()).unwrap_or(0.0) >= 1.0);
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn no_engine_returns_guide_not_silent() {
-        let root = tmp("guide");
+        let env = VoiceTestEnv::new("guide");
+        let root = env.root();
         // 清空环境变量并确保项目里没有 whisper
         std::env::remove_var("YUHENG_WHISPER_BIN");
         std::env::remove_var("YUHENG_WHISPER_MODEL");
@@ -1251,7 +1281,6 @@ mod tests {
             let g = r.get("guide").unwrap();
             assert!(g.get("steps").and_then(|x| x.as_arr()).map(|a| !a.is_empty()).unwrap_or(false));
         }
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -1273,7 +1302,8 @@ mod tests {
 
     #[test]
     fn summary_without_model_only_returns_transcript() {
-        let root = tmp("nomodel");
+        let env = VoiceTestEnv::new("nomodel");
+        let root = env.root();
         let meta = upload_bytes(&root, "a.wav", b"RIFFxxxx", 3.0, "audio/wav").unwrap();
         let id = meta.get("id").and_then(|x| x.as_str()).unwrap().to_string();
         let mut m = load_meta(&root, &id).unwrap();
@@ -1300,12 +1330,12 @@ mod tests {
             assert!(load_meta(&root, &id).unwrap().get("summary").unwrap().is_null());
             assert!(!root.join("docs/voice").exists());
         }
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn opinion_card_validation_and_choose_persists() {
-        let root = tmp("choose");
+        let env = VoiceTestEnv::new("choose");
+        let root = env.root();
         let meta = upload_bytes(&root, "a.wav", b"RIFFxxxx", 3.0, "audio/wav").unwrap();
         let id = meta.get("id").and_then(|x| x.as_str()).unwrap().to_string();
         // 模型 JSON 校验：缺 opinion 必须报错
@@ -1343,7 +1373,6 @@ mod tests {
         assert!(ch2.get("task_path").unwrap().is_null());
         // 非法选项被拒
         assert_eq!(choose(&root, &amap(&[("id", &id), ("option", "nope")])).unwrap_err().code, "usage");
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

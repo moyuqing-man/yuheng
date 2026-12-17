@@ -70,6 +70,18 @@
   .bar{display:flex;gap:8px;align-items:center;margin-bottom:12px}
   .bar .grow{flex:1}
   footer{text-align:center;padding:14px 0 6px;color:var(--text-3);font-size:10.5px;font-family:ui-monospace,Consolas,monospace}
+  .fw-card{border-color:rgba(98,217,232,.2)}
+  .fw-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  .fw-top h2{margin:0}.fw-src{font:10px/1.5 ui-monospace,Consolas,monospace;color:var(--text-3);overflow-wrap:anywhere}
+  .fw-verdict{display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.02);margin:7px 0 9px}
+  .fw-verdict b{font-size:12.5px;line-height:1.65;font-weight:550;overflow-wrap:anywhere}.fw-verdict i{width:7px;height:7px;border-radius:50%;background:var(--warn);flex:none;margin-top:6px}
+  .fw-verdict.pass i{background:var(--ok)}.fw-verdict.bad i{background:var(--bad)}
+  .fw-facts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0}.fw-fact{min-width:0;border:1px solid var(--line);border-radius:8px;padding:7px 8px;background:rgba(0,0,0,.12)}
+  .fw-fact span{display:block;color:var(--text-3);font-size:10.5px}.fw-fact b{display:block;color:var(--text-2);font-size:11.5px;font-weight:500;line-height:1.6;overflow-wrap:anywhere;word-break:break-all}
+  .fw-boundary{margin:9px 0 0;padding-top:8px;border-top:1px dashed var(--line);color:var(--text-3);font-size:11px;line-height:1.7;overflow-wrap:anywhere}
+  .fw-targets{margin-top:8px}.fw-targets summary{color:var(--text-2);font-size:11.5px;cursor:pointer}.fw-target-row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:11px;color:var(--text-2);overflow-wrap:anywhere}
+  .fw-target-row b{font-weight:500;min-width:0}.fw-target-row span{text-align:right;color:var(--text-3);font-family:ui-monospace,Consolas,monospace;font-size:10px}
+  .fw-readonly{font:9.5px ui-monospace,Consolas,monospace;color:var(--text-3);letter-spacing:.04em}
 </style>
 </head>
 <body>
@@ -82,11 +94,33 @@
 </header>
 
 <main>
+  <!-- 固件验证证据：任何状态下均只读，不含端口/擦写操作 -->
+  <section class="card fw-card" id="firmwareCard" aria-labelledby="fwTitle">
+    <div class="fw-top">
+      <h2 id="fwTitle">固件验证证据</h2>
+      <span class="fw-readonly">READ ONLY · 无烧录控件</span>
+    </div>
+    <div class="fw-src" id="fwSource" aria-live="polite">正在读取只读摘要…</div>
+    <div class="fw-verdict" id="fwVerdict"><i aria-hidden="true"></i><b id="fwSim">指令仿真：未运行 / 离线无报告</b></div>
+    <dl class="fw-facts">
+      <div class="fw-fact"><span>target</span><b id="fwTarget">—</b></div>
+      <div class="fw-fact"><span>镜像短哈希</span><b id="fwImage">—</b></div>
+      <div class="fw-fact"><span>报告时间</span><b id="fwTime">—</b></div>
+      <div class="fw-fact"><span>错误码 / G7</span><b id="fwError">—</b></div>
+      <div class="fw-fact"><span>真实烧录</span><b id="fwFlash">未执行</b></div>
+      <div class="fw-fact"><span>实物启动</span><b id="fwBoot">未验证</b></div>
+    </dl>
+    <p class="fw-boundary">未覆盖外设、供电、执行器与试飞。仿真通过不等于实物正常；真实烧录成功也不证明启动。</p>
+    <details class="fw-targets" id="fwTargetsWrap" hidden><summary>全部目标摘要</summary><div id="fwTargets"></div></details>
+  </section>
+
   <!-- 配对 -->
   <section id="pairView">
     <div class="card">
       <h2>与电脑配对</h2>
       <p class="muted">在电脑端玉衡控制台点「手机端」生成二维码 / 6 位配对码。手机与电脑需在同一局域网；不走云中继。</p>
+      <p class="tiny" style="margin-top:8px;color:var(--warn)">仅限可信局域网：手机端使用明文 HTTP，会传输设备令牌、配对码与审批内容；请勿连接公共 Wi‑Fi 或把端口暴露到公网。如需跨网访问请使用 SSH 隧道等加密通道。</p>
+      <p class="tiny" style="margin-top:6px">手机端仅支持只读卡片、审批与通知；完整 3D 编辑、流程编排、模型配置与全部设置请在电脑端完成。</p>
       <div style="height:10px"></div>
       <label class="tiny" for="codeInput">6 位配对码</label>
       <input id="codeInput" type="tel" inputmode="numeric" maxlength="6" placeholder="例如 302815" autocomplete="one-time-code">
@@ -170,6 +204,89 @@
 
   function setMode(text) { $('modeTag').textContent = text; }
 
+  /* ---------------- 固件只读证据 ---------------- */
+  var FW_CACHE_KEY = 'yuheng.m.firmware.v1';
+  var FW_SIM = {
+    pass: '指令仿真通过（真实镜像；不代表外设/实物）',
+    blocked: '指令仿真阻断 / 未运行（无通过结论）',
+    fail: '指令仿真已执行但失败',
+    stopped: '指令仿真已取消 / 超时',
+    visual_only: '可视化演练：未执行目标指令、未操作硬件',
+    not_run: '指令仿真未运行 / 离线无报告'
+  };
+  var FW_FLASH = { passed: '真实写入与读回校验通过（不证明启动）', failed: '真实烧录失败 / 未通过', not_executed: '真实烧录未执行' };
+  var FW_BOOT = { passed: '有真实启动证据（仍不覆盖全部外设/试飞）', failed: '实物启动未通过', not_verified: '实物启动未验证' };
+  function fwText(id, value) { $(id).textContent = value == null || value === '' ? '—' : String(value); }
+  function renderFirmware(d, sourceNote) {
+    d = d && typeof d === 'object' ? d : {};
+    var sim = FW_SIM[d.instruction_sim] || FW_SIM.not_run;
+    if (d.status === 'invalid') sim = '证据完整性异常：报告缺失、哈希不匹配或已被篡改';
+    if (d.verdict === 'pass' && d.g7_status === 'source_unverified') sim = '历史报告通过；当前源码未成功重算匹配，不能作为当前 G7 合格证据';
+    else if (d.verdict === 'pass' && d.g7_status === 'support_unverified') sim = '历史报告通过，但 target_support_verified 缺失，G7 未通过';
+    else if (d.status === 'unverified') sim = '历史报告存在，但当前源码/归档完整性复验未通过';
+    if (d.status === 'unavailable') sim = '实时读取不可用（fwlab/插件或内核通道异常）；不能据此判定未运行';
+    fwText('fwSim', sim);
+    var verdict = $('fwVerdict');
+    verdict.className = 'fw-verdict' + (d.instruction_sim === 'pass' && d.report_hash_valid !== false ? ' pass' : (d.status === 'invalid' || d.status === 'fail' ? ' bad' : ''));
+    var target = d.target || '—';
+    if (Array.isArray(d.targets) && d.targets.length > 1) target += '（' + d.targets.length + ' 个目标中的主目标）';
+    fwText('fwTarget', target);
+    fwText('fwImage', d.image_short || '—');
+    fwText('fwTime', d.generated_at || '—');
+    var g7 = d.g7_eligible === true || d.g7_verified === true ? '当前源码与归档复验通过' : d.g7_status === 'source_unverified' ? '历史报告通过/当前源码未复验' : d.g7_status === 'support_unverified' ? '支持认证缺失/G7未通过' : d.g7_verified === false || d.g7_status === 'archive_unverified' ? '归档完整性未通过' : d.g7_report_claim === true ? '报告声明通过/未完成当前源码复验' : '未通过';
+    if (d.source_current === true && d.g7_status !== 'source_unverified') g7 += ' · 源码已匹配';
+    if (d.source_current === false || d.source_current == null) g7 += ' · 源码未复验';
+    fwText('fwError', (d.error_code || '无错误码') + ' · G7=' + g7 + ' · hash=' + (d.report_hash_valid === true ? '一致' : d.report_hash_valid === false ? '异常' : '未提供'));
+    fwText('fwFlash', FW_FLASH[d.real_flash] || FW_FLASH.not_executed);
+    fwText('fwBoot', FW_BOOT[d.hardware_boot] || FW_BOOT.not_verified);
+    fwText('fwSource', sourceNote || ('来源：' + (d.source || '未知')));
+    var rows = Array.isArray(d.targets) ? d.targets : [];
+    $('fwTargetsWrap').hidden = rows.length <= 1;
+    $('fwTargets').innerHTML = rows.map(function (r) {
+      return '<div class="fw-target-row"><b>' + esc(r.target || '—') + ' · ' + esc(FW_SIM[r.instruction_sim] || r.status || '未运行') + '</b><span>' + esc(r.status || 'not_run') + '<br>' + esc(r.image_short || '—') + '</span></div>';
+    }).join('');
+  }
+  function firmwareNotRun(note) {
+    renderFirmware({ status: 'not_run', instruction_sim: 'not_run', target: '—', image_short: '—', generated_at: null, error_code: null, g7_eligible: false, real_flash: 'not_executed', hardware_boot: 'not_verified', targets: [] }, note || '未运行 / 离线无报告');
+  }
+  function cacheFirmware(d) {
+    try { localStorage.setItem(FW_CACHE_KEY, JSON.stringify({ saved_at: new Date().toISOString(), data: d })); } catch (e) {}
+  }
+  function cachedFirmware() {
+    try { var raw = JSON.parse(localStorage.getItem(FW_CACHE_KEY) || 'null'); return raw && raw.data ? raw : null; } catch (e) { return null; }
+  }
+  async function loadSnapshotFirmware(notePrefix) {
+    try {
+      var d = await api('/m/api/firmware/snapshot');
+      renderFirmware(d, (notePrefix ? notePrefix + ' · ' : '') + '随快照只读摘要 · ' + (d.source || 'snapshot'));
+      cacheFirmware(d);
+      return true;
+    } catch (e) {
+      var cached = cachedFirmware();
+      if (cached && cached.data) {
+        renderFirmware(cached.data, '离线缓存摘要 · ' + (cached.saved_at || '时间未知') + '；非实时状态');
+      } else {
+        firmwareNotRun((notePrefix ? notePrefix + ' · ' : '') + '未运行 / 离线无报告；不编造结论');
+      }
+      return false;
+    }
+  }
+  async function loadFirmware() {
+    if (!state.token) { await loadSnapshotFirmware('未配对'); return; }
+    try {
+      var d = await api('/m/api/firmware', { token: state.token });
+      renderFirmware(d, '配对实时只读摘要 · 不含日志全文 / 路径 / 审批');
+      cacheFirmware(d);
+    } catch (e) {
+      if (e.code === 'unauthorized' || e.code === 'revoked' || e.status === 401) {
+        if (e.code === 'revoked') { localStorage.removeItem(TOKEN_KEY); state.token = ''; }
+        await loadSnapshotFirmware('配对失效');
+      } else {
+        await loadSnapshotFirmware('实时读取失败，任务可能仍在运行');
+      }
+    }
+  }
+
   /* ---------------- 配对 ---------------- */
   async function doPair() {
     var code = ($('codeInput').value || '').trim();
@@ -197,6 +314,7 @@
     $('cardsView').classList.add('hidden');
     $('linkView').classList.add('hidden');
     setMode('未配对');
+    loadFirmware();
   }
 
   /* ---------------- 卡片 ---------------- */
@@ -271,7 +389,7 @@
     $('linkView').classList.add('hidden');
     $('cardsView').classList.remove('hidden');
     setMode('已配对');
-    await loadCards();
+    await Promise.all([loadCards(), loadFirmware()]);
   }
 
   /* ---------------- 二次确认提交 ---------------- */
@@ -384,7 +502,7 @@
   /* ---------------- 事件绑定与启动 ---------------- */
   $('pairBtn').addEventListener('click', doPair);
   $('codeInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') doPair(); });
-  $('refreshBtn').addEventListener('click', function () { loadCards(); toast('已刷新'); });
+  $('refreshBtn').addEventListener('click', function () { loadCards(); loadFirmware(); toast('已刷新'); });
   $('unpairBtn').addEventListener('click', function () {
     openSheet('解除本机绑定？', '会清除本机保存的设备令牌；再次使用需在电脑端重新配对（不会撤销设备，如需撤销请在电脑端操作）。', function () {
       localStorage.removeItem(TOKEN_KEY);
@@ -409,7 +527,10 @@
     if (state.token) { enterCards(); } else { showPair(); }
     if (state.name) $('nameInput').value = state.name;
     // 页面可见时每 20 秒静默刷新一次卡片
-    setInterval(function () { if (document.visibilityState === 'visible' && state.token && !state.link) loadCards(); }, 20000);
+    setInterval(function () {
+      if (document.visibilityState !== 'visible' || state.link) return;
+      if (state.token) { loadCards(); loadFirmware(); }
+    }, 20000);
   })();
 })();
 </script>

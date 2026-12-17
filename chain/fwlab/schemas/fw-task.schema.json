@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yuheng.local/fwlab/fw-task.schema.json",
+  "title": "yuheng/fw-task@1",
+  "type": "object",
+  "required": ["schema", "id", "target_id", "mode", "state", "stage", "progress", "progress_note", "created_at", "updated_at", "started_at", "finished_at", "pid", "exit_code", "cancel_requested", "error", "report_path"],
+  "properties": {
+    "schema": {"const": "yuheng/fw-task@1"},
+    "id": {"type": "string", "pattern": "^fw-[A-Za-z0-9._-]+$"},
+    "target_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"},
+    "mode": {"enum": ["visual", "simulate", "flash"]},
+    "state": {"enum": ["queued", "preparing", "running", "verifying", "collecting", "succeeded", "failed", "cancelled", "timed_out"]},
+    "stage": {"type": "string"},
+    "progress": {"type": ["integer", "null"], "minimum": 0, "maximum": 100},
+    "progress_note": {"type": ["string", "null"]},
+    "created_at": {"type": "string", "format": "date-time"},
+    "updated_at": {"type": "string", "format": "date-time"},
+    "started_at": {"type": ["string", "null"], "format": "date-time"},
+    "finished_at": {"type": ["string", "null"], "format": "date-time"},
+    "pid": {"type": "integer", "minimum": 0},
+    "exit_code": {"type": ["integer", "null"]},
+    "cancel_requested": {"type": "boolean"},
+    "error": {"type": ["object", "null"]},
+    "report_path": {"type": ["string", "null"]}
+  }
+}

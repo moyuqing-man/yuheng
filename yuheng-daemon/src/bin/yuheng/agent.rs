@@ -3,19 +3,17 @@
 //! 设计取舍：
 //! 1. 零依赖前提下做 HTTPS，走系统自带 curl.exe（Win10 1803+ 自带），
 //!    请求体从 stdin 灌进去，避免命令行转义问题；
-//! 2. key 只落在本机 `config/agent.json`，读接口一律回掩码；
+//! 2. key 只落在本机用户配置目录的 `agent.json`，读接口一律回掩码；
 //! 3. 写/执行类工具不自动跑，先挂起成 pending，等前端点「批准」；
 //! 4. 会话 JSON 本身就当记忆用：`<工作区>/.yuheng/sessions/<session>.json` 存完整 messages。
 
 use std::collections::HashMap;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use std::time::Duration;
 
 use crate::audit;
 use crate::json::{self, Json};
@@ -46,18 +44,44 @@ fn truncate(s: &str, n: usize) -> String {
 
 /* ------------------------------- 配置 ------------------------------- */
 
+#[cfg(test)]
+thread_local! {
+    /// HTTP 测试在独立连接线程中运行；按线程隔离配置目录，避免读取真实 agent.json。
+    static TEST_CONFIG_DIR: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+pub fn set_test_config_dir(path: Option<PathBuf>) {
+    TEST_CONFIG_DIR.with(|c| *c.borrow_mut() = path);
+}
+
+#[cfg(test)]
+pub fn test_config_dir() -> Option<PathBuf> {
+    TEST_CONFIG_DIR.with(|c| c.borrow().clone())
+}
+
 /// 写配置候选：只写新目录（用户目录优先，其次临时目录），最后项目根。
 fn config_write_candidates(root: &Path) -> Vec<PathBuf> {
+    #[cfg(test)]
+    if let Some(dir) = TEST_CONFIG_DIR.with(|c| c.borrow().clone()) {
+        return vec![dir.join("agent.json")];
+    }
     let mut v: Vec<PathBuf> = crate::legacy::user_dirs()
         .into_iter()
         .map(|d| d.join("agent.json"))
         .collect();
-    v.push(root.join("config").join("agent.json"));
+    if !crate::legacy::config_isolated() {
+        v.push(root.join("config").join("agent.json"));
+    }
     v
 }
 
 /// 读配置候选：新目录优先，其次旧目录（只读兼容 1 个版本），最后项目根。
 fn config_candidates(root: &Path) -> Vec<PathBuf> {
+    #[cfg(test)]
+    if TEST_CONFIG_DIR.with(|c| c.borrow().is_some()) {
+        return config_write_candidates(root);
+    }
     let mut v = config_write_candidates(root);
     let root_cfg = v.pop();
     for d in crate::legacy::legacy_user_dirs() {
@@ -137,229 +161,372 @@ fn write_config(root: &Path, body: &str) -> Result<PathBuf, ToolError> {
     Err(err("io", format!("写配置失败: {}", last)))
 }
 
-fn port_open(port: u16) -> bool {
-    let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    TcpStream::connect_timeout(&addr, Duration::from_millis(400)).is_ok()
+fn saved_local_settings() -> Result<(Vec<String>, Vec<String>, String), ToolError> {
+    let routes = store::list_routes(false)
+        .map_err(|e| err("db", crate::db::public_storage_error(&e)))?;
+    let llama = routes.iter().filter(|r| !r.llama_path.is_empty()).map(|r| r.llama_path.clone()).collect();
+    let models = routes.iter().filter(|r| !r.model_path.is_empty()).map(|r| r.model_path.clone()).collect();
+    let device = routes.iter().find(|r| r.is_local() && !r.gpu_device.is_empty())
+        .map(|r| r.gpu_device.clone()).unwrap_or_default();
+    Ok((llama, models, device))
 }
 
-fn find_llama() -> Option<PathBuf> {
-    if let Some(p) = crate::legacy::env_var("LLAMA") {
-        let pb = PathBuf::from(p.trim());
-        if pb.is_file() {
-            return Some(pb);
-        }
-    }
-    if let Ok(paths) = std::env::var("PATH") {
-        for dir in paths.split(';') {
-            if dir.trim().is_empty() {
-                continue;
-            }
-            let c = Path::new(dir).join("llama-server.exe");
-            if c.is_file() {
-                return Some(c);
-            }
-        }
-    }
-    // 常见本地安装位置：只在该文件真实存在时才采用，不影响别的机器
-    let common = PathBuf::from(r"D:\AI\tools\llama-vulkan\llama-server.exe");
-    if common.is_file() {
-        return Some(common);
-    }
-    None
+fn find_llama(explicit: Option<&str>, root: &Path, saved: &[String]) -> Option<PathBuf> {
+    crate::local_model::discover_llama(explicit, saved, Some(root))
 }
 
-fn walk_gguf(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
-    if depth == 0 || out.len() >= 30 {
-        return;
-    }
-    let rd = match fs::read_dir(dir) {
-        Ok(r) => r,
-        Err(_) => return,
-    };
-    for ent in rd.flatten() {
-        let p = ent.path();
-        if p.is_dir() {
-            walk_gguf(&p, depth - 1, out);
-        } else if p
-            .extension()
-            .map(|x| x.eq_ignore_ascii_case("gguf"))
-            .unwrap_or(false)
-        {
-            out.push(p);
-            if out.len() >= 30 {
-                return;
-            }
-        }
-    }
-}
-
-fn find_ggufs(root: &Path) -> Vec<PathBuf> {
-    let mut out: Vec<PathBuf> = Vec::new();
-    if let Some(m) = crate::legacy::env_var("MODEL") {
-        let pb = PathBuf::from(m.trim());
-        if pb.is_file() {
-            out.push(pb);
-        }
-    }
-    let mut roots: Vec<PathBuf> = Vec::new();
-    if let Some(d) = crate::legacy::env_var("MODELS_DIR") {
-        if !d.trim().is_empty() {
-            roots.push(PathBuf::from(d.trim()));
-        }
-    }
-    roots.push(PathBuf::from(r"D:\AI\models\llm"));
-    roots.push(root.join("models"));
-    for r in roots {
-        if r.is_dir() {
-            walk_gguf(&r, 3, &mut out);
-        }
-    }
-    out.truncate(30);
-    out
+fn find_ggufs(root: &Path, explicit_model: Option<&str>, saved: &[String]) -> Vec<PathBuf> {
+    crate::local_model::discover_models(root, explicit_model, saved)
 }
 
 fn model_alias(path: &Path) -> String {
-    path.parent()
-        .and_then(|p| p.file_name())
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_else(|| "local".to_string())
+    crate::local_model::model_display_name(path)
 }
 
-/// 本机模型体检：找 llama-server、扫 .gguf、看端口是否已经在跑。
-pub fn agent_local(root: &Path, _args: &HashMap<String, String>) -> Result<Json, ToolError> {
+fn route_port(route: &Route) -> Result<u16, ToolError> {
+    let base = route.base_url.trim().trim_end_matches('/');
+    let authority = base
+        .split("://")
+        .nth(1)
+        .and_then(|rest| rest.split('/').next())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| err("route_port_unknown", "本地路由 base_url 缺少主机与端口"))?;
+    let host_port = authority.rsplit_once('@').map(|(_, hp)| hp).unwrap_or(authority);
+    let port_text = if let Some(rest) = host_port.strip_prefix('[') {
+        rest.split_once(']')
+            .and_then(|(_, after)| after.strip_prefix(':'))
+            .map(|s| s.to_string())
+    } else {
+        host_port.rsplit_once(':').map(|(_, p)| p.to_string())
+    };
+    let raw = port_text.ok_or_else(|| err("route_port_unknown", "本地路由 base_url 未包含显式端口"))?;
+    let value = raw
+        .trim()
+        .parse::<u32>()
+        .map_err(|_| err("invalid_argument", format!("本地路由端口无效: {raw:?}")))?;
+    if value == 0 || value > 65535 {
+        return Err(err("invalid_argument", format!("本地路由端口必须是 1–65535，收到 {value}")));
+    }
+    Ok(value as u16)
+}
+
+fn current_local_route(root: &Path) -> Result<Option<Route>, ToolError> {
+    Ok(route_candidates(root)?.into_iter().find(|r| r.is_local()))
+}
+
+fn local_port(root: &Path) -> Result<u16, ToolError> {
+    match current_local_route(root)? {
+        Some(route) => route_port(&route),
+        None => Ok(8090),
+    }
+}
+
+/// 本机模型体检：发现 llama、扫描 GGUF，并按当前本地路由/运行记录报告状态。
+pub fn agent_local(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
     let cfg = load_config(root);
+    let (saved_llama, saved_models, saved_device) = saved_local_settings()?;
+    let explicit_llama = args.get("llama_path").or_else(|| args.get("llama")).map(String::as_str);
+    let llama = find_llama(explicit_llama, root, &saved_llama);
     let mut out = Json::obj();
-    let llama = find_llama();
     let mut lo = Json::obj();
     lo.set("found", Json::Bool(llama.is_some()));
-    lo.set(
-        "path",
-        Json::Str(
-            llama
-                .as_ref()
-                .map(|p| p.display().to_string())
-                .unwrap_or_default(),
-        ),
-    );
+    lo.set("path", Json::Str(llama.as_ref().map(|p| p.display().to_string()).unwrap_or_default()));
     out.set("llama", lo);
+    out.set("llama_path", Json::Str(llama.as_ref().map(|p| p.display().to_string()).unwrap_or_default()));
 
-    let models: Vec<Json> = find_ggufs(root)
+    let explicit_model = args.get("model_path").or_else(|| args.get("model")).map(String::as_str);
+    let models: Vec<Json> = find_ggufs(root, explicit_model, &saved_models)
         .into_iter()
         .map(|p| {
             let mut o = Json::obj();
             o.set("path", Json::Str(p.display().to_string()));
             o.set("name", Json::Str(model_alias(&p)));
-            o.set(
-                "file",
-                Json::Str(
-                    p.file_name()
-                        .map(|s| s.to_string_lossy().to_string())
-                        .unwrap_or_default(),
-                ),
-            );
-            let gb = fs::metadata(&p).map(|m| m.len() as f64 / 1073741824.0).unwrap_or(0.0);
+            o.set("display_name", Json::Str(model_alias(&p)));
+            o.set("group", Json::Str(crate::local_model::model_group(&p)));
+            o.set("parent", Json::Str(crate::local_model::model_group(&p)));
+            o.set("file", Json::Str(p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()));
+            let bytes = fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+            let gb = bytes as f64 / 1073741824.0;
             o.set("gb", Json::Num((gb * 100.0).round() / 100.0));
+            o.set("bytes", Json::Num(bytes as f64));
             o
         })
         .collect();
+    let model_size_mib = models.first().and_then(|m| m.get("bytes")).and_then(|x| x.as_f64())
+        .map(|b| (b / 1048576.0) as u64).unwrap_or(0);
     out.set("count", Json::Num(models.len() as f64));
     out.set("models", Json::Arr(models));
 
-    let running = port_open(8090);
+    let route = current_local_route(root)?;
+    let default_port = match route.as_ref() {
+        Some(r) => Some(route_port(r)?),
+        None => Some(8090),
+    };
+    let port = parse_port(args, default_port)?;
+    let runtime = crate::local_model::LocalRuntime::from_environment();
+    let expected_model = route.as_ref().map(|r| if r.model_path.is_empty() { r.model.as_str() } else { r.model_path.as_str() }).unwrap_or("");
+    let status = crate::local_model::status_json(&runtime, port, expected_model);
+    let running = status.get("running").and_then(|x| x.as_bool()).unwrap_or(false);
     let mut ro = Json::obj();
-    ro.set("port", Json::Num(8090.0));
+    ro.set("port", Json::Num(port as f64));
     ro.set("ok", Json::Bool(running));
+    ro.set("port_open", Json::Bool(status.get("port_open").and_then(|x| x.as_bool()).unwrap_or(false)));
+    for key in ["healthy", "compatible", "managed", "can_stop", "external", "pid", "stale", "log_path", "model_match"] {
+        if let Some(v) = status.get(key) { ro.set(key, v.clone()); }
+    }
     out.set("running", ro);
-    out.set("base_url", Json::Str(cfg_str(&cfg, "base_url").to_string()));
-    out.set("model", Json::Str(cfg_str(&cfg, "model").to_string()));
+    out.set("status", status);
+    out.set("port", Json::Num(port as f64));
+    out.set("base_url", Json::Str(route.as_ref().map(|r| r.base_url.clone()).unwrap_or_else(|| cfg_str(&cfg, "base_url").to_string())));
+    out.set("model", Json::Str(route.as_ref().map(|r| r.model.clone()).unwrap_or_else(|| cfg_str(&cfg, "model").to_string())));
+    out.set("log_path", Json::Str(runtime.log_path(port).display().to_string()));
+
+    let mut devices = Vec::new();
+    let mut warning = String::new();
+    let mut backend = "unknown".to_string();
+    if args.get("probe_devices").map(|s| s == "1" || s == "true").unwrap_or(false) {
+        if let Some(path) = &llama {
+            let log = runtime.device_log_path();
+            match crate::local_model::probe_devices(path, &log) {
+                Ok((mut found, device_warning)) => {
+                    let recommended = crate::local_model::recommend_device(&found, &saved_device, model_size_mib);
+                    for d in &mut found { d.recommended = d.id == recommended; }
+                    devices = found.iter().map(|d| {
+                        let mut o = Json::obj();
+                        o.set("id", Json::Str(d.id.clone()));
+                        o.set("name", Json::Str(d.name.clone()));
+                        o.set("total_mib", Json::Num(d.total_mib as f64));
+                        o.set("free_mib", Json::Num(d.free_mib as f64));
+                        o.set("recommended", Json::Bool(d.recommended));
+                        o
+                    }).collect();
+                    backend = if found.iter().any(|d| d.id.starts_with("Vulkan")) { "vulkan".into() }
+                        else if found.iter().any(|d| d.id.starts_with("CUDA")) { "cuda".into() }
+                        else if found.iter().any(|d| d.id.starts_with("ROCm")) { "rocm".into() } else { "cpu".into() };
+                    warning = device_warning;
+                    out.set("recommended_device", Json::Str(recommended));
+                    out.set("device_log_path", Json::Str(log.display().to_string()));
+                }
+                Err(e) => {
+                    warning = e.message;
+                    out.set("device_error", Json::Str(e.code.into()));
+                    out.set("device_log_path", Json::Str(log.display().to_string()));
+                }
+            }
+            out.set("device_log_path", Json::Str(log.display().to_string()));
+        } else {
+            warning = "未找到 llama-server，无法枚举 GPU".into();
+        }
+    }
+    out.set("backend", Json::Str(backend));
+    out.set("devices", Json::Arr(devices));
+    out.set("warning", Json::Str(warning));
+    out.set("saved_llama_paths", Json::Arr(saved_llama.into_iter().map(Json::Str).collect()));
+
+    let instances: Vec<Json> = crate::local_model::list_records(&runtime).into_iter().map(|r| {
+        let p = r.port;
+        crate::local_model::status_json(&runtime, p, &r.model_path)
+    }).collect();
+    out.set("instances", Json::Arr(instances));
     Ok(out)
 }
 
-/// 一键启用本地模型：起 llama-server（无窗口），等端口通，把地址写进配置。
+fn parse_port(args: &HashMap<String, String>, default: Option<u16>) -> Result<u16, ToolError> {
+    let Some(raw) = args.get("port").map(|s| s.trim()) else {
+        return default.ok_or_else(|| err("invalid_argument", "缺少有效端口"));
+    };
+    if raw.is_empty() || !raw.chars().all(|c| c.is_ascii_digit()) {
+        return Err(err("invalid_argument", format!("port 必须是 1–65535 的整数，收到 {raw:?}")));
+    }
+    let value = raw.parse::<u32>().unwrap_or(u32::MAX);
+    if value == 0 || value > 65535 {
+        return Err(err("invalid_argument", format!("port 必须是 1–65535 的整数，收到 {raw:?}")));
+    }
+    Ok(value as u16)
+}
+
+fn parse_u32_arg(args: &HashMap<String, String>, keys: &[&str], default: u32) -> Result<u32, ToolError> {
+    for key in keys {
+        if let Some(value) = args.get(*key).map(|s| s.trim()).filter(|s| !s.is_empty()) {
+            return value.parse::<u32>().map_err(|_| err("invalid_argument", format!("{key} 必须是非负整数")));
+        }
+    }
+    Ok(default)
+}
+
+/// 启动/接入本地模型；只有健康且模型匹配的 llama.cpp/OpenAI 兼容服务才会写入配置。
 pub fn agent_local_start(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
-    let llama = args
-        .get("llama")
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(PathBuf::from)
-        .or_else(find_llama)
-        .ok_or_else(|| err("not_found", "没找到 llama-server.exe：装好 llama.cpp，或在设置里手填路径"))?;
-    if !llama.is_file() {
-        return Err(err("path", format!("llama-server 不存在: {}", llama.display())));
-    }
-    let model = args
-        .get("model")
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(PathBuf::from)
-        .ok_or_else(|| err("args", "还没选模型文件（.gguf）"))?;
+    let port = parse_port(args, Some(local_port(root)?))?;
+    let runtime = crate::local_model::LocalRuntime::from_environment();
+    let log_path = runtime.log_path(port);
+    let llama_arg = args.get("llama_path").or_else(|| args.get("llama")).map(String::as_str);
+    let (saved_llama, _, saved_device) = saved_local_settings()?;
+    let llama = find_llama(llama_arg, root, &saved_llama).ok_or_else(|| {
+        crate::local_model::local_error(
+            "llama_not_found",
+            "没找到 llama-server：设置 llama_path、YUHENG_LLAMA 或加入 PATH；不会扫描整盘",
+            &log_path,
+            "安装 llama.cpp 后在参数中填写 llama_path，或设置 YUHENG_LLAMA / 加入 PATH。",
+        )
+    })?;
+    let route_model = match args.get("route_id").map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        Some(raw) => {
+            let id = raw.parse::<i64>().map_err(|_| err("invalid_argument", "route_id 必须是整数"))?;
+            store::route_by_id(id).map_err(|e| err("db", crate::db::public_storage_error(&e)))?
+                .filter(|r| !r.model_path.is_empty()).map(|r| PathBuf::from(r.model_path))
+        }
+        None => None,
+    };
+    let model = args.get("model_path").or_else(|| args.get("model"))
+        .map(|s| s.trim()).filter(|s| !s.is_empty()).map(PathBuf::from)
+        .or(route_model)
+        .ok_or_else(|| {
+            crate::local_model::local_error(
+                "model_not_found",
+                "还没选模型文件（.gguf）",
+                &log_path,
+                "选择 .gguf 模型文件，或先为本地路由保存 model_path。",
+            )
+        })?;
     if !model.is_file() {
-        return Err(err("path", format!("模型文件不存在: {}", model.display())));
+        return Err(crate::local_model::local_error(
+            "model_not_found",
+            format!("模型文件不存在: {}", model.display()),
+            &log_path,
+            "检查 GGUF 路径是否存在、文件名是否拼写正确以及磁盘是否可读。",
+        ));
     }
-    let port: u16 = args
-        .get("port")
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(8090);
+    let requested_device = args.get("device").or_else(|| args.get("gpu_device")).map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty()).unwrap_or(saved_device);
+    let model_size_mib = model.metadata().map(|m| (m.len() / 1048576) as u64).unwrap_or(0);
+    let device = if requested_device.is_empty() {
+        let log = crate::local_model::LocalRuntime::from_environment().device_log_path();
+        match crate::local_model::probe_devices(&llama, &log) {
+            Ok((devices, _)) => crate::local_model::recommend_device(&devices, "", model_size_mib),
+            Err(_) => "cpu".into(),
+        }
+    } else {
+        requested_device
+    };
+    let context_window = parse_u32_arg(args, &["context_window", "context"], 8192)?;
+    let gpu_layers = parse_u32_arg(args, &["gpu_layers", "ngl"], if device.eq_ignore_ascii_case("cpu") { 0 } else { 99 })? as i32;
+    let flash_attention = args.get("flash_attention").or_else(|| args.get("fa"))
+        .map(|s| !matches!(s.to_ascii_lowercase().as_str(), "0" | "false" | "off")).unwrap_or(true);
+    let opts = crate::local_model::LocalStartOptions {
+        llama_path: llama.display().to_string(),
+        model_path: model.display().to_string(),
+        port,
+        device: device.clone(),
+        gpu_layers,
+        context_window,
+        flash_attention,
+    };
+    let outcome = crate::local_model::start_service(&runtime, opts.clone())?;
     let alias = model_alias(&model);
-    let reused = port_open(port);
-
-    if !reused {
-        let mut cmd = Command::new(&llama);
-        cmd.arg("-m")
-            .arg(&model)
-            .arg("-ngl")
-            .arg("0")
-            .arg("-c")
-            .arg("8192")
-            .arg("--host")
-            .arg("127.0.0.1")
-            .arg("--port")
-            .arg(port.to_string())
-            .arg("--jinja")
-            .arg("--alias")
-            .arg(&alias)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-        }
-        cmd.spawn()
-            .map_err(|e| err("process", format!("启动 llama-server 失败: {}", e)))?;
-
-        let mut waited = 0u64;
-        while waited < 180_000 && !port_open(port) {
-            std::thread::sleep(Duration::from_millis(900));
-            waited += 900;
-        }
-        if !port_open(port) {
-            return Err(err(
-                "timeout",
-                "llama-server 180 秒内没起来（模型太大、显存/内存不足，或路径含特殊字符）",
-            ));
-        }
-    }
+    let base = format!("http://127.0.0.1:{port}/v1");
 
     let mut cfg = load_config(root);
-    cfg.set("base_url", Json::Str(format!("http://127.0.0.1:{}/v1", port)));
+    cfg.set("base_url", Json::Str(base.clone()));
     cfg.set("model", Json::Str(alias.clone()));
     let path = write_config(root, &cfg.to_pretty())?;
-    // 本地模型也进路由表，排最前（优先级 1）；已有同地址就更新
-    let _ = sync_default_route(
-        &format!("http://127.0.0.1:{}/v1", port),
-        "",
-        &alias,
-    );
+    let routes = store::list_routes(false).map_err(|e| err("db", crate::db::public_storage_error(&e)))?;
+    let existing = routes.iter().find(|r| r.base_url.trim_end_matches('/') == base.trim_end_matches('/'))
+        .or_else(|| routes.iter().find(|r| r.label == "默认" && r.is_local()));
+    let route = match existing {
+        Some(r) => store::update_route_ex(r.id, store::RouteUpdate {
+            label: Some(if r.label == "默认" { "默认".into() } else { r.label.clone() }),
+            base_url: Some(base.clone()),
+            model: Some(alias.clone()),
+            priority: Some(1),
+            enabled: Some(true),
+            provider: Some("llama.cpp".into()),
+            context_window: Some(context_window as i64),
+            llama_path: Some(llama.display().to_string()),
+            model_path: Some(model.display().to_string()),
+            gpu_device: Some(device.clone()),
+            ..store::RouteUpdate::default()
+        }),
+        None => store::add_route_ex(store::NewRoute {
+            label: "本地".into(),
+            base_url: base.clone(),
+            model: alias.clone(),
+            priority: Some(1),
+            provider: Some("llama.cpp".into()),
+            context_window: Some(context_window as i64),
+            llama_path: Some(llama.display().to_string()),
+            model_path: Some(model.display().to_string()),
+            gpu_device: Some(device.clone()),
+            ..store::NewRoute::default()
+        }),
+    }.map_err(|e| err("db", crate::db::public_storage_error(&e)))?;
 
     let mut out = Json::obj();
     out.set("ok", Json::Bool(true));
-    out.set("reused", Json::Bool(reused));
+    out.set("reused", Json::Bool(outcome.reused));
     out.set("port", Json::Num(port as f64));
-    out.set("base_url", Json::Str(format!("http://127.0.0.1:{}/v1", port)));
+    out.set("base_url", Json::Str(base));
     out.set("model", Json::Str(alias));
+    out.set("route_id", Json::Num(route.id as f64));
+    out.set("device", Json::Str(device));
+    out.set("gpu_layers", Json::Num(gpu_layers as f64));
+    out.set("context_window", Json::Num(context_window as f64));
+    out.set("flash_attention", Json::Bool(flash_attention));
+    out.set("flash_retry", Json::Bool(outcome.flash_retry));
+    out.set("log_path", Json::Str(outcome.log_path.display().to_string()));
     out.set("config", Json::Str(path.display().to_string()));
+    if let Some(record) = outcome.record {
+        out.set("pid", Json::Num(record.pid as f64));
+        out.set("managed", Json::Bool(record.yuheng_started));
+    }
+    if !outcome.warning.is_empty() { out.set("warning", Json::Str(outcome.warning)); }
+    Ok(out)
+}
+
+pub fn agent_local_stop(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
+    let port = parse_port(args, Some(local_port(root)?))?;
+    let runtime = crate::local_model::LocalRuntime::from_environment();
+    crate::local_model::stop_record(&runtime, port)
+}
+
+pub fn agent_local_status(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
+    let route = match args.get("route_id").map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        Some(raw) => {
+            let id = raw.parse::<i64>().map_err(|_| err("invalid_argument", "route_id 必须是整数"))?;
+            store::route_by_id(id).map_err(|e| err("db", crate::db::public_storage_error(&e)))?
+        }
+        None => current_local_route(root)?,
+    };
+    let default_port = match route.as_ref() {
+        Some(r) => Some(route_port(r)?),
+        None => Some(8090),
+    };
+    let port = parse_port(args, default_port)?;
+    let runtime = crate::local_model::LocalRuntime::from_environment();
+    let expected = route.as_ref().map(|r| if r.model_path.is_empty() { r.model.as_str() } else { r.model_path.as_str() }).unwrap_or("");
+    let mut status = crate::local_model::status_json(&runtime, port, expected);
+    if let Some(route) = route {
+        status.set("route_id", Json::Num(route.id as f64));
+        status.set("base_url", Json::Str(route.base_url));
+        status.set("model", Json::Str(route.model));
+    }
+    Ok(status)
+}
+
+pub fn agent_local_log(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
+    let port = parse_port(args, Some(local_port(root)?))?;
+    let runtime = crate::local_model::LocalRuntime::from_environment();
+    let path = if args.get("device").map(|s| s == "1" || s == "true").unwrap_or(false) {
+        runtime.device_log_path()
+    } else {
+        runtime.log_path(port)
+    };
+    let lines = args.get("lines").and_then(|s| s.parse().ok()).unwrap_or(40).min(400);
+    let tail = crate::local_model::read_log_tail(&path, lines);
+    let mut out = Json::obj();
+    out.set("port", Json::Num(port as f64));
+    out.set("log_path", Json::Str(path.display().to_string()));
+    out.set("log_tail", Json::Str(tail));
+    out.set("lines", Json::Num(lines as f64));
     Ok(out)
 }
 
@@ -390,9 +557,144 @@ fn sync_default_route(base: &str, key: &str, model: &str) -> Result<(), String> 
     Ok(())
 }
 
+pub(crate) struct RouteStatusOverview {
+    configured: bool,
+    usable: Option<bool>,
+    usable_known: bool,
+    selected: Option<(i64, String, String)>,
+    fallback: Option<FallbackSelection>,
+    routes: Vec<Json>,
+}
+
+impl RouteStatusOverview {
+    pub fn apply(&self, out: &mut Json, legacy_configured: Option<bool>) {
+        let configured = if self.routes.is_empty() {
+            legacy_configured.unwrap_or(false)
+        } else {
+            self.configured
+        };
+        out.set("configured", Json::Bool(configured));
+        out.set("usable", self.usable.map(Json::Bool).unwrap_or(Json::Null));
+        out.set("usable_known", Json::Bool(self.usable_known));
+        out.set("reachable", self.usable.map(Json::Bool).unwrap_or(Json::Null));
+        out.set("reachable_known", Json::Bool(self.usable_known));
+        if let Some((id, model, label)) = &self.selected {
+            out.set("selected_route_id", Json::Num(*id as f64));
+            out.set("selected_model", Json::Str(model.clone()));
+            out.set("selected_label", Json::Str(label.clone()));
+        } else {
+            out.set("selected_route_id", Json::Null);
+            out.set("selected_model", Json::Str(String::new()));
+        }
+        out.set("active_fallback", Json::Bool(self.fallback.is_some()));
+        if let Some(fallback) = &self.fallback {
+            for (key, value) in fallback.to_json().as_obj().into_iter().flatten() {
+                out.set(key, value.clone());
+            }
+        }
+        out.set("routes", Json::Arr(self.routes.clone()));
+    }
+}
+
+/// 两个路由读接口的唯一汇总口径：本次本地探测优先于历史状态；
+/// 云端没有实时探测时才使用 last_status。混合“已知失败 + 未检测云端”不能判定全挂。
+pub(crate) fn route_status_overview(routes: &[Route]) -> RouteStatusOverview {
+    struct Eval {
+        reachable: Option<bool>,
+        known: bool,
+        failed: bool,
+    }
+    let mut evals: HashMap<i64, Eval> = HashMap::new();
+    let mut routes_json = Vec::new();
+    for r in routes {
+        let mut j = r.to_json(true);
+        if r.is_local() {
+            match route_port(r) {
+                Ok(port) => {
+                    let expected = if r.model_path.is_empty() { r.model.as_str() } else { r.model_path.as_str() };
+                    let live = crate::local_model::inspect_service(port, expected);
+                    // 目标路由必须健康、兼容且模型匹配；仅有端口或 OpenAI 响应不算目标可用。
+                    let ok = live.healthy && live.compatible() && live.model_match == Some(true);
+                    evals.insert(r.id, Eval { reachable: Some(ok), known: true, failed: !ok });
+                    j.set("reachable", Json::Bool(ok));
+                    j.set("reachable_known", Json::Bool(true));
+                    j.set("reachability_source", Json::Str("live".into()));
+                    j.set("live_reachable", Json::Bool(ok));
+                    j.set("live_checked", Json::Bool(true));
+                    j.set("model_match", live.model_match.map(Json::Bool).unwrap_or(Json::Null));
+                    j.set("match_basis", Json::Str(live.match_basis));
+                    if let Some(path) = live.model_path {
+                        j.set("actual_model_path", Json::Str(path));
+                    }
+                    j.set("live_log_path", Json::Str(crate::local_model::LocalRuntime::from_environment().log_path(port).display().to_string()));
+                }
+                Err(e) => {
+                    // 路由端口配置本身非法：不得探测 8090，按配置错误处理。
+                    evals.insert(r.id, Eval { reachable: Some(false), known: true, failed: true });
+                    j.set("reachable", Json::Bool(false));
+                    j.set("reachable_known", Json::Bool(true));
+                    j.set("reachability_source", Json::Str("config_invalid".into()));
+                    j.set("live_reachable", Json::Bool(false));
+                    j.set("live_checked", Json::Bool(false));
+                    j.set("port_error", Json::Str(e.code.to_string()));
+                    j.set("port_error_message", Json::Str(e.message));
+                }
+            }
+        } else {
+            let known = r.last_status == "ok" || r.last_status == "fail";
+            let reachable = if known { Some(r.last_status == "ok") } else { None };
+            evals.insert(r.id, Eval { reachable, known, failed: reachable == Some(false) });
+            j.set("reachable", reachable.map(Json::Bool).unwrap_or(Json::Null));
+            j.set("reachable_known", Json::Bool(known));
+            j.set("reachability_source", Json::Str(if known { "last_status" } else { "unverified" }.into()));
+            j.set("live_reachable", Json::Null);
+            j.set("live_checked", Json::Bool(false));
+        }
+        routes_json.push(j);
+    }
+
+    let enabled: Vec<&Route> = routes.iter().filter(|r| r.enabled).collect();
+    let any_ok = enabled.iter().any(|r| evals.get(&r.id).and_then(|e| e.reachable) == Some(true));
+    let all_known = enabled.iter().all(|r| evals.get(&r.id).map(|e| e.known).unwrap_or(false));
+    let (usable, usable_known) = if any_ok {
+        (Some(true), true)
+    } else if enabled.is_empty() || all_known {
+        (Some(false), true)
+    } else {
+        // 至少还有一条未检测云端，不能凭已知失败断言没有可用模型。
+        (None, false)
+    };
+    let selected_route = enabled.iter().copied().find(|r| evals.get(&r.id).and_then(|e| e.reachable) == Some(true))
+        .or_else(|| enabled.iter().copied().find(|r| evals.get(&r.id).map(|e| !e.failed).unwrap_or(true)));
+    let selected = selected_route.map(|r| (r.id, r.model.clone(), r.label.clone()));
+    let first = enabled.first().copied();
+    let fallback = match (first, selected_route, usable) {
+        (Some(first), Some(selected), Some(true)) if first.id != selected.id && evals.get(&first.id).map(|e| e.failed).unwrap_or(false) => {
+            Some(FallbackSelection {
+                from_id: first.id,
+                from_label: first.label.clone(),
+                to_id: selected.id,
+                to_label: selected.label.clone(),
+                step: 0,
+                at: now_ts(),
+            })
+        }
+        _ => None,
+    };
+    RouteStatusOverview {
+        configured: !enabled.is_empty(),
+        usable: if enabled.is_empty() { Some(false) } else { usable },
+        usable_known: if enabled.is_empty() { true } else { usable_known },
+        selected,
+        fallback,
+        routes: routes_json,
+    }
+}
+
 pub fn agent_config(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
     let action = args.get("action").map(|s| s.as_str()).unwrap_or("get");
     let mut saved: Option<PathBuf> = None;
+    let mut storage_warnings: Vec<String> = Vec::new();
     if action == "set" {
         let mut cfg = load_config(root);
         for key in [
@@ -422,14 +724,21 @@ pub fn agent_config(root: &Path, args: &HashMap<String, String>) -> Result<Json,
         if !base.is_empty() {
             let key = cfg_str(&cfg, "api_key").trim().to_string();
             let model = cfg_str(&cfg, "model").trim().to_string();
-            let _ = sync_default_route(&base, &key, &model);
+            if let Err(error) = sync_default_route(&base, &key, &model) {
+                storage_warnings.push(crate::db::public_storage_error(&error));
+            }
         }
     } else if action == "clear" {
         saved = Some(write_config(root, "{}\n")?);
-        if let Ok(routes) = store::list_routes(false) {
-            for r in routes {
-                let _ = store::delete_route(r.id);
+        match store::list_routes(false) {
+            Ok(routes) => {
+                for r in routes {
+                    if let Err(error) = store::delete_route(r.id) {
+                        storage_warnings.push(crate::db::public_storage_error(&error));
+                    }
+                }
             }
+            Err(error) => storage_warnings.push(crate::db::public_storage_error(&error)),
         }
     }
 
@@ -444,7 +753,8 @@ pub fn agent_config(root: &Path, args: &HashMap<String, String>) -> Result<Json,
     let base = cfg_str(&cfg, "base_url").to_string();
     let key = cfg_str(&cfg, "api_key").to_string();
     let local = is_local_base(&base);
-    out.set("configured", Json::Bool(!base.is_empty() && (!key.is_empty() || local)));
+    let legacy_configured = !base.is_empty() && (!key.is_empty() || local);
+    out.set("configured", Json::Bool(legacy_configured));
     out.set("local", Json::Bool(local));
     out.set("base_url", Json::Str(base));
     out.set("model", Json::Str(cfg_str(&cfg, "model").to_string()));
@@ -472,21 +782,33 @@ pub fn agent_config(root: &Path, args: &HashMap<String, String>) -> Result<Json,
         "embedding_base_url",
         Json::Str(cfg_str(&cfg, "embedding_base_url").to_string()),
     );
-    // 路由视图：界面上「模型路由」列表直接读这里，不需要再请求一次
-    let routes = store::list_routes(false).unwrap_or_default();
-    let configured_by_route = routes.iter().any(|r| r.enabled);
-    if configured_by_route {
-        out.set("configured", Json::Bool(true));
-    }
-    let routes_json: Vec<Json> = routes.iter().map(|r| r.to_json(true)).collect();
-    out.set("routes", Json::Arr(routes_json));
+    // 路由视图：查询失败必须返回错误，不能把存储故障显示成“没有模型”。
+    // 数据库为空时与 /models/routes 一样把旧 agent.json 合成为 legacy 路由（不写库）。
+    let routes = routes_for_views(root)?;
+    let overview = route_status_overview(&routes);
+    overview.apply(&mut out, None);
     out.set("route_count", Json::Num(routes.len() as f64));
+    out.set("routes_known", Json::Bool(true));
+    out.set("degraded", Json::Bool(!storage_warnings.is_empty()));
+    if let Some(error) = storage_warnings.first() {
+        out.set("storage_error", Json::Str(error.clone()));
+    }
     match store::active_project() {
         Ok(Some(p)) => {
+            let root_exists = p.root_path().is_dir();
             out.set("project", Json::Str(p.slug));
             out.set("project_root", Json::Str(p.root));
+            out.set("root_exists", Json::Bool(root_exists));
+            out.set("root_missing", Json::Bool(!root_exists));
         }
-        _ => {}
+        Ok(None) => {}
+        Err(error) => {
+            out.set("degraded", Json::Bool(true));
+            out.set(
+                "storage_error",
+                Json::Str(crate::db::public_storage_error(&error)),
+            );
+        }
     }
     Ok(out)
 }
@@ -609,7 +931,10 @@ fn collect_model_ids(v: &Json) -> Vec<String> {
 /// 模型列表：OpenAI `/models`、`/v1/models`、Ollama `/api/tags` 依次试。
 pub fn agent_models(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
     let cfg = load_config(root);
-    let first_route = store::list_routes(true).unwrap_or_default().into_iter().next();
+    let first_route = store::list_routes(true)
+        .map_err(|e| err("db", crate::db::public_storage_error(&e)))?
+        .into_iter()
+        .next();
     let base = args
         .get("base_url")
         .map(|s| s.trim().to_string())
@@ -710,10 +1035,22 @@ fn request_body(cfg: &Json, messages: &[Json], tools: Option<&Json>, stream: boo
         body.set("tools", t.clone());
         body.set("tool_choice", Json::Str("auto".into()));
     }
-    body.set(
-        "max_tokens",
-        Json::Num(cfg.get("max_tokens").and_then(|x| x.as_f64()).unwrap_or(512.0)),
-    );
+    let numeric_or_string = |key: &str| -> f64 {
+        cfg.get(key).and_then(|x| x.as_f64())
+            .or_else(|| cfg_str(cfg, key).trim().parse::<f64>().ok())
+            .unwrap_or(0.0)
+    };
+    let route_output = numeric_or_string("max_output_tokens");
+    let explicit_output = numeric_or_string("max_tokens");
+    // WP2 只迁移并传递预算；完整上下文压缩由 WP4 实现。
+    let max_output = if route_output > 0.0 {
+        route_output
+    } else if explicit_output > 0.0 {
+        explicit_output
+    } else {
+        2048.0
+    };
+    body.set("max_tokens", Json::Num(max_output));
     if stream {
         body.set("stream", Json::Bool(true));
         // 让 OpenAI 兼容服务在最后一帧回 usage；不支持的服务只是忽略这个字段
@@ -745,9 +1082,9 @@ fn legacy_route(root: &Path) -> Option<Route> {
         return None;
     }
     Some(Route {
-        id: -1,
+        id: 0,
         label: "旧配置".to_string(),
-        base_url: base,
+        base_url: base.clone(),
         api_key: cfg_str(&cfg, "api_key").to_string(),
         model: cfg_str(&cfg, "model").to_string(),
         priority: 0,
@@ -757,13 +1094,35 @@ fn legacy_route(root: &Path) -> Option<Route> {
         last_error: String::new(),
         last_ok_at: 0.0,
         fail_count: 0,
+        provider: if is_local_base(&base) { "llama.cpp" } else { "openai-compatible" }.to_string(),
+        context_window: 0,
+        max_output_tokens: 0,
+        context_auto: true,
+        llama_path: String::new(),
+        model_path: String::new(),
+        gpu_device: String::new(),
+        legacy: true,
     })
 }
 
-/// 按优先级取候选路由；库里为空时把旧配置迁进来（迁移失败就只在内存里用）。
-pub fn route_candidates(root: &Path) -> Vec<Route> {
-    let mut list = store::list_routes(true).unwrap_or_default();
+/// 两个读接口统一的路由列表：数据库为空时把旧 agent.json 合成一条仅内存的
+/// legacy 路由（id=0），不写库、不泄漏明文 Key，保证 `/agent/config` 与 `/models/routes` 同口径。
+pub(crate) fn routes_for_views(root: &Path) -> Result<Vec<Route>, ToolError> {
+    let mut list = store::list_routes(false)
+        .map_err(|e| err("db", crate::db::public_storage_error(&e)))?;
     if list.is_empty() {
+        if let Some(r) = legacy_route(root) {
+            list.push(r);
+        }
+    }
+    Ok(list)
+}
+
+/// 按优先级取候选路由；库里为空时把旧配置迁进来（迁移失败就只在内存里用）。
+pub fn route_candidates(root: &Path) -> Result<Vec<Route>, ToolError> {
+    let mut list = store::list_routes(true)
+        .map_err(|e| err("db", crate::db::public_storage_error(&e)))?;
+    if list.is_empty() && store::list_routes(false)?.is_empty() {
         if let Some(r) = legacy_route(root) {
             match store::add_route(&r.label, &r.base_url, &r.api_key, &r.model, Some(10), Some(120)) {
                 Ok(saved) => list.push(saved),
@@ -771,15 +1130,27 @@ pub fn route_candidates(root: &Path) -> Vec<Route> {
             }
         }
     }
-    list
+    Ok(list)
+}
+
+fn apply_route_budget(cfg: &mut Json, r: &Route) {
+    cfg.set("provider", Json::Str(r.provider.clone()));
+    cfg.set("context_window", Json::Num(r.context_window as f64));
+    cfg.set("max_output_tokens", Json::Num(r.max_output_tokens as f64));
+    cfg.set("context_auto", Json::Bool(r.context_auto));
 }
 
 /// 把一条路由套进基础配置：温度 / max_tokens / RAG 等设置仍由 config 提供。
 fn route_to_cfg(base: &Json, r: &Route) -> Json {
     let mut cfg = base.clone();
+    apply_route_budget(&mut cfg, r);
     cfg.set("base_url", Json::Str(r.base_url.clone()));
     cfg.set("api_key", Json::Str(r.api_key.clone()));
     cfg.set("model", Json::Str(r.model.clone()));
+    cfg.set("provider", Json::Str(r.provider.clone()));
+    cfg.set("context_window", Json::Num(r.context_window as f64));
+    cfg.set("max_output_tokens", Json::Num(r.max_output_tokens as f64));
+    cfg.set("context_auto", Json::Bool(r.context_auto));
     cfg.set("timeout_s", Json::Num(r.timeout_s.max(5) as f64));
     cfg
 }
@@ -792,6 +1163,137 @@ fn attempt_json(route: &Route, error: &str) -> Json {
     o.set("base_url", Json::Str(route.base_url.clone()));
     o.set("error", Json::Str(truncate(error, 300)));
     o
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FallbackSelection {
+    pub from_id: i64,
+    pub from_label: String,
+    pub to_id: i64,
+    pub to_label: String,
+    pub step: usize,
+    pub at: f64,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct RequestRouteTrace {
+    pub attempts: Vec<Json>,
+    pub first: Option<FallbackSelection>,
+    pub last: Option<FallbackSelection>,
+    pub count: usize,
+}
+
+impl RequestRouteTrace {
+    pub fn record(&mut self, _route_id: i64, fallback: Option<FallbackSelection>, step: usize) {
+        if let Some(mut fallback) = fallback {
+            fallback.step = step;
+            if fallback.at == 0.0 {
+                fallback.at = now_ts();
+            }
+            if self.first.is_none() {
+                self.first = Some(fallback.clone());
+            }
+            self.last = Some(fallback);
+            self.count += 1;
+        }
+    }
+
+    pub fn extend_attempts(&mut self, attempts: Vec<Json>) {
+        self.attempts.extend(attempts);
+    }
+
+    /// 合并另一个请求/worker 已应用在 JSON 上的累计轨迹，保留首次降级并累计次数。
+    pub fn merge_json(&mut self, v: &Json, step: usize) {
+        if let Some(arr) = v.get("route_attempts").and_then(|x| x.as_arr()) {
+            self.attempts.extend(arr.iter().cloned());
+        }
+        let count = v.get("fallback_count").and_then(|x| x.as_f64()).unwrap_or(0.0) as usize;
+        if count == 0 {
+            return;
+        }
+        let first = FallbackSelection {
+            from_id: v.get("fallback_from").and_then(|x| x.as_f64()).unwrap_or(0.0) as i64,
+            from_label: v.get("fallback_from_label").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+            to_id: v.get("fallback_to").and_then(|x| x.as_f64()).unwrap_or(0.0) as i64,
+            to_label: v.get("fallback_to_label").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+            step,
+            at: v.get("last_fallback_at").and_then(|x| x.as_f64()).unwrap_or(0.0),
+        };
+        if self.first.is_none() {
+            self.first = Some(first.clone());
+        }
+        let last = FallbackSelection {
+            from_id: v.get("last_fallback_from").and_then(|x| x.as_f64()).unwrap_or(first.from_id as f64) as i64,
+            from_label: v
+                .get("last_fallback_from_label")
+                .and_then(|x| x.as_str())
+                .unwrap_or(&first.from_label)
+                .to_string(),
+            to_id: v.get("last_fallback_to").and_then(|x| x.as_f64()).unwrap_or(first.to_id as f64) as i64,
+            to_label: v
+                .get("last_fallback_to_label")
+                .and_then(|x| x.as_str())
+                .unwrap_or(&first.to_label)
+                .to_string(),
+            step: v.get("last_fallback_step").and_then(|x| x.as_f64()).unwrap_or(step as f64) as usize,
+            at: v.get("last_fallback_at").and_then(|x| x.as_f64()).unwrap_or(first.at),
+        };
+        self.last = Some(last);
+        self.count += count;
+    }
+
+    pub fn active_fallback(&self) -> bool {
+        self.first.is_some()
+    }
+
+    pub fn apply_json(&self, out: &mut Json) {
+        out.set("active_fallback", Json::Bool(self.active_fallback()));
+        out.set("fallback_count", Json::Num(self.count as f64));
+        out.set("route_attempts", Json::Arr(self.attempts.clone()));
+        if let Some(first) = &self.first {
+            for (key, value) in first.to_json().as_obj().into_iter().flatten() {
+                out.set(key, value.clone());
+            }
+        }
+        if let Some(last) = &self.last {
+            out.set("last_fallback_from", Json::Num(last.from_id as f64));
+            out.set("last_fallback_from_label", Json::Str(last.from_label.clone()));
+            out.set("last_fallback_to", Json::Num(last.to_id as f64));
+            out.set("last_fallback_to_label", Json::Str(last.to_label.clone()));
+            out.set("last_fallback_step", Json::Num(last.step as f64));
+            out.set("last_fallback_at", Json::Num(last.at));
+        }
+    }
+}
+
+impl FallbackSelection {
+    fn to_json(&self) -> Json {
+        let mut o = Json::obj();
+        o.set("fallback_from", Json::Num(self.from_id as f64));
+        o.set("fallback_from_label", Json::Str(self.from_label.clone()));
+        o.set("fallback_to", Json::Num(self.to_id as f64));
+        o.set("fallback_to_label", Json::Str(self.to_label.clone()));
+        o
+    }
+}
+
+fn fallback_for(selected: &Route, attempts: &[Json]) -> Option<FallbackSelection> {
+    if attempts.is_empty() {
+        return None;
+    }
+    let from_id = attempts.first().and_then(|a| a.get("id")).and_then(|x| x.as_f64()).unwrap_or(0.0) as i64;
+    let from_label = attempts.first().and_then(|a| a.get("label")).and_then(|x| x.as_str()).unwrap_or("首选").to_string();
+    if from_id == selected.id {
+        return None;
+    }
+    Some(FallbackSelection {
+        from_id,
+        from_label,
+        to_id: selected.id,
+        to_label: selected.label.clone(),
+        step: 0,
+        at: now_ts(),
+    })
 }
 
 fn all_failed(attempts: &[Json]) -> ToolError {
@@ -816,8 +1318,8 @@ fn chat_with_fallback(
     base_cfg: &Json,
     messages: &[Json],
     tools: Option<&Json>,
-) -> Result<(Json, Route, Vec<Json>), ToolError> {
-    let routes = route_candidates(root);
+) -> Result<(Json, Route, Vec<Json>, Option<FallbackSelection>), ToolError> {
+    let routes = route_candidates(root)?;
     if routes.is_empty() {
         return Err(err(
             "config",
@@ -832,7 +1334,8 @@ fn chat_with_fallback(
                 if r.id > 0 {
                     let _ = store::mark_route(r.id, true, "");
                 }
-                return Ok((v, r.clone(), attempts));
+                let fallback = fallback_for(r, &attempts);
+                return Ok((v, r.clone(), attempts, fallback));
             }
             Err(e) => {
                 if e.code == "cancelled" {
@@ -934,14 +1437,15 @@ pub(crate) fn choose_team_routes(bound_route_id: i64, all: &[Route]) -> TeamRout
 }
 
 /// 从模型路由表读全部路由（含停用，按 priority 升序）；表空时兼容旧配置。
-pub(crate) fn plan_team_routes(root: &Path, bound_route_id: i64) -> TeamRoutePlan {
-    let mut all = store::list_routes(false).unwrap_or_default();
+pub(crate) fn plan_team_routes(root: &Path, bound_route_id: i64) -> Result<TeamRoutePlan, ToolError> {
+    let mut all = store::list_routes(false)
+        .map_err(|e| err("db", crate::db::public_storage_error(&e)))?;
     if all.is_empty() {
         if let Some(r) = legacy_route(root) {
             all.push(r);
         }
     }
-    choose_team_routes(bound_route_id, &all)
+    Ok(choose_team_routes(bound_route_id, &all))
 }
 
 /// 给成员用的工具 schema：只暴露白名单里的工具。
@@ -1056,7 +1560,7 @@ pub(crate) fn chat_team(
     messages: &[Json],
     tools: Option<&Json>,
 ) -> Result<(Turn, Json, Json), ToolError> {
-    let plan = plan_team_routes(root, bound_route_id);
+    let plan = plan_team_routes(root, bound_route_id)?;
     chat_team_with_plan(root, project_slug, session, &plan, messages, tools)
 }
 
@@ -1195,6 +1699,123 @@ fn estimate_turn_usage(messages: &[Json], content: &str) -> Usage {
     Usage::call(prompt, estimate_tokens(content), "estimate")
 }
 
+/* ---------------------- WP4 上下文预算（纯函数） ---------------------- */
+
+/// 未知窗口时的保守临时预算（计划 4.1）：先用它，等用户填写真实窗口。
+pub(crate) const CONTEXT_UNKNOWN_WINDOW: u32 = 12_000;
+/// 固定安全余量（计划 4.1 建议 256）。
+pub(crate) const CONTEXT_SAFETY_MARGIN: u32 = 256;
+/// token → 字符预算的估算系数：中文约 1 字 1 token，英文约 4 字符 1 token，取中位 3。
+const CONTEXT_CHARS_PER_TOKEN: usize = 3;
+
+/// 一次模型调用前的上下文预算（单位 token），字段命名与计划 4.1 对齐。
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ContextPlan {
+    pub context_window: u32,
+    pub window_known: bool,
+    pub window_estimated: bool,
+    pub output_reserve: u32,
+    pub system_tools_tokens: u32,
+    pub safety_margin: u32,
+    pub available_input: i64,
+    pub history_limit: u32,
+    pub history_limit_source: &'static str,
+    pub context_auto: bool,
+    pub history_input_tokens: u32,
+}
+
+impl ContextPlan {
+    pub fn to_json(&self) -> Json {
+        let mut o = Json::obj();
+        o.set("context_window", Json::Num(self.context_window as f64));
+        o.set("window_known", Json::Bool(self.window_known));
+        o.set("window_estimated", Json::Bool(self.window_estimated));
+        o.set("output_reserve", Json::Num(self.output_reserve as f64));
+        o.set("system_tools_tokens", Json::Num(self.system_tools_tokens as f64));
+        o.set("safety_margin", Json::Num(self.safety_margin as f64));
+        o.set("available_input", Json::Num(self.available_input as f64));
+        o.set("history_limit", Json::Num(self.history_limit as f64));
+        o.set(
+            "history_limit_source",
+            Json::Str(self.history_limit_source.to_string()),
+        );
+        o.set(
+            "history_input_tokens",
+            Json::Num(self.history_input_tokens as f64),
+        );
+        o.set("context_auto", Json::Bool(self.context_auto));
+        o
+    }
+}
+
+/// 输出预留：显式 max_output_tokens 优先；否则取窗口 25%，夹在 [256, 2048]。
+fn output_reserve_for(context_window: u32, max_output_tokens: u32) -> u32 {
+    if max_output_tokens > 0 {
+        return max_output_tokens;
+    }
+    ((context_window as f64 * 0.25).floor() as u32).clamp(256, 2048)
+}
+
+/// 计划 4.1 的预算公式。`history_input_tokens>0` 表示手动历史上限。
+/// `available_input<=0` 说明窗口放不下系统/工具注入，调用方必须拒绝本次请求并返回
+/// `context_config_invalid`，不允许静默截断或硬塞。
+pub(crate) fn plan_context(
+    context_window: u32,
+    max_output_tokens: u32,
+    context_auto: bool,
+    history_input_tokens: u32,
+    system_tools_tokens: u32,
+) -> Result<ContextPlan, ToolError> {
+    let window_known = context_window > 0;
+    let window = if window_known {
+        context_window
+    } else {
+        CONTEXT_UNKNOWN_WINDOW
+    };
+    let output_reserve = output_reserve_for(window, max_output_tokens);
+    let available_input = window as i64
+        - output_reserve as i64
+        - system_tools_tokens as i64
+        - CONTEXT_SAFETY_MARGIN as i64;
+    if available_input <= 0 {
+        return Err(err(
+            "context_config_invalid",
+            format!(
+                "上下文配置无效：窗口 {} tokens，输出预留 {}，系统/工具 {}，安全余量 {}，可用输入为 {}。请调大上下文窗口，或减少工具/RAG 注入后重试。",
+                window, output_reserve, system_tools_tokens, CONTEXT_SAFETY_MARGIN, available_input
+            ),
+        ));
+    }
+    let (history_limit, history_limit_source) = if history_input_tokens > 0 {
+        (
+            (history_input_tokens as i64).min(available_input) as u32,
+            "manual",
+        )
+    } else {
+        ((available_input as f64 * 0.85).floor() as u32, "auto")
+    };
+    Ok(ContextPlan {
+        context_window: window,
+        window_known,
+        window_estimated: !window_known,
+        output_reserve,
+        system_tools_tokens,
+        safety_margin: CONTEXT_SAFETY_MARGIN,
+        available_input,
+        history_limit: history_limit.max(1),
+        history_limit_source,
+        context_auto,
+        history_input_tokens,
+    })
+}
+
+/// token 预算换成 `compress_history` 使用的字符预算（估算口径，界面需标注“估算”）。
+pub(crate) fn context_chars_budget(tokens: u32) -> usize {
+    (tokens as usize)
+        .saturating_mul(CONTEXT_CHARS_PER_TOKEN)
+        .max(4000)
+}
+
 /// 一轮模型输出的归一化结果：文本 + 工具调用 + 用量。
 pub(crate) struct Turn {
     pub content: String,
@@ -1202,13 +1823,27 @@ pub(crate) struct Turn {
     pub usage: Option<Usage>,
 }
 
-/// 非流式单轮调用（多 agent 子任务用）。
-pub(crate) fn chat_once(
+/// 编排/摘要等辅助调用也走统一路由选择，避免继续使用旧 cfg 的单一模型覆盖。
+pub(crate) fn chat_once_routed(
+    root: &Path,
     cfg: &Json,
     messages: &[Json],
     tools: Option<&Json>,
-) -> Result<Turn, ToolError> {
-    chat_completion(cfg, messages, tools).and_then(|v| turn_from_response(&v))
+) -> Result<(Turn, Route, Option<FallbackSelection>), ToolError> {
+    let (turn, route, _attempts, fallback) = chat_once_routed_full(root, cfg, messages, tools)?;
+    Ok((turn, route, fallback))
+}
+
+/// 与 `chat_once_routed` 相同，但额外返回失败尝试轨迹，供编排层累计降级事实。
+pub(crate) fn chat_once_routed_full(
+    root: &Path,
+    cfg: &Json,
+    messages: &[Json],
+    tools: Option<&Json>,
+) -> Result<(Turn, Route, Vec<Json>, Option<FallbackSelection>), ToolError> {
+    let (response, route, attempts, fallback) = chat_with_fallback(root, cfg, messages, tools)?;
+    let turn = turn_from_response(&response)?;
+    Ok((turn, route, attempts, fallback))
 }
 
 pub(crate) fn model_name(cfg: &Json) -> String {
@@ -1572,8 +2207,8 @@ fn stream_turn_with_fallback(
     messages: &[Json],
     tools: Option<&Json>,
     sink: &mut Option<&mut dyn FnMut(Json) -> bool>,
-) -> Result<(Turn, Route, Vec<Json>), ToolError> {
-    let routes = route_candidates(root);
+) -> Result<(Turn, Route, Vec<Json>, Option<FallbackSelection>), ToolError> {
+    let routes = route_candidates(root)?;
     if routes.is_empty() {
         return Err(err(
             "config",
@@ -1613,7 +2248,8 @@ fn stream_turn_with_fallback(
                 if r.id > 0 {
                     let _ = store::mark_route(r.id, true, "");
                 }
-                return Ok((t, r.clone(), attempts));
+                let fallback = fallback_for(r, &attempts);
+                return Ok((t, r.clone(), attempts, fallback));
             }
             Err(e) => {
                 if r.id > 0 {
@@ -1943,7 +2579,17 @@ fn role_of(m: &Json) -> &str {
 
 /// 确定性压缩：保留 system 与最近一段原文，把更早的 user/assistant/tool 折成一条摘要。
 /// 不调用模型、不联网，因此不会因为压缩本身失败；摘要里保留"用户问过什么、调过哪些工具"。
+#[cfg(test)]
 fn compress_history(messages: &mut Vec<Json>, budget: usize, round: u32) -> Option<Json> {
+    compress_history_with_dropped(messages, budget, round).map(|(info, _)| info)
+}
+
+/// 与 `compress_history` 相同，但额外返回被折叠的原始消息，供归档后仍可恢复。
+fn compress_history_with_dropped(
+    messages: &mut Vec<Json>,
+    budget: usize,
+    round: u32,
+) -> Option<(Json, Vec<Json>)> {
     let before_msgs = messages.len();
     let before_chars = total_chars(messages);
     if before_chars <= budget || before_msgs < 4 {
@@ -2050,6 +2696,8 @@ fn compress_history(messages: &mut Vec<Json>, budget: usize, round: u32) -> Opti
         return None;
     }
     let after_msgs = new_msgs.len();
+    // WP4：压缩只替换请求副本前先留下原文，写入 state.compressed_archive 供审计与恢复。
+    let dropped: Vec<Json> = messages[head..boundary].to_vec();
     *messages = new_msgs;
     let mut info = Json::obj();
     info.set("round", Json::Num((round + 1) as f64));
@@ -2057,7 +2705,28 @@ fn compress_history(messages: &mut Vec<Json>, budget: usize, round: u32) -> Opti
     info.set("messages_after", Json::Num(after_msgs as f64));
     info.set("chars_before", Json::Num(before_chars as f64));
     info.set("chars_after", Json::Num(after_chars as f64));
-    Some(info)
+    Some((info, dropped))
+}
+
+/// 归档被压缩掉的原始消息：保留最近 20 次，避免会话文件无限膨胀。
+fn archive_compressed(state: &mut Json, info: &Json, dropped: &[Json]) {
+    if dropped.is_empty() {
+        return;
+    }
+    let mut list = state
+        .get("compressed_archive")
+        .and_then(|x| x.as_arr())
+        .cloned()
+        .unwrap_or_default();
+    let mut item = Json::obj();
+    item.set("at", Json::Num(now_ts()));
+    item.set("round", info.get("round").cloned().unwrap_or(Json::Null));
+    item.set("messages", Json::Arr(dropped.to_vec()));
+    list.push(item);
+    while list.len() > 20 {
+        list.remove(0);
+    }
+    state.set("compressed_archive", Json::Arr(list));
 }
 
 /* --------------------------- 流式事件 --------------------------- */
@@ -2120,6 +2789,112 @@ pub fn agent_cancel(root: &Path, _args: &HashMap<String, String>) -> Result<Json
                 root,
                 "agent.cancel",
                 &[("pid", Json::Num(pid as f64)), ("ok", Json::Bool(true))],
+            );
+        }
+    }
+    Ok(out)
+}
+
+/// WP4：按首选路由与调用参数算出上下文预算。两个对外工具共用同一口径。
+fn context_plan_for(
+    root: &Path,
+    args: &HashMap<String, String>,
+) -> Result<(ContextPlan, Option<Route>), ToolError> {
+    let route = route_candidates(root).ok().and_then(|v| v.into_iter().next());
+    let (window, output, auto) = match &route {
+        Some(r) => (
+            r.context_window.max(0) as u32,
+            r.max_output_tokens.max(0) as u32,
+            r.context_auto,
+        ),
+        None => (0, 0, true),
+    };
+    let history_input_tokens: u32 = args
+        .get("history_input_tokens")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    let system_tools_tokens: u32 = args
+        .get("system_tools_tokens")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    let plan = plan_context(window, output, auto, history_input_tokens, system_tools_tokens)?;
+    Ok((plan, route))
+}
+
+fn plan_json(plan: &ContextPlan, route: Option<&Route>) -> Json {
+    let mut out = Json::obj();
+    out.set("plan", plan.to_json());
+    out.set(
+        "budget_chars",
+        Json::Num(context_chars_budget(plan.history_limit) as f64),
+    );
+    out.set("budget_unit", Json::Str("chars_estimate".into()));
+    if let Some(r) = route {
+        out.set("route_id", Json::Num(r.id as f64));
+        out.set("model", Json::Str(r.model.clone()));
+    }
+    out
+}
+
+/// 只读：查看当前上下文预算（`available_input<=0` 同样返回 `context_config_invalid`）。
+pub fn agent_context(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
+    let (plan, route) = context_plan_for(root, args)?;
+    let mut out = plan_json(&plan, route.as_ref());
+    out.set("action", Json::Str("plan".into()));
+    Ok(out)
+}
+
+/// 写操作：立即压缩指定会话的请求历史，并把被折叠的原文归档到 `compressed_archive`，
+/// 不是永久丢弃原始消息。供界面“立即压缩”使用（POST，不接受匿名 GET）。
+pub fn agent_context_compress(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
+    let (plan, route) = context_plan_for(root, args)?;
+    let mut out = plan_json(&plan, route.as_ref());
+    out.set("action", Json::Str("compress".into()));
+    let session = sanitize_session(args.get("session").map(|s| s.as_str()).unwrap_or("main"));
+    let path = session_file(root, &session);
+    let mut state = read_session_file(&path).unwrap_or_else(Json::obj);
+    let mut messages: Vec<Json> = state
+        .get("messages")
+        .and_then(|m| m.as_arr())
+        .cloned()
+        .unwrap_or_default();
+    let before = messages.len();
+    let budget = context_chars_budget(plan.history_limit);
+    match compress_history_with_dropped(&mut messages, budget, 0) {
+        Some((info, dropped)) => {
+            archive_compressed(&mut state, &info, &dropped);
+            let approved: Vec<String> = state
+                .get("approved")
+                .and_then(|a| a.as_arr())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|x| x.as_str().map(|s| s.to_string()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            save_state(&path, &mut state, &messages, &approved)?;
+            let after = messages.len();
+            out.set("compressed", Json::Bool(true));
+            out.set("session", Json::Str(session.clone()));
+            out.set("before_messages", Json::Num(before as f64));
+            out.set("after_messages", Json::Num(after as f64));
+            out.set("info", info);
+            audit::log(
+                root,
+                "context.compress.manual",
+                &[
+                    ("session", Json::Str(session)),
+                    ("before_messages", Json::Num(before as f64)),
+                    ("after_messages", Json::Num(after as f64)),
+                ],
+            );
+        }
+        None => {
+            out.set("compressed", Json::Bool(false));
+            out.set("session", Json::Str(session));
+            out.set(
+                "note",
+                Json::Str("当前会话未超过预算，无需压缩".into()),
             );
         }
     }
@@ -2364,7 +3139,7 @@ pub fn agent_chat(root: &Path, args: &HashMap<String, String>) -> Result<Json, T
         .cloned()
         .unwrap_or_else(|| "你是玉衡本机助手，只回答用户这句话，不编造数据，中文短句。".to_string());
     let messages = vec![msg("system", &sys), msg("user", &text)];
-    let (resp, route, attempts) = chat_with_fallback(root, &cfg, &messages, None)?;
+    let (resp, route, attempts, fallback) = chat_with_fallback(root, &cfg, &messages, None)?;
     let reply = resp
         .get("choices")
         .and_then(|c| c.as_arr())
@@ -2379,6 +3154,14 @@ pub fn agent_chat(root: &Path, args: &HashMap<String, String>) -> Result<Json, T
     out.set("route", Json::Str(route.label.clone()));
     out.set("route_id", Json::Num(route.id as f64));
     out.set("attempts", Json::Arr(attempts));
+    out.set("selected_route_id", Json::Num(route.id as f64));
+    out.set("selected_model", Json::Str(route.model.clone()));
+    out.set("active_fallback", Json::Bool(fallback.is_some()));
+    if let Some(fallback) = fallback {
+        for (key, value) in fallback.to_json().as_obj().into_iter().flatten() {
+            out.set(key, value.clone());
+        }
+    }
     out.set("reply", Json::Str(reply));
     if let Some(u) = usage_from(&resp) {
         out.set("usage", u.to_json());
@@ -2418,6 +3201,25 @@ pub fn agent_run_stream(
 
 /// 审批中心 / 批量批准入口（PC-31）：直接批准或拒绝某会话的挂起写/执行工具。
 /// 不依赖模型在线：执行工具 → 结果写回会话与审计（含 approval_source）→ 清挂起位。
+/// Agent 批准后的统一 fwlab 票据注入；普通模式原样返回。
+fn with_fwlab_approval_ticket(
+    root: &Path,
+    name: &str,
+    args: &HashMap<String, String>,
+) -> Result<HashMap<String, String>, ToolError> {
+    let mut approved = args.clone();
+    if name == "fwlab.run" {
+        match crate::fwapproval::issue_after_approval(root, name, &approved) {
+            Ok(Some(ticket_id)) => {
+                approved.insert("_fwlab_ticket".into(), ticket_id);
+            }
+            Ok(None) => {}
+            Err(message) => return Err(err("FW_APPROVAL_TICKET_WRITE", message)),
+        }
+    }
+    Ok(approved)
+}
+
 pub fn resolve_pending(
     root: &Path,
     session: &str,
@@ -2471,6 +3273,7 @@ pub fn resolve_pending(
     if approve {
         let mut rargs = pargs.clone();
         rargs.insert("_approval_source".into(), source.to_string());
+        let rargs = with_fwlab_approval_ticket(root, &name, &rargs)?;
         let r = exec_named(root, &mut hub, &name, &rargs);
         let text = result_text(&r);
         if !approved.iter().any(|x| x == &name) {
@@ -2644,24 +3447,61 @@ fn run_core(
         .and_then(|s| s.parse().ok())
         .unwrap_or(6)
         .min(12);
-    // 上下文预算按字符算：超过就压缩，避免本地小模型爆窗口、会话文件无限长
-    let budget: usize = args
-        .get("context_budget")
+    // WP4：预算以 token 计算，再按估算系数换成 compress_history 使用的字符预算。
+    // 工具 schema 与系统提示都计入 system_tools_tokens，避免“窗口够、工具装不下”被静默放过。
+    let lite = is_local_base(cfg_str(&cfg, "base_url"));
+    let mcp_extra = if config_flag(root, "mcp", true) {
+        hub.schema_items(lite)
+    } else {
+        Vec::new()
+    };
+    let tools = tools_schema(lite, &mcp_extra);
+    let budget_route = route_candidates(root).ok().and_then(|v| v.into_iter().next());
+    let (route_window, route_output, route_auto) = match &budget_route {
+        Some(r) => (
+            r.context_window.max(0) as u32,
+            r.max_output_tokens.max(0) as u32,
+            r.context_auto,
+        ),
+        None => (0, 0, true),
+    };
+    // 路由级历史输入上限（0=自动）；路由表暂未单独存该列，先由调用参数或自动公式给出。
+    let history_input_tokens: u32 = args
+        .get("history_input_tokens")
         .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    let system_tools_tokens = estimate_tokens(&system_prompt(root)).ceil() as u32
+        + estimate_tokens(&tools.to_compact()).ceil() as u32;
+    let context_plan = plan_context(
+        route_window,
+        route_output,
+        route_auto,
+        history_input_tokens,
+        system_tools_tokens,
+    )?;
+    let explicit_budget = args
+        .get("context_budget")
+        .and_then(|s| s.parse::<usize>().ok())
         .or_else(|| {
             cfg.get("context_budget")
                 .and_then(|x| x.as_f64())
                 .map(|n| n as usize)
-        })
-        .unwrap_or(20000)
-        .max(4000);
+        });
+    let budget: usize = match explicit_budget {
+        // 显式字符预算只会更严格，不允许越过模型窗口算出的上限。
+        Some(n) => n
+            .max(4000)
+            .min(context_chars_budget(context_plan.history_limit)),
+        None => context_chars_budget(context_plan.history_limit),
+    };
     let mut steps: Vec<Json> = Vec::new();
     let reply: String;
     let mut status = "done";
     let mut had_action = false;
     let mut used_route = String::new();
+    let mut used_route_id = 0i64;
     let mut used_model = String::new();
-    let mut route_attempts: Vec<Json> = Vec::new();
+    let mut route_trace = RequestRouteTrace::default();
     let mut usage_run = Usage::default();
     let mut session_usage = state.get("usage").map(Usage::from_json).unwrap_or_default();
 
@@ -2669,6 +3509,8 @@ fn run_core(
         let mut ev = event("start");
         ev.set("session", Json::Str(session.clone()));
         ev.set("budget", Json::Num(budget as f64));
+        ev.set("budget_unit", Json::Str("chars_estimate".into()));
+        ev.set("context_plan", context_plan.to_json());
         let _ = send(&mut sink, ev);
     }
 
@@ -2769,7 +3611,8 @@ fn run_core(
                 );
                 had_action = true;
             } else if approve {
-                let r = exec_named(root, &mut hub, &name, &pargs);
+                let approved_args = with_fwlab_approval_ticket(root, &name, &pargs)?;
+                let r = exec_named(root, &mut hub, &name, &approved_args);
                 let text = result_text(&r);
                 if !approved.iter().any(|x| x == &name) {
                     approved.push(name.clone());
@@ -2849,13 +3692,6 @@ fn run_core(
     }
 
     /* 3) 工具循环 */
-    let lite = is_local_base(cfg_str(&cfg, "base_url"));
-    let mcp_extra = if config_flag(root, "mcp", true) {
-        hub.schema_items(lite)
-    } else {
-        Vec::new()
-    };
-    let tools = tools_schema(lite, &mcp_extra);
     let streaming = sink.is_some();
     let mut guard = 0;
     loop {
@@ -2871,37 +3707,69 @@ fn run_core(
             break;
         }
 
-        // 调模型前先压历史：爆发式增长主要来自工具返回的长文本
-        if let Some(info) = compress_history(&mut messages, budget, compressions) {
-            compressions += 1;
-            state.set("compressions", Json::Num(compressions as f64));
-            audit::log(
-                root,
-                "context.compress",
-                &[
-                    ("session", Json::Str(session.clone())),
-                    ("round", Json::Num(compressions as f64)),
-                    (
-                        "messages_before",
-                        info.get("messages_before").cloned().unwrap_or(Json::Null),
-                    ),
-                    (
-                        "messages_after",
-                        info.get("messages_after").cloned().unwrap_or(Json::Null),
-                    ),
-                    (
-                        "chars_before",
-                        info.get("chars_before").cloned().unwrap_or(Json::Null),
-                    ),
-                    (
-                        "chars_after",
-                        info.get("chars_after").cloned().unwrap_or(Json::Null),
-                    ),
-                ],
-            );
-            let mut ev = event("compressed");
-            ev.set("info", info);
-            let _ = send(&mut sink, ev);
+        // 调模型前先压历史：爆发式增长主要来自工具返回的长文本。
+        // WP4：只有 context_auto 开启时才自动压缩；关闭时保留原文，由用户显式“立即压缩/调大上限”。
+        if context_plan.context_auto {
+            if let Some((info, dropped)) =
+                compress_history_with_dropped(&mut messages, budget, compressions)
+            {
+                compressions += 1;
+                state.set("compressions", Json::Num(compressions as f64));
+                // 原始消息归档，压缩只换掉请求副本；会话存档仍可从 compressed_archive 恢复。
+                archive_compressed(&mut state, &info, &dropped);
+                audit::log(
+                    root,
+                    "context.compress",
+                    &[
+                        ("session", Json::Str(session.clone())),
+                        ("round", Json::Num(compressions as f64)),
+                        (
+                            "messages_before",
+                            info.get("messages_before").cloned().unwrap_or(Json::Null),
+                        ),
+                        (
+                            "messages_after",
+                            info.get("messages_after").cloned().unwrap_or(Json::Null),
+                        ),
+                        (
+                            "chars_before",
+                            info.get("chars_before").cloned().unwrap_or(Json::Null),
+                        ),
+                        (
+                            "chars_after",
+                            info.get("chars_after").cloned().unwrap_or(Json::Null),
+                        ),
+                    ],
+                );
+                let dropped_msgs = info
+                    .get("messages_before")
+                    .and_then(|x| x.as_f64())
+                    .unwrap_or(0.0)
+                    - info
+                        .get("messages_after")
+                        .and_then(|x| x.as_f64())
+                        .unwrap_or(0.0);
+                let freed_chars = info
+                    .get("chars_before")
+                    .and_then(|x| x.as_f64())
+                    .unwrap_or(0.0)
+                    - info
+                        .get("chars_after")
+                        .and_then(|x| x.as_f64())
+                        .unwrap_or(0.0);
+                let freed_tokens = (freed_chars / CONTEXT_CHARS_PER_TOKEN as f64).ceil();
+                let mut ev = event("compressed");
+                ev.set("info", info);
+                ev.set("tokens_freed_estimate", Json::Num(freed_tokens));
+                ev.set(
+                    "note",
+                    Json::Str(format!(
+                        "已压缩 {} 条旧消息，估算释放 {} tokens（原始消息已归档，可从会话存档恢复）",
+                        dropped_msgs, freed_tokens
+                    )),
+                );
+                let _ = send(&mut sink, ev);
+            }
         }
 
         {
@@ -2915,30 +3783,47 @@ fn run_core(
 
         let turn: Result<Turn, ToolError> = if streaming {
             match stream_turn_with_fallback(root, &cfg, &messages, Some(&tools), &mut sink) {
-                Ok((t, r, tries)) => {
+                Ok((t, r, tries, fallback)) => {
                     used_route = r.label.clone();
+                    used_route_id = r.id;
                     used_model = r.model.clone();
-                    route_attempts = tries;
+                    route_trace.extend_attempts(tries);
+                    route_trace.record(r.id, fallback, guard);
                     Ok(t)
                 }
                 Err(e) => Err(e),
             }
         } else {
             match chat_with_fallback(root, &cfg, &messages, Some(&tools)) {
-                Ok((v, r, tries)) => {
+                Ok((v, r, tries, fallback)) => {
                     used_route = r.label.clone();
+                    used_route_id = r.id;
                     used_model = r.model.clone();
-                    route_attempts = tries;
+                    route_trace.extend_attempts(tries);
+                    route_trace.record(r.id, fallback, guard);
                     turn_from_response(&v)
                 }
                 Err(e) => Err(e),
             }
         };
-        // 降级发生过就告诉前端：这次答案不是首选模型给的
-        if !route_attempts.is_empty() && !used_route.is_empty() {
+        // 每步都发累计轨迹：先降级后恢复也不会丢失此前事实。
+        if (!route_trace.attempts.is_empty() || route_trace.active_fallback()) && !used_route.is_empty() {
             let mut ev = event("route");
-            ev.set("attempts", Json::Arr(route_attempts.clone()));
+            route_trace.apply_json(&mut ev);
+            ev.set("attempts", Json::Arr(route_trace.attempts.clone()));
+            ev.set("selected_route_id", Json::Num(used_route_id as f64));
+            ev.set("selected_model", Json::Str(used_model.clone()));
             let _ = send(&mut sink, ev);
+        }
+
+        if used_route_id > 0 {
+            // 只记录本次请求实际选择；恢复会话时不据此改变用户/路由选择。
+            let mut selection = Json::obj();
+            selection.set("route_id", Json::Num(used_route_id as f64));
+            selection.set("route", Json::Str(used_route.clone()));
+            selection.set("model", Json::Str(used_model.clone()));
+            route_trace.apply_json(&mut selection);
+            state.set("last_route_selection", selection);
         }
 
         let turn = match turn {
@@ -3110,7 +3995,21 @@ fn run_core(
                         }
                     }
                 }
-                pending_hit = Some((name.clone(), pargs.clone(), id.clone()));
+                let mut pending_args = pargs.clone();
+                if name == "fwlab.run"
+                    && pending_args.get("mode").map(String::as_str) == Some("flash")
+                {
+                    if let Err(message) = crate::fwapproval::bind_image_set(
+                        root, &mut pending_args
+                    ) {
+                        messages.push(tool_msg(
+                            &id, &name,
+                            &format!("flash 审批未创建：{message}"),
+                        ));
+                        continue;
+                    }
+                }
+                pending_hit = Some((name.clone(), pending_args, id.clone()));
                 messages.push(tool_msg(
                     &id,
                     &name,
@@ -3199,6 +4098,10 @@ fn run_core(
     ctx.set("messages", Json::Num(messages.len() as f64));
     ctx.set("chars", Json::Num(total_chars(&messages) as f64));
     ctx.set("budget", Json::Num(budget as f64));
+    ctx.set("budget_unit", Json::Str("chars_estimate".into()));
+    let estimated_tokens: f64 = messages.iter().map(message_tokens).sum();
+    ctx.set("estimated_tokens", Json::Num(estimated_tokens.ceil()));
+    ctx.set("context_plan", context_plan.to_json());
     ctx.set("compressions", Json::Num(compressions as f64));
 
     let mut out = Json::obj();
@@ -3215,7 +4118,10 @@ fn run_core(
     out.set("mcp_tools", Json::Num(mcp_extra.len() as f64));
     out.set("project", Json::Str(project_slug.clone()));
     out.set("route", Json::Str(used_route.clone()));
-    out.set("route_attempts", Json::Arr(route_attempts.clone()));
+    out.set("route_id", Json::Num(used_route_id as f64));
+    out.set("selected_route_id", Json::Num(used_route_id as f64));
+    out.set("selected_model", Json::Str(if used_model.is_empty() { model_name(&cfg) } else { used_model.clone() }));
+    route_trace.apply_json(&mut out);
     let mut usage = Json::obj();
     usage.set("turn", usage_run.to_json());
     usage.set("session", session_usage.to_json());
@@ -3339,6 +4245,111 @@ pub fn agent_memory(root: &Path, args: &HashMap<String, String>) -> Result<Json,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn config_clear_reports_route_delete_failure() {
+        let guard = crate::db::TestDbGuard::new("agent-clear-db-error");
+        let root = guard.dir().join("workspace");
+        std::fs::create_dir_all(&root).unwrap();
+        set_test_config_dir(Some(guard.dir().join("config")));
+        crate::store::add_route("A", "http://127.0.0.1:9/v1", "", "m", Some(1), None).unwrap();
+        let conn = crate::db::Conn::open().unwrap();
+        conn.exec(
+            "CREATE TRIGGER reject_route_delete BEFORE DELETE ON model_routes \
+             BEGIN SELECT RAISE(ABORT, 'forced route delete failure'); END;",
+        )
+        .unwrap();
+        drop(conn);
+        let mut args = HashMap::new();
+        args.insert("action".into(), "clear".into());
+        let out = agent_config(&root, &args).unwrap();
+        assert_eq!(out.get("degraded").and_then(|x| x.as_bool()), Some(true));
+        assert!(out.get("storage_error").and_then(|x| x.as_str()).is_some());
+        assert!(crate::store::list_routes(false).unwrap().len() == 1);
+        set_test_config_dir(None);
+    }
+
+    #[test]
+    fn explicit_config_override_is_used_and_project_config_is_ignored() {
+        let _env_lock = crate::legacy::config_env_lock();
+        let old_config = std::env::var_os("YUHENG_CONFIG_DIR");
+        let old_user = std::env::var_os("YUHENG_USER_DIR");
+        let old_test = test_config_dir();
+        set_test_config_dir(None);
+        let base = std::env::temp_dir().join(format!(
+            "yuheng-agent-env-override-{}-{}",
+            std::process::id(),
+            yuheng_daemon::security::random_token_hex()
+        ));
+        let isolated = base.join("user-config");
+        let project = base.join("project");
+        fs::create_dir_all(project.join("config")).unwrap();
+        fs::write(
+            project.join("config").join("agent.json"),
+            r#"{"base_url":"http://project-must-not-load.invalid"}"#,
+        )
+        .unwrap();
+        std::env::set_var("YUHENG_CONFIG_DIR", &isolated);
+        std::env::remove_var("YUHENG_USER_DIR");
+
+        assert_eq!(config_path(&project), isolated.join("agent.json"));
+        let written = write_config(&project, r#"{"base_url":"http://isolated.invalid"}"#).unwrap();
+        assert_eq!(written, isolated.join("agent.json"));
+        assert!(isolated.join("agent.json").is_file());
+        assert_eq!(
+            load_config(&project).get("base_url").and_then(|x| x.as_str()),
+            Some("http://isolated.invalid")
+        );
+        assert_eq!(
+            fs::read_to_string(project.join("config").join("agent.json")).unwrap(),
+            r#"{"base_url":"http://project-must-not-load.invalid"}"#
+        );
+
+        match old_config {
+            Some(v) => std::env::set_var("YUHENG_CONFIG_DIR", v),
+            None => std::env::remove_var("YUHENG_CONFIG_DIR"),
+        }
+        match old_user {
+            Some(v) => std::env::set_var("YUHENG_USER_DIR", v),
+            None => std::env::remove_var("YUHENG_USER_DIR"),
+        }
+        set_test_config_dir(old_test);
+        let _ = fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn approved_fwlab_flash_gets_ticket_but_visual_and_simulate_do_not() {
+        let root = std::env::temp_dir().join(format!(
+            "yuheng-agent-fwlab-ticket-{}-{}",
+            std::process::id(),
+            yuheng_daemon::security::random_token_hex()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        let mut args = HashMap::from([
+            ("target".to_string(), "atl-fc405".to_string()),
+            ("work".to_string(), "work/atlas4".to_string()),
+            ("physical_confirm".to_string(), "true".to_string()),
+        ]);
+        args.insert("mode".into(), "flash".into());
+        let fwlab = root.join("work/atlas4/firmware/fwlab");
+        fs::create_dir_all(&fwlab).unwrap();
+        let image_set = "a".repeat(64);
+        fs::write(
+            fwlab.join("prepare.json"),
+            format!(r#"{{"image_set_sha256":"{image_set}"}}"#),
+        )
+        .unwrap();
+        args.insert("_fwlab_image_set".into(), image_set);
+        let flash = with_fwlab_approval_ticket(&root, "fwlab.run", &args).unwrap();
+        assert!(flash.get("_fwlab_ticket").is_some());
+        assert!(root.join("work/atlas4/firmware/fwlab/approvals").is_dir());
+        for mode in ["visual", "simulate"] {
+            args.insert("mode".into(), mode.into());
+            let normal = with_fwlab_approval_ticket(&root, "fwlab.run", &args).unwrap();
+            assert!(!normal.contains_key("_fwlab_ticket"));
+        }
+        let _ = fs::remove_dir_all(root);
+    }
 
     #[test]
     fn workspace_session_file_roundtrip() {
@@ -3522,6 +4533,14 @@ mod tests {
             last_error: String::new(),
             last_ok_at: 0.0,
             fail_count: 0,
+            provider: String::new(),
+            context_window: 0,
+            max_output_tokens: 0,
+            context_auto: true,
+            llama_path: String::new(),
+            model_path: String::new(),
+            gpu_device: String::new(),
+            legacy: false,
         }
     }
 
@@ -3636,5 +4655,324 @@ mod tests {
             info.get("attempts").and_then(|x| x.as_arr()).map(|a| a.len()),
             Some(1)
         );
+    }
+
+    #[test]
+    fn wp2_output_budget_prefers_route_then_explicit_value_then_safe_default() {
+        let mut r = test_route(1, "http://127.0.0.1:8090/v1", "m", true);
+        r.max_output_tokens = 4096;
+        let cfg = route_to_cfg(&Json::obj(), &r);
+        let body = request_body(&cfg, &[msg("user", "hi")], None, false);
+        assert_eq!(body.get("max_tokens").and_then(|x| x.as_f64()), Some(4096.0));
+
+        r.max_output_tokens = 0;
+        let mut explicit = Json::obj();
+        explicit.set("max_tokens", Json::Str("777".into()));
+        let cfg = route_to_cfg(&explicit, &r);
+        let body = request_body(&cfg, &[msg("user", "hi")], None, false);
+        assert_eq!(body.get("max_tokens").and_then(|x| x.as_f64()), Some(777.0));
+
+        let cfg = route_to_cfg(&Json::obj(), &r);
+        let body = request_body(&cfg, &[msg("user", "hi")], None, false);
+        assert_eq!(body.get("max_tokens").and_then(|x| x.as_f64()), Some(2048.0));
+    }
+
+    #[test]
+    fn wp4_output_reserve_prefers_explicit_then_quarter_window() {
+        // 显式 max_output_tokens 优先
+        let p = plan_context(8192, 2048, true, 0, 1000).unwrap();
+        assert_eq!(p.output_reserve, 2048);
+        assert_eq!(p.available_input, 8192 - 2048 - 1000 - 256);
+        assert_eq!(
+            p.history_limit,
+            ((8192 - 2048 - 1000 - 256) as f64 * 0.85).floor() as u32
+        );
+        assert_eq!(p.history_limit_source, "auto");
+
+        // 0 = 自动：窗口 25%，夹在 [256, 2048]
+        assert_eq!(plan_context(8192, 0, true, 0, 0).unwrap().output_reserve, 2048);
+        assert_eq!(plan_context(2000, 0, true, 0, 0).unwrap().output_reserve, 500);
+        assert_eq!(plan_context(800, 0, true, 0, 0).unwrap().output_reserve, 256);
+    }
+
+    #[test]
+    fn wp4_manual_history_limit_capped_by_available_input() {
+        let p = plan_context(8192, 2048, true, 99_999, 1000).unwrap();
+        assert_eq!(p.history_limit_source, "manual");
+        assert_eq!(p.history_limit, p.available_input as u32);
+    }
+
+    #[test]
+    fn wp4_invalid_config_reports_context_config_invalid() {
+        let e = plan_context(1000, 900, true, 0, 500).unwrap_err();
+        assert_eq!(e.code, "context_config_invalid");
+        assert!(e.message.contains("可用输入"));
+    }
+
+    #[test]
+    fn wp4_unknown_window_uses_conservative_estimate() {
+        let p = plan_context(0, 0, true, 0, 0).unwrap();
+        assert!(!p.window_known);
+        assert!(p.window_estimated);
+        assert_eq!(p.context_window, CONTEXT_UNKNOWN_WINDOW);
+    }
+
+    #[test]
+    fn wp4_compress_returns_dropped_messages_for_archive() {
+        let long = "早".repeat(600);
+        let mut msgs = vec![
+            msg("system", "你是助手"),
+            msg("user", &long),
+            msg("assistant", "收到"),
+            msg("user", "第二问"),
+            msg("assistant", "第二答"),
+            msg("user", "第三问"),
+        ];
+        let (info, dropped) =
+            compress_history_with_dropped(&mut msgs, 10, 0).expect("应当触发压缩");
+        assert!(!dropped.is_empty());
+        assert!(dropped.iter().any(|m| role_of(m) == "user"));
+        assert_eq!(info.get("round").and_then(|x| x.as_f64()), Some(1.0));
+        let before = info.get("messages_before").and_then(|x| x.as_f64()).unwrap();
+        let after = info.get("messages_after").and_then(|x| x.as_f64()).unwrap();
+        assert!(before > after, "压缩后条数应减少");
+    }
+
+    #[test]
+    fn wp2_config_status_distinguishes_unknown_failed_and_active_fallback() {
+        let guard = crate::db::TestDbGuard::new("wp2-config-status");
+        let root = guard.dir().join("workspace");
+        fs::create_dir_all(&root).unwrap();
+        set_test_config_dir(Some(guard.dir().join("config")));
+        let first = store::add_route("首选", "https://first.invalid/v1", "", "first", Some(1), Some(5)).unwrap();
+        let second = store::add_route("备用", "https://second.invalid/v1", "", "second", Some(2), Some(5)).unwrap();
+
+        let out = agent_config(&root, &HashMap::new()).unwrap();
+        assert_eq!(out.get("configured").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(out.get("usable_known").and_then(|x| x.as_bool()), Some(false));
+        assert!(out.get("usable").map(|x| x.is_null()).unwrap_or(false));
+
+        store::mark_route(first.id, false, "down").unwrap();
+        store::mark_route(second.id, true, "").unwrap();
+        let out = agent_config(&root, &HashMap::new()).unwrap();
+        assert_eq!(out.get("usable").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(out.get("selected_route_id").and_then(|x| x.as_f64()), Some(second.id as f64));
+        assert_eq!(out.get("selected_model").and_then(|x| x.as_str()), Some("second"));
+        assert_eq!(out.get("active_fallback").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(out.get("fallback_from").and_then(|x| x.as_f64()), Some(first.id as f64));
+        assert_eq!(out.get("fallback_to").and_then(|x| x.as_f64()), Some(second.id as f64));
+
+        store::mark_route(second.id, false, "also down").unwrap();
+        let out = agent_config(&root, &HashMap::new()).unwrap();
+        assert_eq!(out.get("configured").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(out.get("usable").and_then(|x| x.as_bool()), Some(false));
+        assert_eq!(out.get("active_fallback").and_then(|x| x.as_bool()), Some(false));
+        set_test_config_dir(None);
+    }
+
+    #[test]
+    fn wp2r_closed_local_port_overrides_history_and_both_route_views_agree() {
+        let guard = crate::db::TestDbGuard::new("wp2r-live-priority");
+        let root = guard.dir().join("workspace");
+        fs::create_dir_all(&root).unwrap();
+        set_test_config_dir(Some(guard.dir().join("config")));
+        let port = free_test_port();
+        let route = store::add_route(
+            "本地",
+            &format!("http://127.0.0.1:{port}/v1"),
+            "",
+            "same-q4",
+            Some(1),
+            Some(5),
+        ).unwrap();
+        store::mark_route(route.id, true, "").unwrap();
+
+        let config = agent_config(&root, &HashMap::new()).unwrap();
+        let routes_view = crate::workspace::model_routes(&root, &HashMap::new()).unwrap();
+        for key in ["configured", "usable", "usable_known", "reachable", "reachable_known", "selected_route_id", "selected_model", "active_fallback"] {
+            assert_eq!(config.get(key), routes_view.get(key), "两接口字段 {key} 不一致");
+        }
+        assert_eq!(config.get("usable").and_then(|x| x.as_bool()), Some(false));
+        assert_eq!(config.get("reachable").and_then(|x| x.as_bool()), Some(false));
+        assert_eq!(config.get("reachable_known").and_then(|x| x.as_bool()), Some(true));
+        assert!(config.get("selected_route_id").map(|x| x.is_null()).unwrap_or(false));
+        let route_json = config.get("routes").and_then(|x| x.as_arr()).unwrap()[0].clone();
+        assert_eq!(route_json.get("live_reachable").and_then(|x| x.as_bool()), Some(false));
+        assert_eq!(route_json.get("reachable").and_then(|x| x.as_bool()), Some(false));
+        assert_eq!(route_json.get("reachable_known").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(config.get("routes"), routes_view.get("routes"));
+
+        let cloud = store::add_route("云端", "https://cloud.invalid/v1", "", "cloud-model", Some(2), Some(5)).unwrap();
+        store::mark_route(cloud.id, true, "").unwrap();
+        let config = agent_config(&root, &HashMap::new()).unwrap();
+        assert_eq!(config.get("usable").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(config.get("selected_route_id").and_then(|x| x.as_f64()), Some(cloud.id as f64));
+        assert_eq!(config.get("selected_model").and_then(|x| x.as_str()), Some("cloud-model"));
+        assert_eq!(config.get("active_fallback").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(config.get("fallback_from").and_then(|x| x.as_f64()), Some(route.id as f64));
+        assert_eq!(config.get("fallback_to").and_then(|x| x.as_f64()), Some(cloud.id as f64));
+
+        store::mark_route(cloud.id, false, "down").unwrap();
+        let config = agent_config(&root, &HashMap::new()).unwrap();
+        assert_eq!(config.get("usable").and_then(|x| x.as_bool()), Some(false));
+        assert!(config.get("selected_route_id").map(|x| x.is_null()).unwrap_or(false));
+        set_test_config_dir(None);
+    }
+
+    #[test]
+    fn wp2r_unknown_cloud_keeps_overall_usable_unknown_after_local_failure() {
+        let local = test_route(1, "http://127.0.0.1:1/v1", "local", true);
+        let cloud = test_route(2, "https://cloud.invalid/v1", "cloud", true);
+        let mut local = local;
+        local.last_status = "ok".into(); // 历史 ok 不得覆盖实时端口失败。
+        let overview = route_status_overview(&[local, cloud]);
+        let mut out = Json::obj();
+        overview.apply(&mut out, None);
+        assert_eq!(out.get("usable").map(|x| x.is_null()), Some(true));
+        assert_eq!(out.get("usable_known").and_then(|x| x.as_bool()), Some(false));
+        assert_eq!(out.get("selected_route_id").and_then(|x| x.as_f64()), Some(2.0));
+        let routes = out.get("routes").and_then(|x| x.as_arr()).unwrap();
+        assert_eq!(routes[0].get("reachable").and_then(|x| x.as_bool()), Some(false));
+        assert_eq!(routes[1].get("reachable").map(|x| x.is_null()), Some(true));
+        assert_eq!(routes[1].get("reachable_known").and_then(|x| x.as_bool()), Some(false));
+    }
+
+    #[test]
+    fn wp2s_invalid_saved_route_port_never_falls_back_to_8090() {
+        let mut route = test_route(1, "http://127.0.0.1:99999/v1", "m", true);
+        let err = route_port(&route).unwrap_err();
+        assert!(matches!(err.code, "invalid_argument" | "route_port_unknown"));
+        route.base_url = "not-a-url".into();
+        assert!(route_port(&route).is_err());
+        route.base_url = "http://127.0.0.1:8090/v1".into();
+        assert_eq!(route_port(&route).unwrap(), 8090);
+    }
+
+    #[test]
+    fn wp2s_legacy_empty_table_is_same_route_in_both_views_without_leaking_key() {
+        let guard = crate::db::TestDbGuard::new("wp2s-legacy-views");
+        let root = guard.dir().join("workspace");
+        fs::create_dir_all(&root).unwrap();
+        let cfg_dir = guard.dir().join("config");
+        set_test_config_dir(Some(cfg_dir.clone()));
+        fs::create_dir_all(&cfg_dir).unwrap();
+        fs::write(cfg_dir.join("agent.json"), r#"{"base_url":"https://cloud.invalid/v1","model":"legacy-model","api_key":"sk-legacy-secret-123456"}"#).unwrap();
+
+        let config = agent_config(&root, &HashMap::new()).unwrap();
+        let routes = crate::workspace::model_routes(&root, &HashMap::new()).unwrap();
+        for key in ["configured", "usable", "usable_known", "selected_route_id", "selected_model"] {
+            assert_eq!(config.get(key), routes.get(key), "legacy 字段 {key} 不一致");
+        }
+        assert_eq!(config.get("configured").and_then(|x| x.as_bool()), Some(true));
+        let cr = config.get("routes").and_then(|x| x.as_arr()).unwrap();
+        let rr = routes.get("routes").and_then(|x| x.as_arr()).unwrap();
+        assert_eq!(cr.len(), 1);
+        assert_eq!(rr.len(), 1);
+        assert_eq!(cr[0].get("legacy").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(cr[0].get("id").and_then(|x| x.as_f64()), Some(0.0));
+        assert_eq!(cr[0].get("api_key").and_then(|x| x.as_str()), Some("sk-…3456"));
+        let serialized = config.to_compact();
+        assert!(!serialized.contains("sk-legacy-secret-123456"));
+        // 仅内存合成，不能让后续 update/delete 误把 0 当真实 DB id。
+        assert!(store::list_routes(false).unwrap().is_empty());
+        set_test_config_dir(None);
+    }
+
+    #[test]
+    fn wp2r_explicit_invalid_ports_are_rejected_by_all_local_tools() {
+        let guard = crate::db::TestDbGuard::new("wp2r-port-validation");
+        let root = guard.dir().join("workspace");
+        fs::create_dir_all(&root).unwrap();
+        set_test_config_dir(Some(guard.dir().join("config")));
+        for invalid in ["abc", "-1", "0", "65536", "80901"] {
+            let mut args = HashMap::from([("port".to_string(), invalid.to_string())]);
+            let err = agent_local_stop(&root, &args).unwrap_err();
+            assert_eq!(err.code, "invalid_argument", "stop port={invalid}");
+            let err = agent_local_status(&root, &args).unwrap_err();
+            assert_eq!(err.code, "invalid_argument", "status port={invalid}");
+            let err = agent_local_log(&root, &args).unwrap_err();
+            assert_eq!(err.code, "invalid_argument", "log port={invalid}");
+            let err = agent_local_start(&root, &args).unwrap_err();
+            assert_eq!(err.code, "invalid_argument", "start port={invalid}");
+            args.remove("port");
+        }
+        set_test_config_dir(None);
+    }
+
+    #[test]
+    fn wp2r_fallback_trace_keeps_first_and_last_across_tool_steps() {
+        let mut trace = RequestRouteTrace::default();
+        trace.record(2, Some(test_fallback(1, "first", 2, "second")), 1);
+        trace.record(3, Some(test_fallback(2, "second", 3, "third")), 3);
+        assert_eq!(trace.count, 2);
+        assert_eq!(trace.attempts.len(), 0, "未传入失败 attempts 时只累计 fallback 事件");
+        assert_eq!(trace.first.as_ref().unwrap().from_id, 1);
+        assert_eq!(trace.first.as_ref().unwrap().to_id, 2);
+        assert_eq!(trace.last.as_ref().unwrap().from_id, 2);
+        assert_eq!(trace.last.as_ref().unwrap().to_id, 3);
+        assert_eq!(trace.last.as_ref().unwrap().step, 3);
+        assert!(trace.active_fallback());
+    }
+
+    fn test_fallback(from_id: i64, from_label: &str, to_id: i64, to_label: &str) -> FallbackSelection {
+        FallbackSelection {
+            from_id,
+            from_label: from_label.into(),
+            to_id,
+            to_label: to_label.into(),
+            step: 0,
+            at: now_ts(),
+        }
+    }
+
+    fn free_test_port() -> u16 {
+        std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+    }
+
+    #[test]
+    fn wp2_disabled_routes_stay_disabled_instead_of_legacy_reenable() {
+        let guard = crate::db::TestDbGuard::new("wp2-disabled-routes");
+        let root = guard.dir().join("workspace");
+        fs::create_dir_all(&root).unwrap();
+        set_test_config_dir(Some(guard.dir().join("config")));
+        let config_dir = test_config_dir().unwrap();
+        fs::create_dir_all(&config_dir).unwrap();
+        fs::write(config_dir.join("agent.json"), r#"{"base_url":"http://127.0.0.1:8090/v1","model":"legacy"}"#).unwrap();
+        let route = store::add_route("停用", "http://127.0.0.1:8090/v1", "", "m", Some(1), Some(5)).unwrap();
+        store::update_route(route.id, None, None, None, None, None, Some(false), None).unwrap();
+
+        let candidates = route_candidates(&root).unwrap();
+        assert!(candidates.is_empty(), "不得用旧 agent.json 重新插入启用路由");
+        assert_eq!(store::list_routes(false).unwrap().len(), 1);
+        let cfg = agent_config(&root, &HashMap::new()).unwrap();
+        assert_eq!(cfg.get("configured").and_then(|x| x.as_bool()), Some(false));
+        set_test_config_dir(None);
+    }
+
+    #[test]
+    fn wp2_fallback_result_carries_first_and_actual_route() {
+        let guard = crate::db::TestDbGuard::new("wp2-fallback");
+        let root = guard.dir().join("workspace");
+        fs::create_dir_all(&root).unwrap();
+        set_test_config_dir(Some(guard.dir().join("config")));
+        let bad = r#"{"error":{"message":"first route down"}}"#;
+        let good = r#"{"choices":[{"message":{"content":"second route ok"}}]}"#;
+        let (bad_base, bad_h) = spawn_mock(bad);
+        let (good_base, good_h) = spawn_mock(good);
+        let first = store::add_route("首选", &bad_base, "", "first-model", Some(1), Some(5)).unwrap();
+        let second = store::add_route("备用", &good_base, "", "second-model", Some(2), Some(5)).unwrap();
+
+        let (_resp, route, attempts, fallback) =
+            chat_with_fallback(&root, &Json::obj(), &[msg("user", "hi")], None).unwrap();
+        bad_h.join().unwrap();
+        good_h.join().unwrap();
+        assert_eq!(route.id, second.id);
+        assert_eq!(attempts.len(), 1);
+        let fallback = fallback.expect("应返回首选到备用的降级信息");
+        assert_eq!(fallback.from_id, first.id);
+        assert_eq!(fallback.from_label, "首选");
+        assert_eq!(fallback.to_id, second.id);
+        assert_eq!(fallback.to_label, "备用");
+        set_test_config_dir(None);
     }
 }

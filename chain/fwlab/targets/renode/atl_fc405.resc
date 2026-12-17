@@ -1,0 +1,24 @@
+# ATL-FC4 / STM32F405RGT6 Renode platform DRAFT — UNVERIFIED.
+#
+# FWLAB_PLATFORM_UNVERIFIED: this script has NOT been executed against a real
+# Renode installation. target simulation.platform_verified must remain false
+# until P0/P5 captures an actual boot and USART1 marker run. fwlab refuses to
+# execute it while false. Syntax, machine model and UART analyzer support must
+# be checked with the installed Renode version. Do not claim F405 equivalence
+# from an F407 model, and do not add IMU/ESC/USB to simulated scope.
+#
+# After real verification, the successful invocation may be:
+#   renode --disable-xwt atl_fc405.resc
+# and the operator may set simulation.platform_verified=true in the target
+# config, retaining the real version/log evidence.
+
+using sysbus
+mach create "atl-fc405"
+machine LoadPlatformDescription @chain/fwlab/targets/renode/atl_fc405.repl
+# The ELF path is intentionally not hardcoded here. The verified P0/P5 runner
+# revision will pass the task/firmware ELF through an explicit Renode variable.
+# sysbus LoadELF $ELF
+# showAnalyzer sysbus.usart1
+# sysbus.usart1 FileBackend @uart.log
+# WaitForLine "BOOT_LOG_OK"
+# quit

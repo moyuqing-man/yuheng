@@ -1,0 +1,9 @@
+{
+  "has_projects": true,
+  "has_root": true,
+  "has_slug": true,
+  "ok": true,
+  "root_missing": false,
+  "source": "sqlite",
+  "tool": "project.current"
+}

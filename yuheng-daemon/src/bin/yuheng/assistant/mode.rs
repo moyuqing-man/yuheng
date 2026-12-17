@@ -13,16 +13,13 @@ use yuheng_daemon::json::Json;
 use super::*;
 use crate::store::Route;
 
-fn norm_base(u: &str) -> String {
-    u.trim().trim_end_matches('/').to_string()
-}
-
 fn model_key(r: &Route) -> String {
+    // 不同模型按 provider + 规范化 model 计数；base_url 只用于连接，不参与“不同模型”判定，
+    // 否则同一本地模型换一个端口就会被误算成两个模型。
     format!(
-        "{}|{}|{}",
+        "{}|{}",
         crate::team::identity::provider_of(&r.base_url),
-        r.model.trim().to_ascii_lowercase(),
-        norm_base(&r.base_url)
+        r.model.trim().to_ascii_lowercase()
     )
 }
 
@@ -89,7 +86,7 @@ pub fn compute_stats(routes: &[Route]) -> Json {
     out.set(
         "note",
         Json::Str(
-            "不同模型按 provider + model + base_url 去重；启用且最近未失败的路由才算可用。".into(),
+            "不同模型按 provider + 规范化 model 去重（base_url 只用于连接）；启用且最近未失败的路由才算可用。".into(),
         ),
     );
     out
@@ -98,12 +95,27 @@ pub fn compute_stats(routes: &[Route]) -> Json {
 /// 纯函数：判定最终模式。返回 `(effective, reason, downgraded_from)`。
 pub fn resolve_mode(pref: &str, distinct: usize) -> (String, String, String) {
     let want_team = pref == "team";
+    let want_shared = pref == "team_shared";
+    if want_shared {
+        if distinct >= 1 {
+            return (
+                "team_shared".into(),
+                "已开启同一模型多视角：所有角色共用同一模型，不是多个独立模型，能力有限。".into(),
+                String::new(),
+            );
+        }
+        return (
+            "solo".into(),
+            "当前没有可用模型：先添加模型，才能开启同一模型多视角。".into(),
+            "team_shared".into(),
+        );
+    }
     if distinct >= 2 {
         if want_team {
             (
                 "team".into(),
                 format!(
-                    "已显式开启团队模式：检测到 {} 个不同的可用模型路由（provider+model+base_url 去重）",
+                    "已显式开启团队模式：检测到 {} 个不同的可用模型路由（provider+model 去重）",
                     distinct
                 ),
                 String::new(),
@@ -130,7 +142,7 @@ pub fn resolve_mode(pref: &str, distinct: usize) -> (String, String, String) {
     } else if distinct == 1 {
         (
             "solo".into(),
-            "只配置了 1 个可用模型：单模型个人模式（不假装多角色）".into(),
+            "只配置了 1 个可用模型：单模型个人模式（不假装多角色）；如需多视角可开启“同一模型多视角”。".into(),
             String::new(),
         )
     } else {
@@ -343,16 +355,20 @@ pub fn checklist(root: &Path) -> Vec<Json> {
 /// 评估当前模式；`persist=true` 时写回状态缓存，并在 team→solo 降级瞬间发通知/收件箱提示。
 pub fn eval(root: &Path, persist: bool) -> Result<Json, ToolError> {
     let cfgv = cfg(root);
-    let routes = crate::store::list_routes(false).unwrap_or_default();
+    let routes = crate::store::list_routes(false)
+        .map_err(|e| err("db", crate::db::public_storage_error(&e)))?;
     let stats = compute_stats(&routes);
     let distinct = js_num(&stats, "distinct") as usize;
     let state = state::load(root);
     let pref = {
         let p = js_str(&state, "mode_pref");
-        if p == "team" { "team".to_string() } else { "solo".to_string() }
+        if p == "team" || p == "team_shared" { p } else { "solo".to_string() }
     };
     let (effective, reason, downgraded_from) = resolve_mode(&pref, distinct);
-    let (role_models, shared_model, agents_with_model) = role_models(&routes);
+    let (role_models, mut shared_model, agents_with_model) = role_models(&routes);
+    if effective == "team_shared" {
+        shared_model = true;
+    }
     let budget = token_today(&cfgv);
     let mode_cache = state.get("mode").cloned().unwrap_or_else(Json::obj);
     let now = crate::team::now_ts();
@@ -370,12 +386,18 @@ pub fn eval(root: &Path, persist: bool) -> Result<Json, ToolError> {
         downgrade_reason = String::new();
     }
     let is_downgraded = !downgraded_from.is_empty();
-    let shared_note = if effective == "team" && shared_model {
+    let shared_note = if effective == "team_shared" {
+        "所有角色共用同一模型（同模型多视角，不是多个独立模型）"
+    } else if effective == "team" && shared_model {
         "同一模型多角色（仅结构化视角，增益有限）"
     } else {
         ""
     };
-    let label = if effective == "team" { "团队模式" } else { "单模型个人模式" };
+    let label = match effective.as_str() {
+        "team" => "团队模式",
+        "team_shared" => "团队模式（同模型多视角）",
+        _ => "单模型个人模式",
+    };
 
     if persist {
         let prev_effective = js_str(&mode_cache, "last_effective");
@@ -452,40 +474,57 @@ pub fn eval(root: &Path, persist: bool) -> Result<Json, ToolError> {
 
 pub fn set_mode(root: &Path, args: &std::collections::HashMap<String, String>) -> Result<Json, ToolError> {
     let want = arg(args, "mode").to_ascii_lowercase();
-    if want != "solo" && want != "team" {
-        return Err(err("usage", "mode 只能是 solo 或 team"));
+    if want != "solo" && want != "team" && want != "team_shared" {
+        return Err(err("usage", "mode 只能是 solo / team / team_shared"));
     }
     let state = state::load(root);
     let prev = {
         let p = js_str(&state, "mode_pref");
-        if p == "team" { "team".to_string() } else { "solo".to_string() }
+        if p == "team" || p == "team_shared" { p } else { "solo".to_string() }
     };
-    if want == "team" {
-        let routes = crate::store::list_routes(false).unwrap_or_default();
+    // 所有 set 最终都会 eval；先显式查询，确保 DB 故障不会被误报成“模型不足”。
+    let routes = crate::store::list_routes(false)
+        .map_err(|e| err("db", crate::db::public_storage_error(&e)))?;
+    if want == "team" || want == "team_shared" {
         let stats = compute_stats(&routes);
         let distinct = js_num(&stats, "distinct") as usize;
-        if distinct < 2 {
-            return Err(err(
-                "mode_unavailable",
-                format!(
-                    "只有 {} 个可用不同模型路由（provider+model+base_url 去重）；至少需要 2 个不同模型才能开启团队模式。",
-                    distinct
-                ),
-            ));
-        }
-        let (_rm, shared, _n) = role_models(&routes);
         let confirm_shared = flag(args, "confirm_shared");
-        if shared && !confirm_shared {
-            return Err(err(
-                "shared_model_confirm",
-                "当前队员解析后都落在同一个模型上（同一模型多角色，仅结构化视角、增益有限）。若仍要开启，请确认后带 confirm_shared=1 重试。",
-            ));
+        if want == "team" {
+            if distinct < 2 {
+                return Err(err(
+                    "mode_unavailable",
+                    format!(
+                        "只有 {} 个可用不同模型路由（provider+model 去重）；至少需要 2 个不同模型才能开启团队模式。若只有 1 个模型，可改用“同一模型多视角”。",
+                        distinct
+                    ),
+                ));
+            }
+            let (_rm, shared, _n) = role_models(&routes);
+            if shared && !confirm_shared {
+                return Err(err(
+                    "shared_model_confirm",
+                    "当前队员解析后都落在同一个模型上（同一模型多角色，仅结构化视角、增益有限）。若仍要开启，请确认后带 confirm_shared=1 重试。",
+                ));
+            }
+        } else {
+            if distinct < 1 {
+                return Err(err(
+                    "mode_unavailable",
+                    "当前没有可用模型：先添加并启用至少 1 个模型，才能开启“同一模型多视角”。",
+                ));
+            }
+            if !confirm_shared {
+                return Err(err(
+                    "shared_model_confirm",
+                    "“同一模型多视角”会让所有角色共用同一个模型，能力有限、不是多个独立模型。若仍要开启，请确认后带 confirm_shared=1 重试。",
+                ));
+            }
         }
         let mut st = state;
         let mut m = st.get("mode").cloned().unwrap_or_else(Json::obj);
         m.set("shared_confirmed", Json::Bool(confirm_shared));
         st.set("mode", m);
-        st.set("mode_pref", Json::Str("team".into()));
+        st.set("mode_pref", Json::Str(want.clone()));
         state::save(root, &st)?;
     } else {
         let mut st = state;
@@ -521,23 +560,24 @@ pub fn mode_tool(root: &Path, args: &std::collections::HashMap<String, String>) 
 }
 
 /// 当前生效模式（无副作用）：team 工具守门用。
-pub fn effective(root: &Path) -> String {
+pub fn effective(root: &Path) -> Result<String, ToolError> {
     let st = state::load(root);
     let p = js_str(&st, "mode_pref");
-    let pref = if p == "team" { "team" } else { "solo" };
-    let routes = crate::store::list_routes(false).unwrap_or_default();
+    let pref = if p == "team" || p == "team_shared" { p } else { "solo".to_string() };
+    let routes = crate::store::list_routes(false)
+        .map_err(|e| err("db", crate::db::public_storage_error(&e)))?;
     let stats = compute_stats(&routes);
-    resolve_mode(pref, js_num(&stats, "distinct") as usize).0
+    Ok(resolve_mode(&pref, js_num(&stats, "distinct") as usize).0)
 }
 
-/// 团队协作类工具（solo 模式下明确提示不可用；只读视图与历史记录仍可查看）。
+/// 团队协作类工具（仅拦截会发送消息/派任务/写信箱/产生决定的执行类工具；
+/// 团队状态、成员、信箱、决定池、任务与统计等只读接口始终可浏览）。
 pub fn is_team_tool(name: &str) -> bool {
     matches!(
         name,
         "team.agent.hire"
             | "team.slot.assign"
             | "plan.cycle"
-            | "plan.result"
             | "opinion.collect"
             | "opinion.submit"
             | "opinion.close"
@@ -562,16 +602,25 @@ pub fn guard_tool(root: &Path, name: &str) -> Result<(), ToolError> {
     if !is_team_tool(name) {
         return Ok(());
     }
-    if effective(root) == "team" {
+    let mode = effective(root)?;
+    if mode == "team" || mode == "team_shared" {
         return Ok(());
     }
+    let routes = crate::store::list_routes(false)
+        .map_err(|e| err("db", crate::db::public_storage_error(&e)))?;
+    let missing = compute_stats(&routes).get("distinct").and_then(|x| x.as_f64()).unwrap_or(0.0) as usize;
+    let mut details = Json::obj();
+    details.set("code", Json::Str("team_readonly".into()));
+    details.set("missing_models", Json::Num(if missing >= 2 { 0.0 } else { (2 - missing) as f64 }));
+    details.set("hint", Json::Str("添加模型，或在「助手」开启“同一模型多视角”（需确认）".into()));
     Err(err(
-        "team_solo",
+        "team_readonly",
         format!(
-            "当前为单模型个人模式（solo）：团队功能已折叠，{} 暂不可用。配齐 ≥2 个不同模型路由（provider + model + base_url 去重）后，在「助手」里显式开启团队模式再试。",
-            name
+            "当前为只读模式（{} 个可用模型）：{} 属于执行类团队操作，暂不可用；团队历史、成员、信箱、决定池与统计仍可查看。添加模型或开启“同一模型多视角”后再试。",
+            missing, name
         ),
-    ))
+    )
+    .with_details(details))
 }
 
 #[allow(dead_code)]
@@ -599,29 +648,55 @@ mod tests {
             last_error: String::new(),
             last_ok_at: 0.0,
             fail_count: 0,
+            ..Route::default()
         }
     }
 
     #[test]
-    fn stats_dedupe_by_provider_model_base_url_and_health() {
+    fn stats_dedupe_by_provider_model_and_health() {
         let routes = vec![
             route(1, "https://api.deepseek.com/v1", "deepseek-chat", true, "ok"),
-            // 同 provider+model+base_url 不同 label → 去重为 1
+            // 同 provider+model 不同 label / 尾斜杠 → 去重为 1
             route(2, "https://api.deepseek.com/v1/", "DeepSeek-Chat", true, "idle"),
-            // 同模型不同 base_url → 算第 2 个不同模型
-            route(3, "https://other.example.com/v1", "deepseek-chat", true, "idle"),
+            // 同一本地模型换端口仍算同一模型（base_url 只用于连接）
+            route(3, "http://127.0.0.1:8090/v1", "qwen2.5-coder", true, "ok"),
+            route(4, "http://127.0.0.1:8091/v1", "qwen2.5-coder", true, "ok"),
             // 失败态不计入可用
-            route(4, "https://ark.cn-beijing.volces.com/api/v3", "doubao-pro", true, "fail"),
+            route(5, "https://ark.cn-beijing.volces.com/api/v3", "doubao-pro", true, "fail"),
             // 停用不计入
-            route(5, "https://api.openai.com/v1", "gpt-4o", false, "ok"),
+            route(6, "https://api.openai.com/v1", "gpt-4o", false, "ok"),
         ];
         let st = compute_stats(&routes);
-        assert_eq!(js_num(&st, "routes_total"), 5.0);
-        assert_eq!(js_num(&st, "routes_enabled"), 4.0);
-        assert_eq!(js_num(&st, "routes_usable"), 3.0);
+        assert_eq!(js_num(&st, "routes_total"), 6.0);
+        assert_eq!(js_num(&st, "routes_enabled"), 5.0);
+        assert_eq!(js_num(&st, "routes_usable"), 4.0);
         assert_eq!(js_num(&st, "distinct"), 2.0);
         assert_eq!(st.get("enough_for_team").and_then(|x| x.as_bool()), Some(true));
         assert_eq!(st.get("failed").and_then(|x| x.as_arr()).map(|a| a.len()), Some(1));
+    }
+
+    #[test]
+    fn team_shared_requires_one_model_and_explicit_confirm() {
+        let env = tmp("team-shared");
+        let root = &env.root;
+        let mut a = std::collections::HashMap::new();
+        a.insert("mode".into(), "team_shared".into());
+        // 零模型不允许进入任何执行模式
+        assert_eq!(set_mode(root, &a).unwrap_err().code, "mode_unavailable");
+        crate::store::add_route("A", "http://127.0.0.1:8090/v1", "", "qwen2.5-coder", Some(1), None).unwrap();
+        // 单模型未确认 → 要求确认
+        assert_eq!(set_mode(root, &a).unwrap_err().code, "shared_model_confirm");
+        a.insert("confirm_shared".into(), "1".into());
+        let ok = set_mode(root, &a).unwrap();
+        assert_eq!(js_str(&ok, "effective"), "team_shared");
+        assert_eq!(ok.get("shared_model").and_then(|x| x.as_bool()), Some(true));
+        assert!(js_str(&ok, "shared_model_note").contains("同一模型"));
+        // team_shared 允许执行类团队工具（受预算限制）
+        assert!(guard_tool(root, "msg.send").is_ok());
+        // 零模型时 team_shared 也会降级为 solo 并拒绝执行
+        crate::store::delete_route(crate::store::list_routes(false).unwrap()[0].id).unwrap();
+        assert_eq!(eval(root, false).unwrap().get("effective").and_then(|x| x.as_str()), Some("solo"));
+        assert_eq!(guard_tool(root, "msg.send").unwrap_err().code, "team_readonly");
     }
 
     #[test]
@@ -645,26 +720,14 @@ mod tests {
 
     struct TmpDb {
         root: PathBuf,
-    }
-    impl Drop for TmpDb {
-        fn drop(&mut self) {
-            db::set_test_db(None);
-            let _ = std::fs::remove_dir_all(&self.root);
-        }
+        #[allow(dead_code)]
+        guard: db::TestDbGuard,
     }
     fn tmp(tag: &str) -> TmpDb {
-        let root = std::env::temp_dir().join(format!(
-            "yuheng-assist-mode-{}-{}-{}",
-            tag,
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
-        ));
+        let guard = db::TestDbGuard::new(tag);
+        let root = guard.dir().join("workspace");
         std::fs::create_dir_all(&root).unwrap();
-        db::set_test_db(Some(root.join("t.db")));
-        TmpDb { root }
+        TmpDb { root, guard }
     }
 
     #[test]
@@ -701,6 +764,24 @@ mod tests {
     }
 
     #[test]
+    fn db_failure_is_reported_instead_of_model_shortage() {
+        let env = tmp("db-down");
+        let bad = env.guard.dir().join("db-is-a-directory");
+        std::fs::create_dir_all(&bad).unwrap();
+        db::set_test_db(Some(bad));
+
+        let eval_error = eval(&env.root, false).unwrap_err();
+        assert_eq!(eval_error.code, "db");
+        let mut args = std::collections::HashMap::new();
+        args.insert("mode".into(), "team".into());
+        assert_eq!(set_mode(&env.root, &args).unwrap_err().code, "db");
+        args.insert("mode".into(), "solo".into());
+        assert_eq!(set_mode(&env.root, &args).unwrap_err().code, "db");
+        assert_eq!(effective(&env.root).unwrap_err().code, "db");
+        assert_eq!(guard_tool(&env.root, "msg.send").unwrap_err().code, "db");
+    }
+
+    #[test]
     fn shared_model_roles_need_confirm_and_are_annotated() {
         let env = tmp("shared");
         let root = &env.root;
@@ -732,9 +813,13 @@ mod tests {
         assert!(is_team_tool("msg.send"));
         assert!(!is_team_tool("team.state"));
         assert!(!is_team_tool("assistant.suggest"));
+        assert!(!is_team_tool("plan.result"), "只读团队接口不应被 solo 守卫拦截");
         let e = guard_tool(root, "msg.send").unwrap_err();
-        assert_eq!(e.code, "team_solo");
-        assert!(e.message.contains("单模型个人模式"));
+        assert_eq!(e.code, "team_readonly");
+        assert!(e.message.contains("只读模式"));
+        let d = e.details.as_ref().unwrap();
+        assert_eq!(d.get("code").and_then(|x| x.as_str()), Some("team_readonly"));
+        assert_eq!(d.get("missing_models").and_then(|x| x.as_f64()), Some(2.0));
         // 两个不同模型 + 显式开启 team → 放行
         crate::store::add_route("A", "https://api.deepseek.com/v1", "", "deepseek-chat", Some(1), None).unwrap();
         crate::store::add_route("B", "https://ark.cn-beijing.volces.com/api/v3", "", "doubao-pro", Some(2), None).unwrap();

@@ -1,0 +1,11 @@
+{
+  "schema": "yuheng/chain_report@1",
+  "product": "E2E Fixture",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "test_fixture": true,
+  "note": "自动化测试中性夹具，不代表真实工程结论",
+  "pass": false,
+  "gates": [
+    {"gate": "G1", "name": "E2E 测试门禁", "pass": false, "status": "fail", "severity": "hard"}
+  ]
+}

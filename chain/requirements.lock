@@ -1,19 +1,31 @@
-# 锁版本清单（2026-12-10 实测，Windows / Python 3.11.4）
-# 口径：只锁「链上真正 import 的包」，不追求把整台机器的 pip freeze 抄进来。
-# 复现方式：
+# 锁版本清单（2026-12-16 复核；已验证基线 Windows / Python 3.11.4）
+# 口径：只锁链上直接使用的包，不把整台机器的 pip freeze 抄进来；
+#       OCP 的 vtk 等传递依赖由包元数据解析，安装后以 pip check 为准。
+# Python：核心标准库脚本可按各自依赖支持 3.10+；本完整锁中的
+#         numpy 2.3.4 / scipy 1.17.1 / shapely 2.2.0 要求 >=3.11。
+#         线稿/建模/STEP 仅将 3.11 作为已验证版本；3.12+ 需逐版本验证。
+# 推荐入口（按场景安装，避免只为看报告安装 OCP/VTK）：
+#   powershell -ExecutionPolicy Bypass -File scripts/setup_py_env.ps1 -Profile lineart
+#   powershell -ExecutionPolicy Bypass -File scripts/setup_py_env.ps1 -Profile model3d
+#   powershell -ExecutionPolicy Bypass -File scripts/setup_py_env.ps1 -Profile full
+# 手动完整复现：
 #   py -3.11 -m venv .venv
 #   .venv\Scripts\python -m pip install -r chain/requirements.lock
-#   .venv\Scripts\python chain/env_lock.py --strict
+#   .venv\Scripts\python chain/env_lock.py --strict --profile full
 #
-# 线稿链（lineart-output）：numpy + opencv(cv2) + pillow
+# 线稿链（lineart-output）：numpy + opencv-contrib + pillow
+# 只能保留一个 OpenCV 分发：abstract_lineart.py 使用 cv2.ximgproc.thinning。
+# opencv-python / opencv-python-headless / opencv-contrib-python-headless
+# 与 contrib GUI 版共享 cv2，禁止同时安装；本锁唯一保留 contrib GUI 分发。
 numpy==2.3.4
 opencv-contrib-python==5.1.0.95
-opencv-python==5.0.0.93
-opencv-python-headless==5.0.0.93
 pillow==10.4.0
 # 3D 内核（model3d-output，mf/）：numpy + scipy（可选加速后端未装，缺失会自动回退）
 scipy==1.17.1
 # 生产 STEP（product-chain / cad_fillet_export.py）：OpenCASCADE 8.0 官方绑定
+# OCP 8.0.1.1.0 声明 Python >=3.11,<3.15，并依赖 cadquery-ocp-proxy 与 vtk==9.6.2。
+# 注意：3.11 只是 Python 兼容基线；尚未在干净 venv 验证 OCP 安装，也未在本轮
+# 执行真实 STEP 导出/回读/AP242 PMI。导入成功不等于 STEP 功能已验证。
 cadquery-ocp==8.0.1.1.0
 cadquery-ocp-proxy==8.0.1.1.0
 # 可选：PCB 几何/网络辅助（当前链不强制依赖）
@@ -22,5 +34,7 @@ shapely==2.2.0
 
 # 说明：
 # 1) manifold3d / xatlas / trimesh 未安装；model3d 内置内核会回退，不影响 G5。
-# 2) 默认 Python 3.14/3.15 没有 cv2 轮子，线稿链必须用 3.11（`py -3.11`）。
-# 3) ffmpeg 为可选外部工具：缺失时 extract_frames 回退 OpenCV 解码。
+# 2) ffmpeg 为可选外部工具：缺失时 extract_frames 回退 OpenCV 解码。
+# 3) 浏览门禁、3D 预览和离线报告不需要 Python；--profile core 只检查标准库脚本。
+# 4) 若检测到多个 OpenCV 分发，请新建/重建 venv；不要在原环境逐个覆盖安装。
+#    系统 Python 中已有的多个分发不应由本项目擅自卸载。

@@ -375,7 +375,10 @@ pub fn list(root: &Path) -> Json {
     let connectors: Vec<Json> = registry::all().iter().map(|d| view(root, d)).collect();
     let mut store = Json::obj();
     store.set("backend", Json::Str("Windows DPAPI".into()));
-    store.set("file", Json::Str("%LOCALAPPDATA%\\yuheng\\secrets.dat".into()));
+    store.set(
+        "file",
+        Json::Str(secrets::path().display().to_string()),
+    );
     store.set("write_only", Json::Bool(true));
     store.set("note", Json::Str("密钥只写不读；API 只返回 has_secret 与字段名".into()));
     let mut out = Json::obj();

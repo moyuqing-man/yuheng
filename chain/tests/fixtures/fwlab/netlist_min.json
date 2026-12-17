@@ -1,0 +1,23 @@
+{
+  "schema": "productchain/netlist@2",
+  "board_mm": [40.0, 30.0],
+  "pads": [
+    {"ref": "U1", "name": "VDD", "pin": "1", "num": "1", "net": "VDD33", "x": 10.0, "y": 10.0, "w": 1.5, "h": 0.3},
+    {"ref": "U1", "name": "VSS", "pin": "2", "num": "2", "net": "GND", "x": 10.0, "y": 11.0, "w": 1.5, "h": 0.3},
+    {"ref": "U1", "name": "NRST", "pin": "3", "num": "3", "net": "NRST", "x": 10.0, "y": 12.0, "w": 1.5, "h": 0.3},
+    {"ref": "U1", "name": "BOOT0", "pin": "4", "num": "4", "net": "BOOT0", "x": 10.0, "y": 13.0, "w": 1.5, "h": 0.3},
+    {"ref": "U1", "name": "SWDIO", "pin": "5", "num": "5", "net": "SWDIO", "x": 10.0, "y": 14.0, "w": 1.5, "h": 0.3},
+    {"ref": "U1", "name": "SWCLK", "pin": "6", "num": "6", "net": "SWCLK", "x": 10.0, "y": 15.0, "w": 1.5, "h": 0.3},
+    {"ref": "U1", "name": "USART1_TX", "pin": "7", "num": "7", "net": "VTX_TX", "x": 10.0, "y": 16.0, "w": 1.5, "h": 0.3},
+    {"ref": "U1", "name": "USART1_RX", "pin": "8", "num": "8", "net": "VTX_RX", "x": 10.0, "y": 17.0, "w": 1.5, "h": 0.3},
+    {"ref": "J8", "name": "3V3", "pin": "1", "num": "1", "net": "VDD33", "x": 20.0, "y": 10.0, "w": 1.0, "h": 1.0},
+    {"ref": "J8", "name": "SWDIO", "pin": "2", "num": "2", "net": "SWDIO", "x": 20.0, "y": 11.0, "w": 1.0, "h": 1.0},
+    {"ref": "J8", "name": "SWCLK", "pin": "3", "num": "3", "net": "SWCLK", "x": 20.0, "y": 12.0, "w": 1.0, "h": 1.0},
+    {"ref": "J8", "name": "NRST", "pin": "4", "num": "4", "net": "NRST", "x": 20.0, "y": 13.0, "w": 1.0, "h": 1.0},
+    {"ref": "J8", "name": "GND", "pin": "5", "num": "5", "net": "GND", "x": 20.0, "y": 14.0, "w": 1.0, "h": 1.0},
+    {"ref": "J7", "name": "+5V", "pin": "1", "num": "1", "net": "+5V", "x": 25.0, "y": 10.0, "w": 1.0, "h": 1.0},
+    {"ref": "J7", "name": "GND", "pin": "2", "num": "2", "net": "GND", "x": 25.0, "y": 11.0, "w": 1.0, "h": 1.0},
+    {"ref": "J7", "name": "RX", "pin": "3", "num": "3", "net": "VTX_TX", "x": 25.0, "y": 12.0, "w": 1.0, "h": 1.0},
+    {"ref": "J7", "name": "TX", "pin": "4", "num": "4", "net": "VTX_RX", "x": 25.0, "y": 13.0, "w": 1.0, "h": 1.0}
+  ]
+}

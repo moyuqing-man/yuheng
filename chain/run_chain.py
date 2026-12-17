@@ -140,9 +140,15 @@ def norm_hex(value: Any) -> str:
 
 # ---------------------------------------------------------------- E1 一条命令
 def resolve_interpreter(prefer: str = "") -> str:
-    """优先用能 import cv2 + numpy 的解释器；没有就退回当前解释器。"""
+    """优先显式配置/项目 .venv，再找能 import cv2 + numpy + scipy 的解释器。"""
     if prefer and prefer != "auto":
         return prefer
+    configured = os.environ.get("YUHENG_PYTHON", "").strip()
+    if configured:
+        return configured
+    venv_python = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    if venv_python.is_file():
+        return str(venv_python)
     candidates: list[str] = []
     try:
         out = subprocess.run(["py", "-0p"], capture_output=True, text=True, timeout=20).stdout

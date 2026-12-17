@@ -75,10 +75,16 @@ fn gates_digest(root: &Path) -> String {
     if crate::registry::find("gate.brief").is_none() {
         return String::new();
     }
-    let mut a = HashMap::new();
-    a.insert("project".to_string(), "drone-product".to_string());
+    // 不写死样件名：由插件按当前工作区解析唯一交付包；没有/多个时返回明确 no_project 提示。
+    let a = HashMap::new();
     match tools::call(root, "gate.brief", &a) {
-        Ok(v) => trunc(&v.to_compact(), 1200),
+        Ok(v) => {
+            if v.get("code").and_then(|x| x.as_str()) == Some("no_project") {
+                "当前工作区没有唯一可用交付包（no_project）；请先选择或新建交付包，再查询门禁摘要。".to_string()
+            } else {
+                trunc(&v.to_compact(), 1200)
+            }
+        }
         Err(e) => format!("摘要读取失败：{}", e.message),
     }
 }
@@ -167,9 +173,16 @@ fn run_worker(
     let mut steps: Vec<Json> = Vec::new();
     let mut summary = String::new();
     let mut status = "done";
+    let mut trace = crate::agent::RequestRouteTrace::default();
+    let mut selected_route: Option<crate::store::Route> = None;
     for step in 0..max_steps.max(1) {
-        let turn = match crate::agent::chat_once(&cfg, &messages, Some(&schema)) {
-            Ok(t) => t,
+        let turn = match crate::agent::chat_once_routed_full(root, &cfg, &messages, Some(&schema)) {
+            Ok((turn, route, attempts, fallback)) => {
+                trace.extend_attempts(attempts);
+                trace.record(route.id, fallback, step + 1);
+                selected_route = Some(route);
+                turn
+            }
             Err(e) => {
                 status = "error";
                 summary = format!("调用模型失败：{}", e.message);
@@ -241,6 +254,13 @@ fn run_worker(
     o.set("verified", Json::Bool(verified));
     o.set("summary", Json::Str(trunc(summary.trim(), 1200)));
     o.set("steps", Json::Arr(steps.clone()));
+    if let Some(route) = selected_route {
+        o.set("route_id", Json::Num(route.id as f64));
+        o.set("route", Json::Str(route.label));
+        o.set("selected_route_id", Json::Num(route.id as f64));
+        o.set("selected_model", Json::Str(route.model));
+    }
+    trace.apply_json(&mut o);
     WorkerOut { json: o, steps: steps.len() }
 }
 
@@ -317,7 +337,7 @@ pub fn agent_plan(root: &Path, args: &HashMap<String, String>) -> Result<Json, T
         trunc(&ctx, 2200)
     );
     let messages = vec![msg("system", &supervisor_plan_prompt()), msg("user", &user)];
-    let turn = crate::agent::chat_once(&cfg, &messages, None)?;
+    let (turn, route, _fallback) = crate::agent::chat_once_routed(root, &cfg, &messages, None)?;
     let parsed = extract_json(&turn.content);
     let tasks = parsed
         .as_ref()
@@ -331,7 +351,8 @@ pub fn agent_plan(root: &Path, args: &HashMap<String, String>) -> Result<Json, T
         });
     let mut out = Json::obj();
     out.set("goal", Json::Str(goal));
-    out.set("model", Json::Str(crate::agent::model_name(&cfg)));
+    out.set("model", Json::Str(route.model));
+    out.set("route_id", Json::Num(route.id as f64));
     out.set("tasks", Json::Arr(tasks));
     out.set("rag", rag_meta);
     out.set("parsed", Json::Bool(parsed.is_some()));
@@ -357,7 +378,7 @@ pub fn agent_orchestrate(root: &Path, args: &HashMap<String, String>) -> Result<
         .unwrap_or(3)
         .clamp(1, 5);
     let cfg = crate::agent::load_config(root);
-    if crate::agent::model_name(&cfg).is_empty() {
+    if crate::agent::route_candidates(root)?.is_empty() {
         return Err(err(
             "config",
             "没有配置模型：先在「设置 → 模型」填 base_url / 模型名",
@@ -384,11 +405,15 @@ pub fn agent_orchestrate(root: &Path, args: &HashMap<String, String>) -> Result<
         gates_digest(root),
         trunc(&context, 2200)
     );
-    let plan_turn = crate::agent::chat_once(
+    let mut route_trace = crate::agent::RequestRouteTrace::default();
+    let (plan_turn, mut selected_route, plan_attempts, plan_fallback) = crate::agent::chat_once_routed_full(
+        root,
         &cfg,
         &vec![msg("system", &supervisor_plan_prompt()), msg("user", &plan_user)],
         None,
     )?;
+    route_trace.extend_attempts(plan_attempts);
+    route_trace.record(selected_route.id, plan_fallback, 1);
     let plan_raw = extract_json(&plan_turn.content);
     let mut tasks = plan_raw
         .as_ref()
@@ -413,6 +438,7 @@ pub fn agent_orchestrate(root: &Path, args: &HashMap<String, String>) -> Result<
         let wgoal = t.get("goal").and_then(|x| x.as_str()).unwrap_or("");
         let w = run_worker(root, &mut hub, id, role, wgoal, &trunc(&context, 1600), worker_steps);
         all_steps += w.steps;
+        route_trace.merge_json(&w.json, 2);
         workers.push(w.json);
     }
 
@@ -433,7 +459,8 @@ pub fn agent_orchestrate(root: &Path, args: &HashMap<String, String>) -> Result<
         goal,
         trunc(&digest, 6000)
     );
-    let final_turn = crate::agent::chat_once(
+    let (final_turn, final_route, final_attempts, final_fallback) = crate::agent::chat_once_routed_full(
+        root,
         &cfg,
         &vec![
             msg("system", &supervisor_final_prompt()),
@@ -441,6 +468,9 @@ pub fn agent_orchestrate(root: &Path, args: &HashMap<String, String>) -> Result<
         ],
         None,
     )?;
+    route_trace.extend_attempts(final_attempts);
+    route_trace.record(final_route.id, final_fallback, 3);
+    selected_route = final_route;
     let parsed = extract_json(&final_turn.content);
     let (reply, actions) = match parsed {
         Some(v) => {
@@ -487,7 +517,13 @@ pub fn agent_orchestrate(root: &Path, args: &HashMap<String, String>) -> Result<
     out.set("mode", Json::Str("orchestra".into()));
     out.set("session", Json::Str(session.clone()));
     out.set("goal", Json::Str(goal.clone()));
-    out.set("model", Json::Str(crate::agent::model_name(&cfg)));
+    out.set("model", Json::Str(selected_route.model.clone()));
+    out.set("route_id", Json::Num(selected_route.id as f64));
+    out.set("selected_route_id", Json::Num(selected_route.id as f64));
+    out.set("selected_model", Json::Str(selected_route.model.clone()));
+    out.set("selected_label", Json::Str(selected_route.label.clone()));
+    // 与 agent.run/chat 相同的累计降级契约：保留首次降级、最后一次与总次数。
+    route_trace.apply_json(&mut out);
     out.set("reply", Json::Str(reply.clone()));
     out.set("tasks", Json::Arr(tasks.clone()));
     out.set("workers", Json::Arr(workers.clone()));

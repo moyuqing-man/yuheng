@@ -8,6 +8,7 @@
 //! - 诊断文本默认脱敏（家目录 → `%USERPROFILE%`，项目根 → `<PROJECT_ROOT>`）。
 
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::fs;
 use std::net::TcpStream;
 use std::path::Path;
@@ -48,10 +49,21 @@ fn obj_check(
 
 /* ------------------------------ Python ------------------------------ */
 
-fn find_python() -> Option<(String, Vec<String>)> {
-    for (cmd, pre) in [("python", Vec::<String>::new()), ("py", vec!["-3".to_string()])] {
-        let mut c = Command::new(cmd);
-        for a in &pre {
+fn python_candidates(root: &Path) -> Vec<Vec<OsString>> {
+    yuheng_daemon::py::candidates(root)
+}
+
+fn command_display(cand: &[OsString]) -> String {
+    cand.iter()
+        .map(|x| x.to_string_lossy())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn find_python(root: &Path) -> Option<(Vec<OsString>, String)> {
+    for cand in python_candidates(root) {
+        let mut c = Command::new(&cand[0]);
+        for a in &cand[1..] {
             c.arg(a);
         }
         if let Ok(out) = c.arg("--version").output() {
@@ -61,34 +73,62 @@ fn find_python() -> Option<(String, Vec<String>)> {
             } else {
                 text
             };
-            if out.status.success() || !text.is_empty() {
-                return Some((cmd.to_string(), pre));
+            if out.status.success() || text.starts_with("Python ") {
+                return Some((cand, text));
             }
         }
     }
     None
 }
 
-fn python_missing_modules(cmd: &str, pre: &[String]) -> Vec<String> {
-    // 只检查链路真正 import 的包：numpy / cv2 / PIL / scipy
-    let code = "import importlib.util as u; mods=[('numpy','numpy'),('cv2','opencv'),('PIL','pillow'),('scipy','scipy')]; print(','.join(n for m,n in mods if u.find_spec(m) is None))";
-    let mut c = Command::new(cmd);
-    for a in pre {
+fn python_probe(cand: &[OsString]) -> Result<(Vec<String>, Vec<String>, String), String> {
+    // 只做 find_spec 与发行版元数据探测，不 import cv2/OCP，避免共享模块被覆盖后误判。
+    let code = r#"
+import importlib.util as u
+import importlib.metadata as m
+mods=[('numpy','numpy'),('cv2','opencv-contrib'),('PIL','pillow'),('scipy','scipy'),('OCP','OCP')]
+print('MISSING=' + ','.join(n for mod,n in mods if u.find_spec(mod) is None))
+dists=['opencv-contrib-python','opencv-contrib-python-headless','opencv-python','opencv-python-headless']
+found=[]
+for name in dists:
+    try:
+        found.append(name + '==' + m.version(name))
+    except Exception:
+        pass
+print('OPENCV=' + ';'.join(found))
+"#;
+    let mut c = Command::new(&cand[0]);
+    for a in &cand[1..] {
         c.arg(a);
     }
     c.arg("-c").arg(code);
     c.env("PYTHONUTF8", "1");
     c.env("PYTHONIOENCODING", "utf-8");
     match c.output() {
-        Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout)
-            .trim()
-            .split(',')
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .collect(),
-        _ => Vec::new(),
+        Ok(out) if out.status.success() => {
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            let mut missing = Vec::new();
+            let mut opencv = Vec::new();
+            for line in stdout.lines() {
+                if let Some(value) = line.strip_prefix("MISSING=") {
+                    missing = value.split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect();
+                } else if let Some(value) = line.strip_prefix("OPENCV=") {
+                    opencv = value.split(';').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect();
+                }
+            }
+            let version = stdout.lines().next().unwrap_or("").trim().to_string();
+            Ok((missing, opencv, version))
+        }
+        Ok(out) => Err(format!(
+            "python probe exited {}: {}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr).trim().chars().take(240).collect::<String>()
+        )),
+        Err(e) => Err(format!("python probe failed: {e}")),
     }
 }
+
+const PY_SETUP_HINT: &str = "powershell -ExecutionPolicy Bypass -File scripts\\setup_py_env.ps1（默认 full；只跑线稿可加 -Scenario lineart，不自动下载 Python）";
 
 /* ------------------------------ 端口 / 磁盘 ------------------------------ */
 
@@ -196,37 +236,74 @@ fn push_check(checks: &mut Vec<Json>, c: Json) {
 pub fn report(root: &Path, port: u16, redact: bool) -> Json {
     let mut checks: Vec<Json> = Vec::new();
 
-    /* 1) Python 与依赖 */
-    match find_python() {
-        Some((cmd, pre)) => {
-            let mut c = Command::new(&cmd);
-            for a in &pre {
-                c.arg(a);
-            }
-            let ver = c
-                .arg("--version")
-                .output()
-                .ok()
-                .map(|o| {
-                    let s = String::from_utf8_lossy(&o.stdout).trim().to_string();
-                    if s.is_empty() {
-                        String::from_utf8_lossy(&o.stderr).trim().to_string()
-                    } else {
-                        s
-                    }
-                })
-                .unwrap_or_default();
-            let missing = python_missing_modules(&cmd, &pre);
-            if missing.is_empty() {
+    /* 1) Python 与可选场景依赖；浏览门禁/3D/报告不依赖 Python。 */
+    match find_python(root) {
+        Some((cand, ver)) => {
+            let cmd = command_display(&cand);
+            let probe = python_probe(&cand);
+            if let Err(error) = &probe {
+                push_check(
+                    &mut checks,
+                    obj_check(
+                        "python",
+                        "Python 与依赖",
+                        "warn",
+                        &format!("{}（{}）· 依赖探测失败：{}", ver, cmd, error),
+                        "不能据此认定依赖齐全；浏览门禁、3D 预览和报告不受影响",
+                        Some(("setup_python_env", "检查 Python 环境", PY_SETUP_HINT)),
+                    ),
+                );
+            } else {
+            let (missing, opencv, _) = probe.unwrap_or_default();
+            let opencv_count = opencv.len();
+            let contrib_only = opencv_count == 1
+                && opencv[0].starts_with("opencv-contrib-python==");
+            if opencv_count > 1 {
+                push_check(
+                    &mut checks,
+                    obj_check(
+                        "python",
+                        "Python 与依赖",
+                        "warn",
+                        &format!("{}（{}）· 检测到多个 OpenCV 分发：{}", ver, cmd, opencv.join(" / ")),
+                        "共享 cv2 可能已被覆盖，线稿结果不可信；请重建项目 venv，不要继续逐个覆盖系统包",
+                        Some(("setup_python_env", "修复 Python 环境", PY_SETUP_HINT)),
+                    ),
+                );
+            } else if opencv_count == 1 && !contrib_only {
+                push_check(
+                    &mut checks,
+                    obj_check(
+                        "python",
+                        "Python 与依赖",
+                        "warn",
+                        &format!("{}（{}）· OpenCV 分发不是 contrib：{}", ver, cmd, opencv[0]),
+                        "headless/python 不保证 cv2.ximgproc.thinning；请在全新 venv 只安装 opencv-contrib-python",
+                        Some(("setup_python_env", "修复 OpenCV 分发", PY_SETUP_HINT)),
+                    ),
+                );
+            } else if missing.is_empty() && contrib_only {
                 push_check(
                     &mut checks,
                     obj_check(
                         "python",
                         "Python 与依赖",
                         "ok",
-                        &format!("{}（{}）· numpy/opencv/pillow/scipy 已就绪", ver, cmd),
-                        "",
+                        &format!("{}（{}）· numpy/opencv-contrib/pillow/scipy/OCP 已安装（导入与锁版本请跑 env_lock）", ver, cmd),
+                        "Python 3.11 是版本兼容基线；OCP 可发现不等于真实 STEP 导出/回读/PMI 已验证，3.12+ 尚未完成整套锁验证",
                         None,
+                    ),
+                );
+            } else if missing.is_empty() {
+                push_check(
+                    &mut checks,
+                    obj_check(
+                        "python",
+                        "Python 与依赖",
+                        "warn",
+                        &format!("{}（{}）· 模块可发现，但无法确认唯一 OpenCV 分发元数据", ver, cmd),
+                        "请运行 env_lock 核对版本与分发；不要把 cv2 可导入等同于 contrib 验证通过",
+                        Some(("setup_python_env", "核对 Python 环境", PY_SETUP_HINT)),
                     ),
                 );
             } else {
@@ -236,15 +313,12 @@ pub fn report(root: &Path, port: u16, redact: bool) -> Json {
                         "python",
                         "Python 与依赖",
                         "warn",
-                        &format!("{}（{}）· 缺可选包：{}", ver, cmd, missing.join(", ")),
-                        "链路里的线稿 / 建模脚本需要这些包（不影响内核与界面）",
-                        Some((
-                            "install_python_deps",
-                            "查看安装命令",
-                            "按 chain/requirements.lock 安装：python -m pip install -r chain/requirements.lock（不自动安装）",
-                        )),
+                        &format!("{}（{}）· 未安装/不可发现：{}", ver, cmd, missing.join(", ")),
+                        "仅影响对应可选场景：线稿需 opencv-contrib/numpy/pillow，建模需 scipy，STEP 需 OCP；不影响门禁、3D 预览和报告浏览",
+                        Some(("setup_python_env", "查看分场景安装命令", PY_SETUP_HINT)),
                     ),
                 );
+            }
             }
         }
         None => {
@@ -253,13 +327,13 @@ pub fn report(root: &Path, port: u16, redact: bool) -> Json {
                 obj_check(
                     "python",
                     "Python 与依赖",
-                    "fail",
-                    "未找到 python / py -3",
-                    "交付链脚本、3D 重建、bench 等工具不可用（内核 / 界面仍可只读浏览）",
+                    "warn",
+                    "未找到 YUHENG_PYTHON、项目 .venv 或系统 python / py -3",
+                    "看门禁、3D 预览和报告不需要 Python；只有运行链脚本、线稿、建模或 STEP 时才需要安装",
                     Some((
                         "install_python",
-                        "安装 Python 3",
-                        "装好 Python 3.11+ 并加入 PATH 后重新运行 doctor",
+                        "安装 Python 3.11（仅高级脚本需要）",
+                        "安装 64 位 Python 3.11 后运行：powershell -ExecutionPolicy Bypass -File scripts\\setup_py_env.ps1。核心标准库脚本可按依赖使用 3.10+；不会自动下载 Python",
                     )),
                 ),
             );

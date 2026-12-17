@@ -552,25 +552,95 @@ pub static BUILTIN: &[ToolSpec] = &[
         lite: false,
     },
     ToolSpec {
+        name: "agent.context",
+        group: "agent",
+        summary: "只读：按当前路由窗口计算 output_reserve / available_input / history_limit；窗口装不下工具注入时返回 context_config_invalid。",
+        safety: Safety::ReadOnly,
+        args: &[
+            ArgSpec { name: "history_input_tokens", ty: "int", required: false, default: "0", desc: "手动历史上限；0=按窗口自动" },
+            ArgSpec { name: "system_tools_tokens", ty: "int", required: false, default: "0", desc: "系统/工具/RAG 注入估算，用于预算校验" },
+        ],
+        returns: "{action,plan:{context_window,window_known,window_estimated,output_reserve,system_tools_tokens,safety_margin,available_input,history_limit,history_limit_source,context_auto},budget_chars,route_id,model}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "agent.context.compress",
+        group: "agent",
+        summary: "写操作：立即压缩指定会话的请求历史，被折叠的原始消息归档到 compressed_archive，可恢复。",
+        safety: Safety::WritesFs,
+        args: &[
+            ArgSpec { name: "session", ty: "string", required: false, default: "main", desc: "要压缩的会话名" },
+            ArgSpec { name: "history_input_tokens", ty: "int", required: false, default: "0", desc: "手动历史上限；0=按窗口自动" },
+            ArgSpec { name: "system_tools_tokens", ty: "int", required: false, default: "0", desc: "系统/工具/RAG 注入估算" },
+        ],
+        returns: "{action,plan,budget_chars,route_id,model,compressed,before_messages,after_messages,info?,note?}",
+        lite: false,
+    },
+    ToolSpec {
         name: "agent.local",
         group: "agent",
-        summary: "本机模型体检：找 llama-server、扫 .gguf 模型、看 8090 是否已在跑。",
+        summary: "本机模型体检：有限发现 llama-server、扫描 GGUF、按当前路由端口健康检查；probe_devices=1 时枚举 Vulkan GPU。",
         safety: Safety::ReadOnly,
-        args: &[],
-        returns: "{llama:{found,path},models:[{name,path,file,gb}],running:{port,ok},base_url,model}",
+        args: &[
+            ArgSpec { name: "probe_devices", ty: "bool", required: false, default: "false", desc: "1=执行 --list-devices（最多 10 秒）" },
+            ArgSpec { name: "port", ty: "int", required: false, default: "", desc: "无本地路由时的检查端口，默认 8090" },
+        ],
+        returns: "{llama:{found,path},llama_path,models:[{name,display_name,group,path,file,gb}],running:{port,ok,managed,pid,stale},backend,devices:[{id,name,total_mib,free_mib,recommended}],log_path,warning,instances}",
         lite: false,
     },
     ToolSpec {
         name: "agent.local.start",
         group: "agent",
-        summary: "一键启用本地模型：起 llama-server（无窗口）、等端口、把地址写进配置。",
+        summary: "启动或接入本地 llama.cpp：健康检查和模型匹配后才写路由；Vulkan 优先独显，日志与 PID 运行记录落用户目录。",
         safety: Safety::Executes,
         args: &[
-            ArgSpec { name: "model", ty: "string", required: true, default: "", desc: ".gguf 完整路径" },
-            ArgSpec { name: "llama", ty: "string", required: false, default: "", desc: "llama-server 路径，留空自动找" },
-            ArgSpec { name: "port", ty: "int", required: false, default: "8090", desc: "监听端口" },
+            ArgSpec { name: "model", ty: "string", required: false, default: "", desc: ".gguf 完整路径（model_path 的兼容别名）" },
+            ArgSpec { name: "model_path", ty: "string", required: false, default: "", desc: ".gguf 完整路径" },
+            ArgSpec { name: "llama", ty: "string", required: false, default: "", desc: "llama-server 路径（llama_path 兼容别名）" },
+            ArgSpec { name: "llama_path", ty: "string", required: false, default: "", desc: "llama-server 路径" },
+            ArgSpec { name: "route_id", ty: "int", required: false, default: "", desc: "从已保存路由读取 model_path" },
+            ArgSpec { name: "port", ty: "int", required: false, default: "当前本地路由或 8090", desc: "1–65535；显式非法值返回 invalid_argument" },
+            ArgSpec { name: "device", ty: "string", required: false, default: "推荐独显", desc: "cpu / Vulkan0 / VulkanN" },
+            ArgSpec { name: "gpu_device", ty: "string", required: false, default: "", desc: "device 的兼容别名" },
+            ArgSpec { name: "gpu_layers", ty: "int", required: false, default: "99(Vulkan)/0(CPU)", desc: "-ngl 层数" },
+            ArgSpec { name: "context_window", ty: "int", required: false, default: "8192", desc: "llama.cpp -c 上下文" },
+            ArgSpec { name: "flash_attention", ty: "bool", required: false, default: "true", desc: "旧版本不支持时最多兼容重试一次" },
         ],
-        returns: "{ok,reused,port,base_url,model,config}",
+        returns: "{ok,reused,port,pid,base_url,model,route_id,device,context_window,log_path,flash_retry}；错误对象含 log_path/log_tail/suggestion（早期路径/参数错误给预期日志路径）",
+        lite: false,
+    },
+    ToolSpec {
+        name: "agent.local.stop",
+        group: "agent",
+        summary: "只停止有玉衡运行记录且 PID/路径/启动时间匹配的 llama-server；绝不停止外部已有服务或同名进程。",
+        safety: Safety::Executes,
+        args: &[ArgSpec { name: "port", ty: "int", required: false, default: "当前本地路由端口", desc: "运行记录端口" }],
+        returns: "{ok,stopped,pid,port} 或 stale_process/identity_mismatch/not_managed",
+        lite: false,
+    },
+    ToolSpec {
+        name: "agent.local.status",
+        group: "agent",
+        summary: "查看当前或指定本地路由的健康、模型匹配、PID 记录、stale 与是否可停止。未指定期望模型时 model_match=null，仅报告 compatible。",
+        safety: Safety::ReadOnly,
+        args: &[
+            ArgSpec { name: "route_id", ty: "int", required: false, default: "", desc: "路由 id；留空取当前本地路由" },
+            ArgSpec { name: "port", ty: "int", required: false, default: "", desc: "无路由时指定端口" },
+        ],
+        returns: "{port,port_open,ok,running,healthy,compatible,model_match,match_basis,managed,can_stop,external,pid,stale,log_path}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "agent.local.log",
+        group: "agent",
+        summary: "读取当前本地模型日志末尾；只返回 llama 自身输出，不含 API Key。",
+        safety: Safety::ReadOnly,
+        args: &[
+            ArgSpec { name: "port", ty: "int", required: false, default: "当前本地路由端口", desc: "日志端口" },
+            ArgSpec { name: "lines", ty: "int", required: false, default: "40", desc: "末尾行数，最多 400" },
+            ArgSpec { name: "device", ty: "bool", required: false, default: "false", desc: "1=读 GPU 枚举日志" },
+        ],
+        returns: "{port,log_path,log_tail,lines}",
         lite: false,
     },
     ToolSpec {
@@ -672,7 +742,7 @@ pub static BUILTIN: &[ToolSpec] = &[
     ToolSpec {
         name: "rag.build",
         group: "rag",
-        summary: "重建检索索引（docs / spec / gates / sim 等），写 runs/rag/chunks.json。",
+        summary: "重建检索索引（当前工作区 docs / deliverables / output 等动态发现），写 runs/rag/chunks.json。",
         safety: Safety::WritesFs,
         args: A_RAG_BUILD,
         returns: "{path,exists,chunks,files,built_at,state}",
@@ -791,11 +861,19 @@ pub static BUILTIN: &[ToolSpec] = &[
             ArgSpec { name: "id", ty: "int", required: false, default: "", desc: "路由 id（update/delete/move/test）" },
             ArgSpec { name: "label", ty: "string", required: false, default: "", desc: "显示名，如 本地 / 云端" },
             ArgSpec { name: "base_url", ty: "string", required: false, default: "", desc: "OpenAI 兼容地址" },
-            ArgSpec { name: "api_key", ty: "string", required: false, default: "", desc: "key 只写本机数据库" },
+            ArgSpec { name: "api_key", ty: "string", required: false, default: "", desc: "更新时空值不修改；非空替换；clear_api_key=1 才清空" },
             ArgSpec { name: "model", ty: "string", required: false, default: "", desc: "模型名或接入点 ID" },
             ArgSpec { name: "priority", ty: "int", required: false, default: "", desc: "越小越先试" },
             ArgSpec { name: "enabled", ty: "bool", required: false, default: "true", desc: "1/0" },
-            ArgSpec { name: "timeout", ty: "int", required: false, default: "120", desc: "单次请求超时秒" },
+            ArgSpec { name: "timeout", ty: "int", required: false, default: "120", desc: "单次请求超时秒（timeout_s 同义）" },
+            ArgSpec { name: "timeout_s", ty: "int", required: false, default: "", desc: "单次请求超时秒" },
+            ArgSpec { name: "provider", ty: "string", required: false, default: "", desc: "llama.cpp / deepseek / openai-compatible 等" },
+            ArgSpec { name: "context_window", ty: "int", required: false, default: "0", desc: "总上下文 tokens；0=未知（WP4 使用）" },
+            ArgSpec { name: "max_output_tokens", ty: "int", required: false, default: "0", desc: "输出上限；0=保守默认 2048" },
+            ArgSpec { name: "context_auto", ty: "bool", required: false, default: "true", desc: "是否允许 WP4 自动上下文预算/压缩" },
+            ArgSpec { name: "llama_path", ty: "string", required: false, default: "", desc: "本地 llama-server 路径" },
+            ArgSpec { name: "model_path", ty: "string", required: false, default: "", desc: "本地 GGUF 路径" },
+            ArgSpec { name: "gpu_device", ty: "string", required: false, default: "", desc: "cpu / Vulkan0 / VulkanN" },
             ArgSpec { name: "dir", ty: "string", required: false, default: "up", desc: "move 方向 up/down" },
         ],
         returns: "{action,routes:[...],results?}",
@@ -922,7 +1000,7 @@ pub static BUILTIN: &[ToolSpec] = &[
             ty: "string",
             required: true,
             default: "",
-            desc: "deliverables 下的一级目录名，如 drone3d",
+            desc: "deliverables 下的一级目录名（例如当前工作区的某个资产包）",
         }],
         returns: "{name,dir,title,subject_type,stats,part_count,parts,glb,glb_main,glb_exploded,meshes_js,meshes_global,step_validate,selfcheck}",
         lite: false,
@@ -2212,6 +2290,27 @@ pub fn reload(root: &Path) {
     *lock.write().unwrap_or_else(|e| e.into_inner()) = snap;
 }
 
+/// 单元测试不启动插件进程，仅注入工具元数据以验证安全级别/审批规则。
+#[cfg(test)]
+pub fn register_test_tool(tool: ToolSpec) {
+    let lock = REG.get_or_init(|| RwLock::new(builtin_snap()));
+    let mut guard = lock.write().unwrap_or_else(|e| e.into_inner());
+    if guard.tools.iter().any(|t| t.name == tool.name) {
+        return;
+    }
+    // 在当前快照上追加；不能像旧实现那样先替换成 builtin_snap，
+    // 否则并行测试每注册一个工具都会丢掉其他测试刚注册的插件工具。
+    let mut tools = guard.tools.to_vec();
+    tools.push(tool);
+    *guard = freeze(Reg {
+        tools,
+        owner: guard.owner.clone(),
+        plugins: guard.plugins.to_vec(),
+        routes: guard.routes.to_vec(),
+        hints: guard.hints.to_vec(),
+    });
+}
+
 fn absorb(reg: &mut Reg, mut info: PluginInfo, tools: Vec<ToolSpec>, routes: Vec<Route>, hint: &'static str) {
     let idx = reg.plugins.len();
     let mut added = 0usize;
@@ -2396,9 +2495,33 @@ pub fn call_plugin(
             None => return Err(ToolError::new("plugin", format!("插件下标 {} 不存在", idx))),
         }
     };
+    // fwlab.run --wait 的 Python 桥最长可到 1000 秒；插件进程本身必须比它
+    // 多留收尾时间，不能在内核默认 60 秒处被提前终止。后台 run 仍很快返回。
+    let is_fwlab_wait = tool == "fwlab.run"
+        && args.get("wait").map(|v| v != "false" && v != "0").unwrap_or(false);
+    let timeout = if is_fwlab_wait {
+        let task_timeout = args
+            .get("timeout")
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or_else(|| if args.get("mode").map(String::as_str) == Some("simulate") {
+                90
+            } else {
+                120
+            });
+        // 必须大于 Python 桥的 timeout+30；最大任务 3600s 时为 3660s。
+        Some(task_timeout.saturating_add(60))
+    } else {
+        None
+    };
     match policy {
-        Some((dir, m)) => plugin::call_managed(root, &dir, &m, &exe, tool, args),
-        None => plugin::call(root, &exe, tool, args),
+        Some((dir, m)) => {
+            if let Some(limit) = timeout {
+                plugin::call_managed_with_timeout(root, &dir, &m, &exe, tool, args, limit)
+            } else {
+                plugin::call_managed(root, &dir, &m, &exe, tool, args)
+            }
+        }
+        None => plugin::call_with_timeout(root, &exe, tool, args, timeout),
     }
 }
 

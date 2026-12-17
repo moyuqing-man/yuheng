@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yuheng.local/fwlab/fw-latest.schema.json",
+  "title": "yuheng/fwlab-latest@1",
+  "type": "object",
+  "required": ["schema", "updated_at", "targets"],
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "nullableSha256": {"anyOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]}
+  },
+  "properties": {
+    "schema": {"const": "yuheng/fwlab-latest@1"},
+    "updated_at": {"type": ["string", "null"], "format": "date-time"},
+    "targets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["report_path", "mode", "verdict", "source_set_sha256", "image_set_sha256", "generated_at", "report_sha256"],
+        "properties": {
+          "report_path": {"type": "string", "minLength": 1},
+          "mode": {"enum": ["visual", "simulate", "flash"]},
+          "verdict": {"enum": ["pass", "fail", "blocked", "cancelled"]},
+          "source_set_sha256": {"anyOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+          "image_set_sha256": {"anyOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+          "generated_at": {"type": "string", "format": "date-time"},
+          "report_sha256": {"$ref": "#/$defs/sha256"}
+        }
+      }
+    }
+  }
+}

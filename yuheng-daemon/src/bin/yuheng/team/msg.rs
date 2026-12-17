@@ -837,13 +837,6 @@ pub fn rooms(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolEr
 mod tests {
     use super::*;
 
-    fn tmp(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("yuheng-msg-{}-{}", tag, std::process::id()));
-        let _ = fs::remove_dir_all(&d);
-        fs::create_dir_all(&d).unwrap();
-        d
-    }
-
     fn sender(id: &str, kind: &str) -> Sender {
         Sender {
             kind: kind.to_string(),
@@ -871,7 +864,8 @@ mod tests {
 
     #[test]
     fn dm_is_invisible_to_third_party() {
-        let root = tmp("vis");
+        let env = team::test_support::TeamTestEnv::new("msg-vis");
+        let root = env.root();
         let room = parse_room("dm:agent_a__agent_b").unwrap();
         let m = make_msg(&sender("agent_a", "member"), &room, "机臂 3mm", "", Vec::new(), "");
         append(&root, &room, &m).unwrap();
@@ -887,22 +881,25 @@ mod tests {
         assert_eq!(p.get("count").and_then(|x| x.as_f64()), Some(1.0));
         let o = list_impl(&root, &room, "", false, 50, "").unwrap();
         assert_eq!(o.get("count").and_then(|x| x.as_f64()), Some(1.0));
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn group_is_readable_by_everyone() {
-        let root = tmp("group");
+        let env = team::test_support::TeamTestEnv::new("msg-group");
+        let root = env.root();
         let room = parse_room("team").unwrap();
         let m = make_msg(&sender("agent_a", "member"), &room, "早上好", "", Vec::new(), "");
         append(&root, &room, &m).unwrap();
         let out = list_impl(&root, &room, "agent_z", false, 50, "").unwrap();
         assert_eq!(out.get("count").and_then(|x| x.as_f64()), Some(1.0));
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn fs_guard_blocks_outsiders() {
+        let env = team::test_support::TeamTestEnv::new("msg-fs-guard");
+        let db_path = env.db_path();
+        assert!(db_path.starts_with(env.db.dir()));
+        assert_ne!(db_path, crate::legacy::user_dirs()[0].join("yuheng.db"));
         assert!(guard_fs("", ".yuheng/team/dm/agent_a__agent_b/20261215.jsonl").is_ok());
         assert!(guard_fs("agent_a", ".yuheng/team/dm/agent_a__agent_b/20261215.jsonl").is_ok());
         assert!(guard_fs("agent_c", ".yuheng/team/dm/agent_a__agent_b/20261215.jsonl").is_err());
@@ -912,7 +909,8 @@ mod tests {
 
     #[test]
     fn rate_limit_counts_pair() {
-        let root = tmp("rate");
+        let env = team::test_support::TeamTestEnv::new("msg-rate");
+        let root = env.root();
         let room = parse_room("dm:agent_a__agent_b").unwrap();
         for i in 0..2 {
             let m = make_msg(
@@ -927,12 +925,12 @@ mod tests {
         }
         assert!(check_rate_with(&root, &room, "agent_a", "", 2, 3).is_err());
         assert!(check_rate_with(&root, &room, "agent_a", "", 3, 3).is_ok());
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn before_cursor_trims_window() {
-        let root = tmp("cursor");
+        let env = team::test_support::TeamTestEnv::new("msg-cursor");
+        let root = env.root();
         let room = parse_room("team").unwrap();
         let mut ids = Vec::new();
         for i in 0..3 {
@@ -949,6 +947,5 @@ mod tests {
         }
         let out = list_impl(&root, &room, "", false, 50, &ids[2]).unwrap();
         assert_eq!(out.get("count").and_then(|x| x.as_f64()), Some(2.0));
-        let _ = fs::remove_dir_all(&root);
     }
 }

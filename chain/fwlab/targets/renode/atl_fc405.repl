@@ -1,0 +1,23 @@
+// ATL-FC4 STM32F405RGT6 minimal Renode platform DRAFT — UNVERIFIED.
+// fwlab refuses to execute this until the exact installed Renode model has
+// been probed and the complete CPU/FLASH/SRAM/USART1 boot loop validated.
+//
+// This intentionally does not declare IMU, barometer, ESC PWM, USB or power
+// tree models. Peripheral type names/addresses below are a starting draft,
+// not evidence that the installed Renode version supports them.
+
+cpu: CPU.CortexM @ sysbus 0
+    cpuType: "cortex-m4"
+    nvic: nvic
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+
+flash: Memory.MappedMemory @ sysbus 0x08000000
+    size: 0x100000
+
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x20000
+
+usart1: UART.STM32F4_USART @ sysbus 0x40011000
+    baudRate: 115200
+    irq: nvic 37

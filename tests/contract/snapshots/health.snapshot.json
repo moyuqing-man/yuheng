@@ -1,0 +1,12 @@
+{
+  "db": true,
+  "db_available": true,
+  "has_root": true,
+  "has_schema_version": true,
+  "has_server_root": true,
+  "has_ui_root": true,
+  "name": "yuheng-daemon",
+  "ok": true,
+  "root_exists": true,
+  "root_missing": false
+}

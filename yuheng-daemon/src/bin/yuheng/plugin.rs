@@ -621,6 +621,19 @@ pub fn call_managed(
     tool: &str,
     args: &HashMap<String, String>,
 ) -> Result<Json, ToolError> {
+    call_managed_with_timeout(root, dir, m, exe, tool, args, m.timeout_s.max(1))
+}
+
+/// 同 call_managed，但允许特定长任务（fwlab --wait）覆盖插件超时。
+pub fn call_managed_with_timeout(
+    root: &Path,
+    dir: &Path,
+    m: &Manifest,
+    exe: &Path,
+    tool: &str,
+    args: &HashMap<String, String>,
+    timeout_s: u64,
+) -> Result<Json, ToolError> {
     let started = Instant::now();
     for key in PATH_ARG_KEYS {
         if let Some(raw) = args.get(*key) {
@@ -664,7 +677,7 @@ pub fn call_managed(
         envs.push(("NO_PROXY".into(), String::new()));
         envs.push(("no_proxy".into(), String::new()));
     }
-    let res = call_inner(root, exe, Some(dir), Some(m.timeout_s.max(1)), &envs, tool, args);
+    let res = call_inner(root, exe, Some(dir), Some(timeout_s.max(1)), &envs, tool, args);
     let mut ev = Json::obj();
     ev.set("kind", Json::Str("call".into()));
     ev.set("tool", Json::Str(tool.to_string()));
@@ -699,6 +712,7 @@ fn leak(s: String) -> &'static str {
 }
 
 /// 调插件执行一个工具；写/执行的确认由内核在调用前完成，这里只负责进程协议。
+#[allow(dead_code)]
 pub fn call(
     root: &Path,
     exe: &Path,
@@ -706,6 +720,17 @@ pub fn call(
     args: &HashMap<String, String>,
 ) -> Result<Json, ToolError> {
     call_inner(root, exe, None, None, &[], tool, args)
+}
+
+/// 非管理式插件的长超时调用；None 保持默认 60 秒。
+pub fn call_with_timeout(
+    root: &Path,
+    exe: &Path,
+    tool: &str,
+    args: &HashMap<String, String>,
+    timeout_s: Option<u64>,
+) -> Result<Json, ToolError> {
+    call_inner(root, exe, None, timeout_s, &[], tool, args)
 }
 
 /// 进程协议公共实现：可选 cwd（独立目录）、超时（到点杀进程）、附加环境变量。

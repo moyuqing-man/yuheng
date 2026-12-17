@@ -332,13 +332,6 @@ fn done_impl(
 mod tests {
     use super::*;
 
-    fn tmp(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("yuheng-mail-{}-{}", tag, std::process::id()));
-        let _ = fs::remove_dir_all(&d);
-        fs::create_dir_all(&d).unwrap();
-        d
-    }
-
     fn env(id: &str) -> Json {
         let mut v = Json::obj();
         v.set("v", Json::Num(1.0));
@@ -351,7 +344,8 @@ mod tests {
 
     #[test]
     fn deliver_claim_done_roundtrip() {
-        let root = tmp("rt");
+        let test_env = team::test_support::TeamTestEnv::new("mail-rt");
+        let root = test_env.root();
         deliver(&root, "agent_a", &env("evt_1")).unwrap();
         assert!(box_dir(&root, "agent_a", "inbox").join("evt_1.json").is_file());
 
@@ -370,18 +364,17 @@ mod tests {
         d.insert("event_id".to_string(), "evt_1".to_string());
         done_impl(&root, &d, false).unwrap();
         assert!(box_dir(&root, "agent_a", "done").join("evt_1.json").is_file());
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn second_claim_is_rejected() {
-        let root = tmp("dup");
+        let test_env = team::test_support::TeamTestEnv::new("mail-dup");
+        let root = test_env.root();
         deliver(&root, "agent_b", &env("evt_2")).unwrap();
         let mut a = HashMap::new();
         a.insert("agent".to_string(), "agent_b".to_string());
         a.insert("event_id".to_string(), "evt_2".to_string());
         assert!(claim_impl(&root, &a, false).is_ok());
         assert!(claim_impl(&root, &a, false).is_err());
-        let _ = fs::remove_dir_all(&root);
     }
 }

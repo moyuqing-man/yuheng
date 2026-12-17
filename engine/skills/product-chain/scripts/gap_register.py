@@ -175,6 +175,139 @@ def sha256_file(path: str) -> str:
     return h.hexdigest()
 
 
+def _read_json_if_exists(path: str):
+    try:
+        return load_json(path) if os.path.isfile(path) else None
+    except Exception:
+        return None
+
+
+def build_firmware_readiness(firmware_dir) -> dict:
+    """从各 target 的 latest 完整报告生成四项独立 readiness。
+
+    不把主机测试、visual、real_flash 或 hardware_boot 相互替代；缺少 fwlab
+    时四项均为 open。此结构是附加字段，不改变原 14 条 spec gap 的 summary。
+    """
+    fw = os.path.abspath(os.fspath(firmware_dir))
+    fwlab = os.path.join(fw, "fwlab")
+    latest = _read_json_if_exists(os.path.join(fwlab, "latest.json")) or {}
+    entries = latest.get("targets") if isinstance(latest, dict) else None
+    entries = entries if isinstance(entries, dict) else {}
+    reports = []
+    for target_id in sorted(entries):
+        summary = entries[target_id]
+        if not isinstance(summary, dict) or not isinstance(summary.get("report_path"), str):
+            continue
+        # 只允许 latest 相对路径位于 fwlab 内；损坏/越界路径直接忽略为无证据。
+        rel = summary["report_path"].replace("\\", "/")
+        parts = rel.split("/")
+        if not rel or rel.startswith("/") or ".." in parts or (len(rel) > 1 and rel[1] == ":"):
+            continue
+        doc = _read_json_if_exists(os.path.join(fwlab, *parts))
+        if isinstance(doc, dict):
+            reports.append((target_id, doc))
+
+    sim_reports = [(tid, doc) for tid, doc in reports if doc.get("mode") == "simulate"]
+    flash_reports = [(tid, doc) for tid, doc in reports if doc.get("mode") == "flash"]
+    sim_pass = []
+    blocked = []
+    failed = []
+    for tid, doc in sim_reports:
+        error = doc.get("error") if isinstance(doc.get("error"), dict) else {}
+        if (doc.get("verdict") == "pass" and doc.get("executed") is True
+                and doc.get("evidence_level") == "instruction_simulation"):
+            sim_pass.append(tid)
+        elif doc.get("verdict") == "blocked" or error.get("code") in {
+            "FW_TOOL_MISSING", "FW_PLATFORM_UNVERIFIED", "FW_IMAGE_UNLOADABLE",
+        }:
+            blocked.append(f"{tid}:{error.get('code') or doc.get('verdict')}")
+        else:
+            failed.append(f"{tid}:{error.get('code') or doc.get('verdict') or 'invalid'}")
+    if sim_pass and not (blocked or failed):
+        sim_status = "partial"  # 多 target 时由 G7 required_targets 决定是否全部通过。
+    elif blocked:
+        sim_status = "blocked"
+    elif failed:
+        sim_status = "open"
+    else:
+        sim_status = "open"
+    sim_reason = (
+        f"pass={sim_pass}; blocked={blocked}; failed={failed}"
+        if reports else "未找到 fwlab latest/完整报告；不得把主机 13/13 当作目标机仿真"
+    )
+
+    flash_pass, boot_pass = [], []
+    for tid, doc in flash_reports:
+        real = doc.get("real_flash") if isinstance(doc.get("real_flash"), dict) else {}
+        boot = doc.get("hardware_boot") if isinstance(doc.get("hardware_boot"), dict) else {}
+        if doc.get("executed") is True and real.get("write_pass") is True \
+                and real.get("verify_pass") is True:
+            flash_pass.append(tid)
+            if real.get("reset_pass") is True and boot.get("pass") is True \
+                    and isinstance(boot.get("markers"), list) and boot.get("markers"):
+                boot_pass.append(tid)
+
+    simulated_scopes, uncovered = [], []
+    for _, doc in sim_reports + flash_reports:
+        scope = doc.get("scope") if isinstance(doc.get("scope"), dict) else {}
+        if isinstance(scope.get("simulated"), list):
+            simulated_scopes.extend(str(x) for x in scope["simulated"])
+        if isinstance(scope.get("not_covered"), list):
+            uncovered.extend(str(x) for x in scope["not_covered"])
+    if uncovered and any(
+        isinstance(doc.get("scope"), dict) and doc["scope"].get("simulated")
+        for _, doc in sim_reports
+    ):
+        peripheral_status = "partial"
+        peripheral_reason = "已有 CPU/内存/UART 等模型；仍未覆盖: " + ", ".join(sorted(set(uncovered))[:12])
+    elif any("imu" in str(x).lower() or "esc" in str(x).lower() for x in uncovered):
+        peripheral_status = "blocked"
+        peripheral_reason = "报告明确列出未建模外设: " + ", ".join(sorted(set(uncovered))[:12])
+    else:
+        peripheral_status = "open"
+        peripheral_reason = "没有可确认的 IMU/电源/PWM 等外设模型或实测证据"
+
+    common = {"gate": "G7", "source": "work/<product>/firmware/fwlab/latest.json"}
+    return {
+        "simulation": {
+            **common, "status": sim_status, "passed_targets": sim_pass,
+            "blocked_or_failed": blocked + failed,
+            # 独立 readiness 不知道产品 required_targets；全量结论由 G7 stats 给出。
+            "all_required_pass": None,
+            "reason": sim_reason,
+            "closure_criteria": "G7 required_targets 中每个 target 均有当前源码/镜像绑定、"
+                                 "UART 标记齐全且 scope 覆盖 required_scope 的 simulate pass",
+        },
+        "real_flash": {
+            **common, "status": "closed" if flash_pass else "open",
+            "passed_targets": flash_pass,
+            "reason": ("写入与读回校验通过: " + ", ".join(flash_pass))
+                      if flash_pass else "无真实 flash 写入+verify 通过证据；未执行不等于失败",
+            "closure_criteria": "目标板识别匹配、封装脚位核查完成，real_flash.write_pass/"
+                                 "verify_pass=true 且绑定同一镜像哈希与原始日志",
+        },
+        "hardware_boot": {
+            **common, "status": "closed" if boot_pass else "open",
+            "passed_targets": boot_pass,
+            "reason": (
+                "独立启动日志/标记通过: " + ", ".join(boot_pass)
+                if boot_pass else
+                "无硬件启动日志和自检标记；real_flash 成功不自动关闭本项"
+            ),
+            "closure_criteria": "真实烧录/reset 后由串口正文确认约定启动与自测标记，"
+                                 "hardware_boot.pass=true 且日志哈希有效",
+        },
+        "peripheral_model": {
+            **common, "status": peripheral_status,
+            "simulated": sorted(set(simulated_scopes)),
+            "not_covered": sorted(set(uncovered)),
+            "reason": peripheral_reason,
+            "closure_criteria": "IMU、气压/电源、ESC/PWM、USB 等按产品必需范围分别建立并验证模型；"
+                                 "未建模项必须保持 open/blocked，不得以 CPU/UART pass 替代",
+        },
+    }
+
+
 def render_md(reg: dict) -> str:
     lines = ["# spec gap 登记册（A6）", "",
              f"> 生成于 {reg['generated_at']} · 源 `{os.path.basename(reg['spec'])}` · "
@@ -197,6 +330,14 @@ def render_md(reg: dict) -> str:
     for g in reg["gaps"]:
         if g["note"]:
             lines.append(f'- **{g["id"]}**：{g["note"]}')
+    readiness = reg.get("firmware_readiness") or {}
+    if readiness:
+        lines += ["", "## 固件证据分层（不改变上述 spec gap 汇总）", ""]
+        for key, label in (("simulation", "指令仿真"), ("real_flash", "真实烧录"),
+                           ("hardware_boot", "硬件启动"), ("peripheral_model", "外设模型")):
+            item = readiness.get(key) or {}
+            lines.append(f'- **{label} / {item.get("status", "open")}**：'
+                         f'{item.get("reason", "")} 关闭判据：{item.get("closure_criteria", "")}')
     return "\n".join(lines) + "\n"
 
 
@@ -260,6 +401,9 @@ def main() -> int:
         "spec_sha256": sha256_file(spec_path),
         "gaps": rows,
         "summary": summary,
+        "firmware_readiness": build_firmware_readiness(
+            os.path.join(os.path.abspath(args.out), "firmware")
+        ),
         "status_legend": {"closed": "有产物且判据全过", "partial": "有产物/判据但只覆盖一部分",
                           "open": "只有判据或方案，无可判产物"},
     }

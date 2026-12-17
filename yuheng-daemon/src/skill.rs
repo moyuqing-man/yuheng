@@ -2240,6 +2240,10 @@ mod tests {
             ToolInfo::new("fs.write", true, false),
             ToolInfo::new("chain.run", true, true),
             ToolInfo::new("sandbox.run", true, true),
+            // 固件验证技能依赖 drone 插件提供的 fwlab 工具；测试的模拟注册表要与真实插件口径一致。
+            ToolInfo::new("fwlab.prepare", true, false),
+            ToolInfo::new("fwlab.run", true, true),
+            ToolInfo::ro("fwlab.report"),
         ]
     }
 

@@ -241,6 +241,19 @@ def link_upstream(old_gates_dir: str, new_gates: list) -> dict:
 
 
 
+def overall_chain_pass(
+    gate_pass: dict,
+    schema_ok: bool,
+    content_recheck_ok: bool,
+    graph_ok: bool,
+) -> bool:
+    """G7 与 G8–G12 同为硬门禁；不能只写进 index 而被总链退出码忽略。"""
+    return bool(
+        all(gate_pass.get(gid) for gid in ("G7", "G8", "G9", "G10", "G11", "G12"))
+        and schema_ok and content_recheck_ok and graph_ok
+    )
+
+
 def artifacts_plan_from_package(pkg: str) -> list:
     """交付清单按包内实际产物生成：清单是事实，不是手写文案。
     产品差异由各 gate 的统计体现，这里只回答「哪些目录有多少文件」。"""
@@ -261,6 +274,20 @@ def artifacts_plan_from_package(pkg: str) -> list:
                 except OSError:
                     pass
         rows.append((label, f"{rel}/", f"{n} 个文件 / {size / 1024:.0f} KB"))
+    # 固件为可选能力：只有包内确实存在 firmware/ 才列入，避免无固件产品
+    # 的 G12 多出一条无意义的“缺失”。
+    firmware_dir = os.path.join(pkg, "firmware")
+    if os.path.isdir(firmware_dir):
+        n = size = 0
+        for root, _, files in os.walk(firmware_dir):
+            for filename in files:
+                n += 1
+                try:
+                    size += os.path.getsize(os.path.join(root, filename))
+                except OSError:
+                    pass
+        rows.append(("固件源码与仿真证据", "firmware/",
+                     f"{n} 个文件 / {size / 1024:.0f} KB（默认不含二进制）"))
     return rows
 
 
@@ -324,6 +351,16 @@ def main() -> int:
                 _v = (_prof.get(_sec) or {}).get(_k)
                 if _v not in (None, "") and not os.environ.get(_ek):
                     os.environ[_ek] = str(_v)
+        _fw_sim = (_prof.get("firmware_simulation")
+                   or (_prof.get("capabilities") or {}).get("firmware_simulation") or {})
+        _required_targets = (_fw_sim.get("required_targets")
+                             if isinstance(_fw_sim, dict) else _fw_sim)
+        if _required_targets is not None and not os.environ.get(
+            "PRODUCTCHAIN_FW_SIM_TARGETS"
+        ):
+            os.environ["PRODUCTCHAIN_FW_SIM_TARGETS"] = json.dumps(
+                _required_targets, ensure_ascii=False
+            )
         _wide = (_prof.get("pcb") or {}).get("wide_nets")
         if _wide and not os.environ.get("PRODUCTCHAIN_WIDE_NETS"):
             os.environ["PRODUCTCHAIN_WIDE_NETS"] = ",".join(str(n) for n in _wide)
@@ -988,6 +1025,38 @@ def main() -> int:
         shutil.copytree(fai_dir, pkg_test, dirs_exist_ok=True)
 
     # ------------------------------------------------------------ G12 交付
+    # G12 扫描前同步同一套固件源码/fwlab 证据；旧 work 没有 fwlab 时只同步
+    # 既有文本/报告，不让“尚无 latest”导致 G12 读取或复制阶段崩溃。
+    fw_sync = {"ok": False, "skipped": True, "error": None}
+    _fw_dir = os.path.join(run_dir, "firmware")
+    _targets_raw = os.environ.get("PRODUCTCHAIN_FW_SIM_TARGETS", "").strip()
+    _fw_target_ids = []
+    if _targets_raw:
+        try:
+            _parsed_targets = json.loads(_targets_raw) if _targets_raw.startswith("[") \
+                else [x.strip() for x in _targets_raw.split(",") if x.strip()]
+            _fw_target_ids = [str(x).strip() for x in _parsed_targets if str(x).strip()]
+        except (ValueError, TypeError):
+            _fw_target_ids = []
+    if os.path.isdir(_fw_dir) and os.environ.get(
+        "PRODUCTCHAIN_FIRMWARE", ""
+    ).strip().lower() not in {"none", "off", "na"}:
+        try:
+            sys.path.insert(0, project_root) if project_root not in sys.path else None
+            from chain.fwlab import package as fw_package
+            fw_sync = fw_package.sync(
+                _fw_dir, os.path.join(package, "firmware"), project_root,
+                target_ids=_fw_target_ids or None, run_dir=run_dir,
+            )
+            _fw_readme = os.path.join(_fw_dir, "README.md")
+            if os.path.isfile(_fw_readme):
+                shutil.copyfile(_fw_readme, os.path.join(package, "docs", "FIRMWARE.md"))
+            _fw_wiring = os.path.join(_fw_dir, "WIRING.md")
+            if os.path.isfile(_fw_wiring):
+                shutil.copyfile(_fw_wiring, os.path.join(package, "docs", "WIRING.md"))
+        except Exception as exc:
+            fw_sync = {"ok": False, "skipped": False,
+                       "error": f"{type(exc).__name__}: {exc}"}
     # 交付清单由包内实际产物生成（原手写文案清单已移除，产品差异由各 gate 统计体现）
     artifacts_plan = artifacts_plan_from_package(package)
     if resolve_path:
@@ -1285,7 +1354,9 @@ def main() -> int:
                   "stats": g12g.get("stats"), "violations": len(g12g_viol),
                   "artifact": g12g_out}
 
+    fw_sync_ok = bool(fw_sync.get("ok") or fw_sync.get("skipped"))
     g12_pass = (r_docs["code"] == 0 and r_tut["code"] == 0 and len(missing) == 0
+                and fw_sync_ok
                 and stl_count == len(nom.get("parts", [])) > 0
                 and svg_count == stl_count
                 and pdf_count == stl_count and dxf_count == stl_count
@@ -1315,6 +1386,7 @@ def main() -> int:
                 "pcb_bom_unquoted": ((p2.get("bom") or {}).get("unquoted")),
                 "tutorial_sections": tut.get("sections"), "tutorial_steps": tut.get("steps"),
                 "content_check": content_stats, "model_graph": g12g_stats,
+                "firmware_package": fw_sync,
                 "bom_rows": (load_json(os.path.join(package, "MANIFEST.json"))
                              .get("bom_rows")
                              if os.path.exists(os.path.join(package, "MANIFEST.json"))
@@ -1330,6 +1402,8 @@ def main() -> int:
                + ([] if bool(tut.get("pass")) else [{"code": "TUTORIAL_INCOMPLETE"}])
                + ([] if gdoc_ok else [{"code": "GRAPH_DOC_MISSING", "node_id": "graph",
                                        "detail": "docs/MODEL_GRAPH.md 未从 model.graph.json 生成"}])
+               + ([] if fw_sync_ok else [{"code": "FW_PACKAGE_SYNC_FAIL",
+                                          "detail": fw_sync.get("error")}])
                + g12g_viol + content_viol,
                [os.path.join(package, "docs"), os.path.join(package, "models"),
                 os.path.join(package, "pcb"), content_out, graph_path, graph_doc, g12g_out])
@@ -1339,15 +1413,67 @@ def main() -> int:
     # 否则 G7 读到的永远是上一轮的 G10（G10 变绿的那一轮 G7 仍是红，要跑第二遍才对）。
     for g in (g8, g9, g10, g11, g12):
         save_json(os.path.join(gates_dir, f'{g["gate"]}.json'), g)
+    # 最终证据同步（G7 前）：外部 fwlab 任务可能在 G12 扫描后才完成。
+    # 最后一次同步必须先于 G7，保证 G7 评估的就是最终包；G7 后不再覆盖
+    # fwlab 证据，只允许更新 MANIFEST/G13 文件计数。
+    g7_sync_error = None
+    if os.path.isdir(_fw_dir) and not fw_sync.get("skipped"):
+        try:
+            fw_sync = fw_package.sync(
+                _fw_dir, os.path.join(package, "firmware"), project_root,
+                target_ids=_fw_target_ids or None, run_dir=run_dir,
+            )
+            g12.setdefault("stats", {})["firmware_package"] = fw_sync
+            _summary_path = os.path.join(run_dir, "gate_summary.json")
+            if os.path.isfile(_summary_path):
+                _summary = load_json(_summary_path)
+                _summary["artifacts"] = artifacts_plan_from_package(package)
+                save_json(_summary_path, _summary)
+                g12["stats"]["artifacts_refreshed_before_g7"] = True
+            save_json(os.path.join(gates_dir, "G12.json"), g12)
+            _manifest_path = os.path.join(package, "MANIFEST.json")
+            if os.path.isfile(_manifest_path):
+                _man = load_json(_manifest_path)
+                _man["generated_at"] = now_iso()
+                _docs = set(_man.get("docs") or [])
+                _docs.update({"FIRMWARE.md", "WIRING.md", "firmware"})
+                _man["docs"] = sorted(_docs)
+                _man["firmware"] = True
+                save_json(_manifest_path, _man)
+        except Exception as exc:
+            g7_sync_error = f"{type(exc).__name__}: {exc}"
+            fw_sync = {"ok": False, "skipped": False, "error": g7_sync_error}
+            g12["pass"] = False
+            g12["status"] = "fail"
+            g12.setdefault("violations", []).append({
+                "code": "FW_PACKAGE_SYNC_FAIL", "detail": g7_sync_error,
+            })
+            g12_pass = False
+            save_json(os.path.join(gates_dir, "G12.json"), g12)
+
     g7_path = os.path.join(gates_dir, "G7.json")
-    run(os.path.join(HERE, "g7_gate.py"), [
+    g7_argv = [
         "--work", run_dir, "--spec-repo", spec_repo,
-        "--gates", gates_dir, "--old-gates", old_gates_dir, "--out", g7_path])
+        "--gates", gates_dir, "--old-gates", old_gates_dir, "--out", g7_path,
+        "--project-root", project_root,
+    ]
+    # G12 前已把源码/证据复制到包内；对交付包做同等当前源码+清单/日志复验。
+    # 无固件或同步被跳过时仍评估 work，避免改变旧 N/A/无 fwlab 产品行为。
+    if not fw_sync.get("skipped") and fw_sync.get("ok"):
+        g7_argv += ["--archive", "--package", package]
+    run(os.path.join(HERE, "g7_gate.py"), g7_argv)
     g7 = load_json(g7_path) if os.path.exists(g7_path) else gate(
         "G7", "功能闭环与变更（固件/接线/功能测试/spec v1→v2）", "hard", False,
         {"firmware": False, "functional_test": False, "spec_change": False},
         [{"code": "FIRMWARE_MISSING", "detail": "g7_gate.py 未产出判定"}],
         [os.path.join(run_dir, "firmware")])
+
+    if g7_sync_error:
+        g7.setdefault("violations", []).append({
+            "code": "FW_PACKAGE_SYNC_FAIL", "detail": g7_sync_error,
+        })
+        g7["pass"] = False
+        g7["status"] = "fail"
 
     # ------------------------------------------------------------ G13 总检
     # E4：先把已算出的门禁落盘，再用 schema 校验；校验不通过则 G13 直接 fail。
@@ -1380,8 +1506,11 @@ def main() -> int:
         g13g, g13g_ok = {"legacy": True, "pass": True}, True
     g13g_viol = [{"code": v.get("code"), "node_id": v.get("node_id"), "detail": v.get("detail")}
                  for v in (g13g.get("violations") or [])]
-    chain_pass = (g8_pass and g9_pass and g10_pass and g11_pass and g12_pass
-                  and schema_ok and content_recheck_ok and g13g_ok)
+    gate_map = {"G7": bool(g7.get("pass")), "G8": g8_pass, "G9": g9_pass,
+                "G10": g10_pass, "G11": g11_pass, "G12": g12_pass}
+    chain_pass = overall_chain_pass(
+        gate_map, schema_ok, content_recheck_ok, g13g_ok
+    )
     file_count = sum(len(files) for _, _, files in os.walk(package))
     file_size = sum(os.path.getsize(os.path.join(dp, f))
                     for dp, _, fs in os.walk(package) for f in fs)
@@ -1389,8 +1518,6 @@ def main() -> int:
     spec_live = load_json(spec_v2_path) if os.path.exists(spec_v2_path) else {}
     spec_node_count = len(spec_live.get("nodes") or []) or spec_stats.get("nodes")
     g7_stats = g7.get("stats") or {}
-    gate_map = {"G8": g8_pass, "G9": g9_pass, "G10": g10_pass,
-                "G11": g11_pass, "G12": g12_pass}
     g13 = gate("G13", "交付包总检（含门禁 schema 校验）", "hard", chain_pass,
                {"gates": gate_map, "files": file_count,
                 "package_bytes": file_size,

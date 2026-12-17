@@ -634,7 +634,7 @@ pub fn route(root: &Path) -> Result<Json, ToolError> {
     out.set("alternatives", Json::Arr(alternatives));
     out.set("generated_at", Json::Num(now));
     out.set("generated_iso", Json::Str(crate::team::iso_local(now)));
-    out.set("mode", Json::Str(mode::effective(root)));
+    out.set("mode", Json::Str(mode::effective(root)?));
     Ok(out)
 }
 
@@ -715,18 +715,23 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
-    fn tmp_root(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "yuheng-assist-trig-{}-{}-{}",
-            tag,
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
+    struct TmpRoot {
+        root: PathBuf,
+        #[allow(dead_code)]
+        db: Option<crate::db::TestDbGuard>,
+    }
+
+    impl TmpRoot {
+        fn path(&self) -> &Path {
+            &self.root
+        }
+    }
+
+    fn tmp_root(tag: &str) -> TmpRoot {
+        let guard = crate::db::TestDbGuard::new(tag);
+        let root = guard.dir().join("workspace");
+        std::fs::create_dir_all(&root).unwrap();
+        TmpRoot { root, db: Some(guard) }
     }
 
     fn write_gate(root: &Path, dir: &str, id: &str, pass: bool, detail: &str) {
@@ -749,7 +754,8 @@ mod tests {
 
     #[test]
     fn gate_scan_and_tick_creates_suggestion_once() {
-        let root = tmp_root("gate");
+        let env = tmp_root("gate");
+        let root = env.path();
         write_gate(&root, "deliverables/demo/gates", "G8", false, "挠度超限 1.8mm");
         let gates = scan_gates(&root);
         assert_eq!(gates.len(), 1);
@@ -770,12 +776,12 @@ mod tests {
         write_gate(&root, "deliverables/demo/gates", "G8", false, "应力超限 20MPa");
         let r3 = tick(&root).unwrap();
         assert_eq!(n_created(&r3), 1);
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn goal_due_tick_and_route_top() {
-        let root = tmp_root("goal");
+        let env = tmp_root("goal");
+        let root = env.path();
         let due = crate::team::iso_local(crate::team::now_ts() + 3600.0);
         let mut a = HashMap::new();
         a.insert("title".into(), "完成支架交付包".into());
@@ -792,16 +798,15 @@ mod tests {
         // 重 tick 不重复
         let r2 = tick(&root).unwrap();
         assert_eq!(n_created(&r2), 0);
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
     fn route_idle_without_triggers() {
-        let root = tmp_root("idle");
+        let env = tmp_root("idle");
+        let root = env.path();
         let rt = route(&root).unwrap();
         assert_eq!(js_str(rt.get("top").unwrap(), "source"), "idle");
         assert!(!js_str(rt.get("top").unwrap(), "headline").is_empty());
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

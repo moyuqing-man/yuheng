@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""启动冒烟（PC-03）：起内核 serve，断言 /health、/tools、GET / 全部 200 且带关键字。
+"""启动冒烟（PC-03）：起内核 serve，仅匿名访问公开 /health 与 GET /。
+
+敏感接口授权请运行 tools/http_security_smoke.py（默认启动隔离实例）。
 
 可本地单独运行：
   python tools/smoke_serve.py
@@ -12,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -45,6 +48,12 @@ def port_free(port: int) -> bool:
         return s.connect_ex(("127.0.0.1", port)) != 0
 
 
+def free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
 def pick_port(want: int) -> int:
     if port_free(want):
         return want
@@ -74,11 +83,47 @@ def main() -> int:
     port = pick_port(args.port)
 
     tmp = tempfile.mkdtemp(prefix="yuheng-smoke-")
+    project_root = os.path.join(tmp, "workspace")
+    for directory in (
+        project_root,
+        os.path.join(tmp, "localappdata"),
+        os.path.join(tmp, "appdata"),
+        os.path.join(tmp, "userprofile"),
+        os.path.join(tmp, "temp"),
+    ):
+        os.makedirs(directory, exist_ok=True)
     env = os.environ.copy()
-    env["YUHENG_DB"] = os.path.join(tmp, "smoke.db")
+    # 不继承真实用户目录：legacy::migrate、agent.json、channels、DPAPI 密文、
+    # 临时文件和 SQLite 全部落在本次临时目录，也不会登记真实仓库项目。
+    env.update(
+        {
+            "LOCALAPPDATA": os.path.join(tmp, "localappdata"),
+            "APPDATA": os.path.join(tmp, "appdata"),
+            "USERPROFILE": os.path.join(tmp, "userprofile"),
+            "TEMP": os.path.join(tmp, "temp"),
+            "TMP": os.path.join(tmp, "temp"),
+            "YUHENG_DB": os.path.join(tmp, "db", "smoke.db"),
+            "YUHENG_CONFIG_DIR": os.path.join(tmp, "config"),
+            "YUHENG_USER_DIR": os.path.join(tmp, "config"),
+            "YUHENG_SECRETS_PATH": os.path.join(tmp, "secrets.dat"),
+            "YUHENG_MOBILE_PORT": str(free_port()),
+        }
+    )
     proc = subprocess.Popen(
-        [exe, "serve", "--port", str(port), "--root", ROOT],
-        cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        [
+            exe,
+            "serve",
+            "--port",
+            str(port),
+            "--root",
+            project_root,
+            "--ui-root",
+            ROOT,
+        ],
+        cwd=project_root,
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
     base = f"http://127.0.0.1:{port}"
     checks: list[tuple[str, bool, str]] = []
@@ -104,15 +149,26 @@ def main() -> int:
         checks.append(("GET /health 200 & ok", health.get("ok") is True, str(health.get("name"))))
         checks.append(("health.name 为 yuheng-daemon", health.get("name") == "yuheng-daemon", str(health.get("name"))))
         checks.append(("health.tool_count > 0", int(health.get("tool_count") or 0) > 0, str(health.get("tool_count"))))
+        health_root = os.path.normcase(os.path.abspath(str(health.get("root") or "")))
+        health_ui = os.path.normcase(os.path.abspath(str(health.get("ui_root") or "")))
+        expected_root = os.path.normcase(os.path.abspath(project_root))
+        expected_ui = os.path.normcase(os.path.abspath(ROOT))
+        checks.append(
+            (
+                "health.root 为隔离项目 root",
+                health_root == expected_root,
+                "isolated" if health_root == expected_root else "unexpected root",
+            )
+        )
+        checks.append(
+            (
+                "health.ui_root 为仓库/发布 UI root",
+                health_ui == expected_ui,
+                "ui-root separated" if health_ui == expected_ui else "unexpected ui root",
+            )
+        )
 
-        code, body = get(base + "/tools")
-        try:
-            tools = json.loads(body)
-        except Exception:
-            tools = []
-        n = len(tools) if isinstance(tools, list) else 0
-        checks.append(("GET /tools 200 & 非空", code == 200 and n > 0, f"{code}, {n} tools"))
-
+        # SEC-02：本脚本只做公开启动冒烟，不匿名请求 /tools 或任何工程数据接口。
         code, body = get(base + "/")
         ok_ui = code == 200 and ("玉衡" in body or "YUHENG" in body)
         checks.append(("GET / 200 & 玉衡界面", ok_ui, f"{code}, {len(body)} bytes"))
@@ -123,14 +179,16 @@ def main() -> int:
                 proc.wait(timeout=3)
             except subprocess.TimeoutExpired:
                 proc.kill()
+                try:
+                    proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    print("[smoke] WARNING: 内核进程 kill 后仍未退出")
         except Exception:
             pass
         try:
-            for f in os.listdir(tmp):
-                os.remove(os.path.join(tmp, f))
-            os.rmdir(tmp)
+            shutil.rmtree(tmp)
         except OSError:
-            pass
+            print("[smoke] WARNING: 临时目录清理失败（可能有进程仍占用文件）")
 
     ok = all(c[1] for c in checks)
     for name, passed, detail in checks:

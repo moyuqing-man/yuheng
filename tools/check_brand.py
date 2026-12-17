@@ -25,6 +25,8 @@ WHITELIST_PREFIXES = (
     "workspace/",
     "yuheng-daemon/src/legacy.rs",
     "tools/check_brand.py",
+    # 忽略规则需要写出旧本地状态目录名，避免旧状态目录回流；不对用户展示。
+    ".gitignore",
 )
 
 # 运行期目录 / 依赖目录：不是仓库内容，扫描时跳过

@@ -1,0 +1,10 @@
+{
+  "schema": "yuheng/bench_report@1",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "scope": "e2e-fixture",
+  "test_fixture": true,
+  "summary": {"pass": false, "note": "自动化测试中性夹具"},
+  "cases": [
+    {"id": "E2E-CASE-1", "object": "test block", "tier": "fixture", "why": "自动化测试夹具，不代表真实工程结论"}
+  ]
+}

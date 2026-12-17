@@ -1,6 +1,6 @@
 //! 领域仓储层：项目、模型路由、会话消息、工具调用记录、长期记忆。
 //!
-//! 全部落在同一个 SQLite 库里（默认 `%LOCALAPPDATA%\yuheng\yuheng.db`）。
+//! 全部落在同一个 SQLite 库里（`YUHENG_DB` 或默认 `%LOCALAPPDATA%\yuheng\yuheng.db`）。
 //! 上层（CLI / HTTP / agent）只认这里的结构体，不关心 SQL。
 
 use std::path::{Path, PathBuf};
@@ -47,7 +47,14 @@ fn ensure_schema(c: &Conn) -> Result<(), String> {
             last_status TEXT NOT NULL DEFAULT 'idle',
             last_error TEXT NOT NULL DEFAULT '',
             last_ok_at REAL NOT NULL DEFAULT 0,
-            fail_count INTEGER NOT NULL DEFAULT 0
+            fail_count INTEGER NOT NULL DEFAULT 0,
+            provider TEXT NOT NULL DEFAULT '',
+            context_window INTEGER NOT NULL DEFAULT 0,
+            max_output_tokens INTEGER NOT NULL DEFAULT 0,
+            context_auto INTEGER NOT NULL DEFAULT 1,
+            llama_path TEXT NOT NULL DEFAULT '',
+            model_path TEXT NOT NULL DEFAULT '',
+            gpu_device TEXT NOT NULL DEFAULT ''
         );
         CREATE TABLE IF NOT EXISTS sessions(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -96,7 +103,38 @@ fn ensure_schema(c: &Conn) -> Result<(), String> {
             ts REAL NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_token_usage_project ON token_usage(project_slug, ts);",
-    )
+    )?;
+    migrate_route_columns(c)
+}
+
+/// `user_version=0` 不代表 schema 为空；逐列检查才能兼容历史库和中断的迁移。
+fn migrate_route_columns(c: &Conn) -> Result<(), String> {
+    let rows = c.query("PRAGMA table_info(model_routes);", &[])?;
+    let existing: Vec<String> = rows
+        .iter()
+        .filter_map(|row| row.get(1).cloned().flatten())
+        .collect();
+    let additions = [
+        ("provider", "TEXT NOT NULL DEFAULT ''"),
+        ("context_window", "INTEGER NOT NULL DEFAULT 0"),
+        ("max_output_tokens", "INTEGER NOT NULL DEFAULT 0"),
+        ("context_auto", "INTEGER NOT NULL DEFAULT 1"),
+        ("llama_path", "TEXT NOT NULL DEFAULT ''"),
+        ("model_path", "TEXT NOT NULL DEFAULT ''"),
+        ("gpu_device", "TEXT NOT NULL DEFAULT ''"),
+    ];
+    for (name, decl) in additions {
+        if !existing.iter().any(|n| n.eq_ignore_ascii_case(name)) {
+            // 列名来自固定白名单，不接受外部输入拼接。
+            if let Err(error) = c.exec(&format!("ALTER TABLE model_routes ADD COLUMN {name} {decl};")) {
+                // 两个旧版进程同时迁移时，另一个进程可能刚补上同一列。
+                if !error.to_ascii_lowercase().contains("duplicate column name") {
+                    return Err(error);
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /* -------------------------------- 设置 -------------------------------- */
@@ -342,7 +380,7 @@ pub fn strip_verbatim(p: &Path) -> PathBuf {
 
 /* ------------------------------ 模型路由 ------------------------------ */
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Route {
     pub id: i64,
     pub label: String,
@@ -356,6 +394,15 @@ pub struct Route {
     pub last_error: String,
     pub last_ok_at: f64,
     pub fail_count: i64,
+    pub provider: String,
+    pub context_window: i64,
+    pub max_output_tokens: i64,
+    pub context_auto: bool,
+    pub llama_path: String,
+    pub model_path: String,
+    pub gpu_device: String,
+    /// 仅内存合成的旧 agent.json 兼容路由（不写入 model_routes）。
+    pub legacy: bool,
 }
 
 impl Route {
@@ -378,10 +425,27 @@ impl Route {
         o.set("enabled", Json::Bool(self.enabled));
         o.set("timeout_s", Json::Num(self.timeout_s as f64));
         o.set("local", Json::Bool(self.is_local()));
+        o.set("is_local", Json::Bool(self.is_local()));
         o.set("last_status", Json::Str(self.last_status.clone()));
         o.set("last_error", Json::Str(self.last_error.clone()));
         o.set("last_ok_at", Json::Num(self.last_ok_at));
         o.set("fail_count", Json::Num(self.fail_count as f64));
+        o.set("provider", Json::Str(self.provider.clone()));
+        o.set("context_window", Json::Num(self.context_window as f64));
+        o.set("max_output_tokens", Json::Num(self.max_output_tokens as f64));
+        o.set("context_auto", Json::Bool(self.context_auto));
+        o.set("llama_path", Json::Str(self.llama_path.clone()));
+        o.set("model_path", Json::Str(self.model_path.clone()));
+        o.set("gpu_device", Json::Str(self.gpu_device.clone()));
+        o.set("legacy", Json::Bool(self.legacy));
+        // 只陈述最近一次真实调用结果；idle/无记录时不猜测在线或离线。
+        let known = self.last_status == "ok" || self.last_status == "fail";
+        o.set("reachable_known", Json::Bool(known));
+        match self.last_status.as_str() {
+            "ok" => o.set("reachable", Json::Bool(true)),
+            "fail" => o.set("reachable", Json::Bool(false)),
+            _ => o.set("reachable", Json::Null),
+        };
         o
     }
 }
@@ -416,10 +480,18 @@ fn row_to_route(r: &[Option<String>]) -> Option<Route> {
         last_error: s(9),
         last_ok_at: f(10),
         fail_count: n(11),
+        provider: s(12),
+        context_window: n(13),
+        max_output_tokens: n(14),
+        context_auto: n(15) != 0,
+        llama_path: s(16),
+        model_path: s(17),
+        gpu_device: s(18),
+        legacy: false,
     })
 }
 
-const ROUTE_COLS: &str = "id, label, base_url, api_key, model, priority, enabled, timeout_s, last_status, last_error, last_ok_at, fail_count";
+const ROUTE_COLS: &str = "id, label, base_url, api_key, model, priority, enabled, timeout_s, last_status, last_error, last_ok_at, fail_count, provider, context_window, max_output_tokens, context_auto, llama_path, model_path, gpu_device";
 
 pub fn list_routes(only_enabled: bool) -> Result<Vec<Route>, String> {
     let c = conn()?;
@@ -453,6 +525,45 @@ fn next_priority(c: &Conn) -> i64 {
         .unwrap_or(100)
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct NewRoute {
+    pub label: String,
+    pub base_url: String,
+    pub api_key: String,
+    pub model: String,
+    pub priority: Option<i64>,
+    pub timeout_s: Option<i64>,
+    pub provider: Option<String>,
+    pub context_window: Option<i64>,
+    pub max_output_tokens: Option<i64>,
+    pub context_auto: Option<bool>,
+    pub llama_path: Option<String>,
+    pub model_path: Option<String>,
+    pub gpu_device: Option<String>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct RouteUpdate {
+    pub label: Option<String>,
+    pub base_url: Option<String>,
+    /// None=保留；Some("") 同样保留旧 Key（掩码回传后直接提交也不会清空）。
+    pub api_key: Option<String>,
+    /// 只有显式 clear_api_key=true 才清空；普通空 Key 永不覆盖。
+    pub clear_api_key: bool,
+    pub model: Option<String>,
+    pub priority: Option<i64>,
+    pub enabled: Option<bool>,
+    pub timeout_s: Option<i64>,
+    pub provider: Option<String>,
+    pub context_window: Option<i64>,
+    pub max_output_tokens: Option<i64>,
+    pub context_auto: Option<bool>,
+    pub llama_path: Option<String>,
+    pub model_path: Option<String>,
+    pub gpu_device: Option<String>,
+}
+
+#[allow(clippy::too_many_arguments)]
 pub fn add_route(
     label: &str,
     base_url: &str,
@@ -461,27 +572,55 @@ pub fn add_route(
     priority: Option<i64>,
     timeout_s: Option<i64>,
 ) -> Result<Route, String> {
-    let base_url = base_url.trim();
+    add_route_ex(NewRoute {
+        label: label.into(),
+        base_url: base_url.into(),
+        api_key: api_key.into(),
+        model: model.into(),
+        priority,
+        timeout_s,
+        ..NewRoute::default()
+    })
+}
+
+pub fn add_route_ex(input: NewRoute) -> Result<Route, String> {
+    let base_url = input.base_url.trim();
     if base_url.is_empty() {
         return Err("base_url 不能为空".to_string());
     }
     let c = conn()?;
-    let prio = priority.unwrap_or_else(|| next_priority(&c));
-    let timeout = timeout_s.unwrap_or(120).max(5);
-    let label = if label.trim().is_empty() {
+    let prio = input.priority.unwrap_or_else(|| next_priority(&c));
+    let timeout = input.timeout_s.unwrap_or(120).max(5);
+    let label = if input.label.trim().is_empty() {
         derive_label(base_url)
     } else {
-        label.trim().to_string()
+        input.label.trim().to_string()
     };
+    let provider = input.provider.unwrap_or_default();
+    let context_window = input.context_window.unwrap_or(0).max(0);
+    let max_output_tokens = input.max_output_tokens.unwrap_or(0).max(0);
+    let context_auto = input.context_auto.unwrap_or(true);
+    let llama_path = input.llama_path.unwrap_or_default();
+    let model_path = input.model_path.unwrap_or_default();
+    let gpu_device = input.gpu_device.unwrap_or_default();
     c.exec_params(
-        "INSERT INTO model_routes(label, base_url, api_key, model, priority, enabled, timeout_s) VALUES(?,?,?,?,?,1,?);",
+        "INSERT INTO model_routes(label, base_url, api_key, model, priority, enabled, timeout_s, \
+         provider, context_window, max_output_tokens, context_auto, llama_path, model_path, gpu_device) \
+         VALUES(?,?,?,?,?,1,?,?,?,?,?,?,?,?);",
         &[
             Some(&label),
             Some(base_url),
-            Some(api_key.trim()),
-            Some(model.trim()),
+            Some(input.api_key.trim()),
+            Some(input.model.trim()),
             Some(&prio.to_string()),
             Some(&timeout.to_string()),
+            Some(&provider),
+            Some(&context_window.to_string()),
+            Some(&max_output_tokens.to_string()),
+            Some(if context_auto { "1" } else { "0" }),
+            Some(&llama_path),
+            Some(&model_path),
+            Some(&gpu_device),
         ],
     )?;
     let id = c.last_id();
@@ -505,6 +644,7 @@ fn derive_label(base: &str) -> String {
         .to_string()
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn update_route(
     id: i64,
     label: Option<&str>,
@@ -515,17 +655,49 @@ pub fn update_route(
     enabled: Option<bool>,
     timeout_s: Option<i64>,
 ) -> Result<Route, String> {
+    update_route_ex(id, RouteUpdate {
+        label: label.map(str::to_string),
+        base_url: base_url.map(str::to_string),
+        api_key: api_key.map(str::to_string),
+        model: model.map(str::to_string),
+        priority,
+        enabled,
+        timeout_s,
+        ..RouteUpdate::default()
+    })
+}
+
+pub fn update_route_ex(id: i64, patch: RouteUpdate) -> Result<Route, String> {
     let cur = route_by_id(id)?.ok_or_else(|| format!("路由不存在: {}", id))?;
     let c = conn()?;
-    let label = label.map(|s| s.trim()).filter(|s| !s.is_empty()).unwrap_or(&cur.label).to_string();
-    let base = base_url.map(|s| s.trim()).filter(|s| !s.is_empty()).unwrap_or(&cur.base_url).to_string();
-    let key = api_key.map(|s| s.trim()).unwrap_or(&cur.api_key).to_string();
-    let model = model.map(|s| s.trim()).unwrap_or(&cur.model).to_string();
-    let prio = priority.unwrap_or(cur.priority);
-    let en = enabled.unwrap_or(cur.enabled);
-    let to = timeout_s.unwrap_or(cur.timeout_s).max(5);
+    let label = patch.label.as_deref().map(str::trim).filter(|s| !s.is_empty()).unwrap_or(&cur.label).to_string();
+    let base = patch.base_url.as_deref().map(str::trim).filter(|s| !s.is_empty()).unwrap_or(&cur.base_url).to_string();
+    // 空字符串不是“清空 Key”；未提供和空值均保留。需要换 Key 时提交非空新值。
+    let key = if patch.clear_api_key {
+        String::new()
+    } else {
+        let incoming = patch.api_key.as_deref().map(str::trim).filter(|s| !s.is_empty());
+        match incoming {
+            // 掩码只是展示值；前端原样回传时也不能把真实 Key 覆盖成掩码。
+            Some(value) if value.contains('…') || value.contains('•') => cur.api_key.clone(),
+            Some(value) => value.to_string(),
+            None => cur.api_key.clone(),
+        }
+    };
+    let model = patch.model.as_deref().map(str::trim).unwrap_or(&cur.model).to_string();
+    let prio = patch.priority.unwrap_or(cur.priority);
+    let en = patch.enabled.unwrap_or(cur.enabled);
+    let to = patch.timeout_s.unwrap_or(cur.timeout_s).max(5);
+    let provider = patch.provider.unwrap_or(cur.provider);
+    let context_window = patch.context_window.unwrap_or(cur.context_window).max(0);
+    let max_output_tokens = patch.max_output_tokens.unwrap_or(cur.max_output_tokens).max(0);
+    let context_auto = patch.context_auto.unwrap_or(cur.context_auto);
+    let llama_path = patch.llama_path.unwrap_or(cur.llama_path);
+    let model_path = patch.model_path.unwrap_or(cur.model_path);
+    let gpu_device = patch.gpu_device.unwrap_or(cur.gpu_device);
     c.exec_params(
-        "UPDATE model_routes SET label=?, base_url=?, api_key=?, model=?, priority=?, enabled=?, timeout_s=? WHERE id=?;",
+        "UPDATE model_routes SET label=?, base_url=?, api_key=?, model=?, priority=?, enabled=?, timeout_s=?, \
+         provider=?, context_window=?, max_output_tokens=?, context_auto=?, llama_path=?, model_path=?, gpu_device=? WHERE id=?;",
         &[
             Some(&label),
             Some(&base),
@@ -534,6 +706,13 @@ pub fn update_route(
             Some(&prio.to_string()),
             Some(if en { "1" } else { "0" }),
             Some(&to.to_string()),
+            Some(&provider),
+            Some(&context_window.to_string()),
+            Some(&max_output_tokens.to_string()),
+            Some(if context_auto { "1" } else { "0" }),
+            Some(&llama_path),
+            Some(&model_path),
+            Some(&gpu_device),
             Some(&id.to_string()),
         ],
     )?;
@@ -959,22 +1138,13 @@ pub fn count(table: &str) -> Result<i64, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::{Mutex, MutexGuard};
 
-    // 用线程局部的测试库路径隔离（db::set_test_db），不再改进程级环境变量，
-    // 避免与其它并行测试（doctor / workspace / server 等）共用同一个库互相踩。
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
-
-    fn setup_env(tag: &str) -> (PathBuf, MutexGuard<'static, ()>) {
-        let guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    fn setup_env(tag: &str) -> (PathBuf, crate::db::TestDbGuard) {
+        let guard = crate::db::TestDbGuard::new(tag);
         if !crate::db::available() {
             return (PathBuf::new(), guard);
         }
-        let dir = std::env::temp_dir().join(format!("yuheng-store-{}-{}", tag, std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        crate::db::set_test_db(Some(dir.join("t.db")));
-        (dir, guard)
+        (guard.dir().to_path_buf(), guard)
     }
 
     #[test]
@@ -1019,6 +1189,139 @@ mod tests {
         assert_eq!(moved[0].id, b.id);
         assert!(delete_route(a.id).unwrap());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn wp2_old_route_table_is_migrated_without_losing_rows_or_user_version() {
+        let (_dir, _guard) = setup_env("wp2-route-migration");
+        if !crate::db::available() {
+            return;
+        }
+        let c = Conn::open().unwrap();
+        c.exec(
+            "CREATE TABLE model_routes(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                label TEXT NOT NULL,
+                base_url TEXT NOT NULL,
+                api_key TEXT NOT NULL DEFAULT '',
+                model TEXT NOT NULL DEFAULT '',
+                priority INTEGER NOT NULL DEFAULT 100,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                timeout_s INTEGER NOT NULL DEFAULT 120,
+                last_status TEXT NOT NULL DEFAULT 'idle',
+                last_error TEXT NOT NULL DEFAULT '',
+                last_ok_at REAL NOT NULL DEFAULT 0,
+                fail_count INTEGER NOT NULL DEFAULT 0
+            );
+            INSERT INTO model_routes(label, base_url, api_key, model, priority, enabled)
+            VALUES ('旧本地', 'http://127.0.0.1:8090/v1', 'sk-old-secret-9876', 'old-model', 7, 1);
+            PRAGMA user_version=0;",
+        )
+        .unwrap();
+        drop(c);
+
+        let routes = list_routes(false).unwrap();
+        assert_eq!(routes.len(), 1);
+        let r = &routes[0];
+        assert_eq!(r.label, "旧本地");
+        assert_eq!(r.base_url, "http://127.0.0.1:8090/v1");
+        assert_eq!(r.api_key, "sk-old-secret-9876");
+        assert_eq!(r.model, "old-model");
+        assert_eq!(r.priority, 7);
+        assert_eq!(r.provider, "");
+        assert_eq!(r.context_window, 0);
+        assert_eq!(r.max_output_tokens, 0);
+        assert!(r.context_auto);
+        assert_eq!(r.llama_path, "");
+        assert_eq!(r.model_path, "");
+        assert_eq!(r.gpu_device, "");
+
+        let c = Conn::open().unwrap();
+        let cols = c.query("PRAGMA table_info(model_routes);", &[]).unwrap();
+        let names: Vec<String> = cols.iter().filter_map(|row| row.get(1).cloned().flatten()).collect();
+        for expected in [
+            "provider",
+            "context_window",
+            "max_output_tokens",
+            "context_auto",
+            "llama_path",
+            "model_path",
+            "gpu_device",
+        ] {
+            assert!(names.iter().any(|n| n == expected), "缺少列 {expected}: {names:?}");
+        }
+        let version = c.query("PRAGMA user_version;", &[]).unwrap();
+        assert_eq!(version[0][0].as_deref(), Some("0"));
+        drop(c);
+        // 再开一次：迁移必须幂等，不能重复 ALTER。
+        assert_eq!(list_routes(false).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn wp2_route_json_and_empty_api_key_update_preserve_secret() {
+        let (_dir, _guard) = setup_env("wp2-route-json");
+        if !crate::db::available() {
+            return;
+        }
+        let r = add_route_ex(NewRoute {
+            label: "Vulkan".into(),
+            base_url: "http://127.0.0.1:8090/v1".into(),
+            api_key: "sk-secret-123456".into(),
+            model: "qwen-q4".into(),
+            priority: Some(1),
+            timeout_s: Some(30),
+            provider: Some("llama.cpp".into()),
+            context_window: Some(8192),
+            max_output_tokens: Some(2048),
+            context_auto: Some(true),
+            llama_path: Some("llama-server.exe".into()),
+            model_path: Some("qwen-q4.gguf".into()),
+            gpu_device: Some("Vulkan0".into()),
+        })
+        .unwrap();
+        let js = r.to_json(true);
+        for (key, expected) in [
+            ("provider", "llama.cpp"),
+            ("llama_path", "llama-server.exe"),
+            ("model_path", "qwen-q4.gguf"),
+            ("gpu_device", "Vulkan0"),
+        ] {
+            assert_eq!(js.get(key).and_then(|x| x.as_str()), Some(expected), "{key}");
+        }
+        assert_eq!(js.get("context_window").and_then(|x| x.as_f64()), Some(8192.0));
+        assert_eq!(js.get("max_output_tokens").and_then(|x| x.as_f64()), Some(2048.0));
+        assert_eq!(js.get("context_auto").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(js.get("is_local").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(js.get("reachable_known").and_then(|x| x.as_bool()), Some(false));
+        assert!(js.get("reachable").map(|x| x.is_null()).unwrap_or(false));
+        assert_eq!(js.get("api_key").and_then(|x| x.as_str()), Some("sk-…3456"));
+        let masked = js.to_compact();
+        assert!(!masked.contains("sk-secret-123456"));
+
+        let updated = update_route_ex(r.id, RouteUpdate {
+            api_key: Some(String::new()),
+            context_window: Some(16384),
+            gpu_device: Some("Vulkan1".into()),
+            ..RouteUpdate::default()
+        })
+        .unwrap();
+        assert_eq!(updated.api_key, "sk-secret-123456");
+        assert_eq!(updated.context_window, 16384);
+        assert_eq!(updated.gpu_device, "Vulkan1");
+        assert_eq!(updated.max_output_tokens, 2048);
+        assert_eq!(updated.model, "qwen-q4");
+
+        let masked = r.to_json(true).get("api_key").and_then(|x| x.as_str()).unwrap().to_string();
+        let updated = update_route_ex(r.id, RouteUpdate {
+            api_key: Some(masked),
+            ..RouteUpdate::default()
+        }).unwrap();
+        assert_eq!(updated.api_key, "sk-secret-123456");
+        let cleared = update_route_ex(r.id, RouteUpdate {
+            clear_api_key: true,
+            ..RouteUpdate::default()
+        }).unwrap();
+        assert_eq!(cleared.api_key, "");
     }
 
     #[test]

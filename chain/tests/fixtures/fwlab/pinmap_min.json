@@ -1,0 +1,15 @@
+{
+  "schema": "productchain/pinmap@1",
+  "mcu": "STM32F405RGT6",
+  "package_pin": null,
+  "signals": [
+    {"net": "VDD33", "mcu_pin": "1", "pin_name": "VDD", "etype": "power_in", "package_pin": null},
+    {"net": "GND", "mcu_pin": "2", "pin_name": "VSS", "etype": "ground", "package_pin": null},
+    {"net": "NRST", "mcu_pin": "3", "pin_name": "NRST", "etype": "input", "package_pin": null},
+    {"net": "BOOT0", "mcu_pin": "4", "pin_name": "BOOT0", "etype": "input", "package_pin": null},
+    {"net": "SWDIO", "mcu_pin": "5", "pin_name": "SWDIO", "etype": "bidir", "package_pin": null},
+    {"net": "SWCLK", "mcu_pin": "6", "pin_name": "SWCLK", "etype": "input", "package_pin": null},
+    {"net": "VTX_TX", "mcu_pin": "7", "pin_name": "USART1_TX", "etype": "output", "package_pin": null},
+    {"net": "VTX_RX", "mcu_pin": "8", "pin_name": "USART1_RX", "etype": "input", "package_pin": null}
+  ]
+}

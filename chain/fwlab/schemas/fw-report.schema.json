@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yuheng.local/fwlab/fw-report.schema.json",
+  "title": "yuheng/fwlab-report@1",
+  "type": "object",
+  "required": ["schema", "report_id", "generated_at", "target", "mode", "verdict", "executed", "evidence_level", "image", "tool", "hardware", "checks", "markers", "scope", "logs", "error"],
+  "allOf": [
+    {
+      "if": {
+        "not": {
+          "properties": {
+            "executed": {"const": false},
+            "verdict": {"enum": ["fail", "blocked", "cancelled"]}
+          },
+          "required": ["executed", "verdict"]
+        }
+      },
+      "then": {
+        "properties": {
+          "image": {
+            "properties": {
+              "manifest_sha256": {"$ref": "#/$defs/sha256"},
+              "source_set_sha256": {"$ref": "#/$defs/sha256"},
+              "image_set_sha256": {"$ref": "#/$defs/sha256"}
+            }
+          }
+        }
+      }
+    }
+  ],
+  "properties": {
+    "schema": {"const": "yuheng/fwlab-report@1"},
+    "report_id": {"type": "string", "minLength": 1},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "target": {
+      "type": "object",
+      "required": ["id", "mcu", "role", "pcb_netlist_sha256"],
+      "properties": {
+        "id": {"type": "string"},
+        "mcu": {"type": "string"},
+        "role": {"enum": ["required", "bringup"]},
+        "pcb_netlist_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "mode": {"enum": ["visual", "simulate", "flash"]},
+    "verdict": {"enum": ["pass", "fail", "blocked", "cancelled"]},
+    "executed": {"type": "boolean"},
+    "evidence_level": {"enum": ["none", "visual_only", "instruction_simulation", "real_flash", "hardware_boot"]},
+    "g7_eligible": {"type": "boolean"},
+    "image": {
+      "type": "object",
+      "required": ["manifest_sha256", "source_set_sha256", "image_set_sha256", "images"],
+      "properties": {
+        "manifest_path": {"type": "string"},
+        "manifest_sha256": {"$ref": "#/$defs/sha256"},
+        "source_set_sha256": {"$ref": "#/$defs/sha256"},
+        "image_set_sha256": {"$ref": "#/$defs/sha256"},
+        "images": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["role", "sha256", "size_bytes"],
+            "properties": {
+              "role": {"type": "string"},
+              "sha256": {"$ref": "#/$defs/sha256"},
+              "size_bytes": {"type": "integer", "minimum": 0}
+            }
+          }
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "required": ["name", "version", "path_kind", "command_argv", "timeout_s"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "version": {"type": ["string", "null"]},
+        "path_kind": {"enum": ["PATH", "configured", "not_found"]},
+        "command_argv": {"type": "array", "items": {"type": "string"}},
+        "timeout_s": {"type": ["number", "null"], "exclusiveMinimum": 0}
+      }
+    },
+    "hardware": {
+      "type": "object",
+      "required": ["present", "port", "probe", "chip_id"],
+      "properties": {
+        "present": {"type": "boolean"},
+        "port": {"type": ["string", "null"]},
+        "probe": {"type": ["string", "null"]},
+        "chip_id": {"type": ["string", "null"]}
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "pass", "detail"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "minLength": 1},
+          "pass": {"type": "boolean"},
+          "detail": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "markers": {
+      "type": "object",
+      "required": ["expected", "found", "missing"],
+      "properties": {
+        "expected": {"type": "array", "items": {"type": "string"}},
+        "found": {"type": "array", "items": {"type": "string"}},
+        "missing": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "scope": {
+      "type": "object",
+      "required": ["simulated", "not_covered", "physical_flash", "physical_power_on"],
+      "properties": {
+        "required": {"type": "array", "items": {"type": "string"}},
+        "required_scope": {"type": "array", "items": {"type": "string"}},
+        "simulated": {"type": "array", "items": {"type": "string"}},
+        "not_covered": {"type": "array", "items": {"type": "string"}},
+        "physical_flash": {"type": "boolean"},
+        "physical_power_on": {"type": "boolean"}
+      }
+    },
+    "logs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "path", "sha256", "size_bytes"],
+        "properties": {
+          "name": {"type": "string"},
+          "path": {"type": "string"},
+          "sha256": {"$ref": "#/$defs/sha256"},
+          "size_bytes": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "error": {
+      "type": ["object", "null"],
+      "required": ["code", "message"],
+      "properties": {
+        "code": {"type": "string"},
+        "message": {"type": "string"}
+      }
+    },
+    "real_flash": {
+      "type": "object",
+      "properties": {
+        "write_pass": {"type": "boolean"},
+        "verify_pass": {"type": "boolean"},
+        "reset_pass": {"type": "boolean"},
+        "chip_id": {"type": "string"},
+        "erase_scope": {"type": "string"},
+        "backup_path": {"type": ["string", "null"]}
+      }
+    },
+    "extra": {
+      "type": "object",
+      "properties": {
+        "scenario": {"enum": ["wrong_chip", "hash_mismatch", "missing_swd", null]},
+        "visual_only": {"type": "boolean"},
+        "executed_external_tools": {"const": false},
+        "physical_actions": {"const": false},
+        "failed_stage": {"type": ["string", "null"]},
+        "failed_stages": {"type": "array", "items": {"type": "string"}},
+        "precheck_failures": {"type": "array", "items": {"type": "object"}},
+        "demo_completed": {"type": "boolean"},
+        "internal_error_fallback": {"type": "boolean"},
+        "package_pin_verified": {"const": false}
+      }
+    },
+    "pcb": {"type": ["object", "null"]},
+    "hardware_boot": {
+      "type": "object",
+      "properties": {
+        "pass": {"type": "boolean"},
+        "reason": {"type": "string"},
+        "markers": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

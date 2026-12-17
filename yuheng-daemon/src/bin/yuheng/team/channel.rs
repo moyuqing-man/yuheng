@@ -148,7 +148,26 @@ fn constant_eq(a: &str, b: &str) -> bool {
 
 /* ------------------------------ 凭据文件 ------------------------------ */
 
-fn secrets_path() -> PathBuf {
+#[cfg(test)]
+thread_local! {
+    static TEST_CHANNELS_PATH: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+pub fn set_test_channels_path(p: Option<PathBuf>) {
+    TEST_CHANNELS_PATH.with(|c| *c.borrow_mut() = p);
+}
+
+#[cfg(test)]
+pub fn test_channels_path() -> Option<PathBuf> {
+    TEST_CHANNELS_PATH.with(|c| c.borrow().clone())
+}
+
+pub fn channels_path() -> PathBuf {
+    #[cfg(test)]
+    if let Some(p) = test_channels_path() {
+        return p;
+    }
     crate::legacy::user_dirs()
         .into_iter()
         .next()
@@ -157,9 +176,13 @@ fn secrets_path() -> PathBuf {
 }
 
 fn read_secrets() -> Json {
-    let mut p = secrets_path();
-    if !p.is_file() {
-        // 旧目录只读兼容 1 个版本
+    let mut p = channels_path();
+    #[cfg(test)]
+    let allow_legacy_fallback = test_channels_path().is_none();
+    #[cfg(not(test))]
+    let allow_legacy_fallback = true;
+    if !p.is_file() && allow_legacy_fallback {
+        // 旧目录只读兼容 1 个版本；测试显式隔离时不得回退真实旧目录。
         for d in crate::legacy::legacy_user_dirs() {
             let cand = d.join("channels.json");
             if cand.is_file() {
@@ -182,7 +205,7 @@ fn read_secrets() -> Json {
 }
 
 fn write_secrets(v: &Json) -> Result<(), ToolError> {
-    let p = secrets_path();
+    let p = channels_path();
     if let Some(d) = p.parent() {
         fs::create_dir_all(d).map_err(|e| err("io", format!("建凭据目录失败: {}", e)))?;
     }
@@ -350,7 +373,7 @@ pub fn list(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolErr
     out.set("kinds", Json::Arr(KINDS.iter().map(|k| Json::Str(k.to_string())).collect()));
     out.set(
         "secrets_path",
-        Json::Str(secrets_path().to_string_lossy().to_string()),
+        Json::Str(channels_path().to_string_lossy().to_string()),
     );
     let limit: usize = arg(args, "limit").parse().unwrap_or(20);
     out.set("outbox", Json::Arr(repo::outbox_recent(&c, limit)?));
@@ -1271,6 +1294,35 @@ pub fn callback(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn explicit_config_override_controls_channels_path() {
+        let _env_lock = crate::legacy::config_env_lock();
+        let old_config = std::env::var_os("YUHENG_CONFIG_DIR");
+        let old_user = std::env::var_os("YUHENG_USER_DIR");
+        let old_test = test_channels_path();
+        set_test_channels_path(None);
+        let dir = std::env::temp_dir().join(format!(
+            "yuheng-channel-config-path-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::env::set_var("YUHENG_USER_DIR", &dir);
+        std::env::remove_var("YUHENG_CONFIG_DIR");
+        assert_eq!(channels_path(), dir.join("channels.json"));
+        match old_config {
+            Some(v) => std::env::set_var("YUHENG_CONFIG_DIR", v),
+            None => std::env::remove_var("YUHENG_CONFIG_DIR"),
+        }
+        match old_user {
+            Some(v) => std::env::set_var("YUHENG_USER_DIR", v),
+            None => std::env::remove_var("YUHENG_USER_DIR"),
+        }
+        set_test_channels_path(old_test);
+    }
 
     #[test]
     fn sha256_known_vectors() {

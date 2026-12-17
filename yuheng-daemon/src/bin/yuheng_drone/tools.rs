@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::UNIX_EPOCH;
 
 use crate::audit;
 use crate::json::{self, Json};
@@ -32,43 +33,189 @@ fn arg_bool(args: &HashMap<String, String>, key: &str, default: bool) -> bool {
     }
 }
 
-/// 数据源回退（PC-06）：先项目根相对路径，缺失时回退 `fixtures/demo/<rel>`。
+/// 只读当前工作区相对路径：不再悄悄回退到 fixtures/demo（演示样件已清理）。
 /// 注意：只按「文件」判断，空目录（如启动时自动建的 deliverables/）不能算命中。
 fn data_path(root: &Path, rel: &str) -> (PathBuf, &'static str) {
     let direct = root.join(rel);
     if direct.is_file() {
         return (direct, "workspace");
     }
-    let fb = root.join("fixtures").join("demo").join(rel);
-    if fb.is_file() {
-        return (fb, "fixtures/demo");
-    }
     (direct, "missing")
 }
 
-/// 目录级回退（如 deliverables/<name>/），同样先工作区后 fixtures/demo。
 fn data_dir(root: &Path, rel: &str) -> PathBuf {
-    let direct = root.join(rel);
-    if direct.is_dir() {
-        return direct;
-    }
-    let fb = root.join("fixtures").join("demo").join(rel);
-    if fb.is_dir() {
-        return fb;
-    }
-    direct
+    root.join(rel)
 }
 
-fn source_label(path: &Path) -> &'static str {
-    if path.to_string_lossy().replace('\\', "/").contains("/fixtures/demo/") {
-        "fixtures/demo"
-    } else {
-        "workspace"
+fn source_label(_path: &Path) -> &'static str {
+    "workspace"
+}
+
+fn is_safe_name(name: &str) -> bool {
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && !name.contains('/')
+        && !name.contains('\\')
+        && !name.contains(':')
+        && !name.contains("..")
+}
+
+fn env_pick(key: &str) -> Option<String> {
+    std::env::var(key)
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| is_safe_name(s))
+}
+
+fn sorted_subdirs(root: &Path, rel: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Ok(rd) = fs::read_dir(root.join(rel)) {
+        for ent in rd.flatten() {
+            if ent.path().is_dir() {
+                let name = ent.file_name().to_string_lossy().to_string();
+                if is_safe_name(&name) {
+                    out.push(name);
+                }
+            }
+        }
     }
+    out.sort();
+    out
+}
+
+/// 交付包候选：deliverables 下含 chain_report.json 或 gates 目录的一级目录。
+fn project_candidates(root: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    for name in sorted_subdirs(root, "deliverables") {
+        let p = root.join("deliverables").join(&name);
+        if p.join("chain_report.json").is_file() || p.join("gates").is_dir() {
+            out.push(name);
+        }
+    }
+    out
+}
+
+/// 资产候选：deliverables 下含 asset.json 的一级目录。
+fn asset_candidates(root: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    for name in sorted_subdirs(root, "deliverables") {
+        if root.join("deliverables").join(&name).join("asset.json").is_file() {
+            out.push(name);
+        }
+    }
+    out
+}
+
+/// 解析当前交付包：显式 project → 环境变量 → 当前工作区唯一可用交付包。
+/// 多个候选或没有候选时返回 None，由调用方返回明确 no_project，不再默认无人机样件。
+fn resolve_project(
+    root: &Path,
+    args: &HashMap<String, String>,
+) -> Result<Option<String>, ToolError> {
+    if let Some(p) = arg(args, "project").map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        if !is_safe_name(p) {
+            return Err(perr(format!("非法 project 名：{}", p)));
+        }
+        return Ok(Some(p.to_string()));
+    }
+    if let Some(p) = env_pick("YUHENG_PROJECT") {
+        if root.join("deliverables").join(&p).is_dir() {
+            return Ok(Some(p));
+        }
+    }
+    let cands = project_candidates(root);
+    if cands.len() == 1 {
+        return Ok(cands.into_iter().next());
+    }
+    Ok(None)
+}
+
+/// 解析当前资产：显式 name → 环境变量 → 当前工作区唯一含 asset.json 的交付包。
+fn resolve_asset(
+    root: &Path,
+    args: &HashMap<String, String>,
+) -> Result<Option<String>, ToolError> {
+    if let Some(name) = arg(args, "name").map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        if !is_safe_name(name) {
+            return Err(perr(format!("非法资产名：{}", name)));
+        }
+        return Ok(Some(name.to_string()));
+    }
+    if let Some(name) = env_pick("YUHENG_ASSET") {
+        if root.join("deliverables").join(&name).join("asset.json").is_file() {
+            return Ok(Some(name));
+        }
+    }
+    let cands = asset_candidates(root);
+    if cands.len() == 1 {
+        return Ok(cands.into_iter().next());
+    }
+    Ok(None)
+}
+
+/// 没有可用交付包时的明确空结果。
+fn no_project(tool: &str) -> Json {
+    let mut out = Json::obj();
+    out.set("project", Json::Str(String::new()));
+    out.set("source", Json::Str("empty".into()));
+    out.set("code", Json::Str("no_project".into()));
+    out.set(
+        "note",
+        Json::Str(
+            "当前工作区没有唯一可用的交付包（deliverables/<name>/chain_report.json 或 gates/）；请显式指定 project，或先在当前工作区新建/选择项目。"
+                .into(),
+        ),
+    );
+    out.set("tool", Json::Str(tool.to_string()));
+    out.set("pass", Json::Bool(false));
+    out.set("count", Json::Num(0.0));
+    out.set("entries", Json::Arr(Vec::new()));
+    out.set("gates", Json::Arr(Vec::new()));
+    out
+}
+
+fn no_asset(root: &Path, tool: &str) -> Json {
+    let available: Vec<Json> = asset_candidates(root)
+        .into_iter()
+        .map(Json::Str)
+        .collect();
+    let mut out = Json::obj();
+    out.set("source", Json::Str("empty".into()));
+    out.set("code", Json::Str("no_asset".into()));
+    out.set("tool", Json::Str(tool.to_string()));
+    out.set("name", Json::Str(String::new()));
+    out.set("part_count", Json::Num(0.0));
+    out.set("parts", Json::Arr(Vec::new()));
+    out.set("assets", Json::Arr(Vec::new()));
+    out.set("available", Json::Arr(available));
+    out.set(
+        "note",
+        Json::Str(
+            "当前工作区没有指定资产，也不存在唯一可选资产；请显式传 name，或在 deliverables/<name>/ 放置 asset.json。"
+                .into(),
+        ),
+    );
+    out
+}
+
+fn default_run(root: &Path) -> Option<String> {
+    let projects = project_candidates(root);
+    if projects.len() == 1 {
+        return projects.into_iter().next().map(|p| format!("runs/{}", p));
+    }
+    let assets = asset_candidates(root);
+    if assets.len() == 1 {
+        return assets.into_iter().next().map(|a| format!("runs/{}", a));
+    }
+    None
 }
 
 fn project_status(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
-    let project = arg_or(args, "project", "drone-product");
+    let project = match resolve_project(root, args)? {
+        Some(p) => p,
+        None => return Ok(no_project("project.status")),
+    };
     let (path, source) = data_path(root, &format!("deliverables/{}/chain_report.json", project));
     let v = read_json(&path)?;
     let mut out = Json::obj();
@@ -118,10 +265,24 @@ fn project_status(root: &Path, args: &HashMap<String, String>) -> Result<Json, T
 }
 
 fn gates_list(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
-    let project = arg_or(args, "project", "drone-product");
+    let project = match resolve_project(root, args)? {
+        Some(p) => p,
+        None => return Ok(no_project("gates.list")),
+    };
     let (path, source) = data_path(root, &format!("deliverables/{}/gates/index.json", project));
+    if !path.is_file() {
+        let mut out = no_project("gates.list");
+        out.set("project", Json::Str(project.clone()));
+        out.set("code", Json::Str("no_gates".into()));
+        out.set(
+            "note",
+            Json::Str(format!("交付包 {} 下没有 gates/index.json；请先运行链路或选择其他交付包。", project)),
+        );
+        return Ok(out);
+    }
     let v = read_json(&path)?;
     let mut out = Json::obj();
+    out.set("project", Json::Str(project.clone()));
     out.set("source", Json::Str(source.to_string()));
     for key in ["schema", "generated_at", "span", "pass", "new_chain_pass", "hard_blocking", "counts"] {
         if let Some(x) = v.get(key) {
@@ -161,15 +322,38 @@ fn gates_list(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolE
 }
 
 fn gate_get(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
-    let project = arg_or(args, "project", "drone-product");
     let gate = arg(args, "gate").ok_or_else(|| perr("缺少 gate"))?;
-    let (path, source) = data_path(
+    if !is_safe_name(gate) {
+        return Err(perr(format!("非法 gate 名：{}", gate)));
+    }
+    let project = match resolve_project(root, args)? {
+        Some(p) => p,
+        None => {
+            let mut out = no_project("gate.get");
+            out.set("gate", Json::Str(gate.to_string()));
+            out.set("report", Json::Null);
+            return Ok(out);
+        }
+    };
+    let (path, _source) = data_path(
         root,
         &format!("deliverables/{}/gates/{}.json", project, gate),
     );
+    if !path.is_file() {
+        let mut out = no_project("gate.get");
+        out.set("project", Json::Str(project));
+        out.set("gate", Json::Str(gate.to_string()));
+        out.set("code", Json::Str("no_gates".into()));
+        out.set("report", Json::Null);
+        out.set(
+            "note",
+            Json::Str(format!("交付包下没有门禁报告 gates/{}.json。", gate)),
+        );
+        return Ok(out);
+    }
     let v = read_json(&path)?;
-    let _ = source;
     let mut out = Json::obj();
+    out.set("project", Json::Str(project));
     for key in ["schema", "gate", "name", "pass", "status", "severity", "stats", "generated_at", "checked_at"] {
         if let Some(x) = v.get(key) {
             out.set(key, x.clone());
@@ -179,22 +363,32 @@ fn gate_get(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolErr
     Ok(out)
 }
 
+/// 遍历当前工作区 output/*/docs/sim/bench_report.json，按修改时间倒序（新的优先），
+/// 时间相同按目录名排序；不再对 drone-full 做直连特判，也不回退 fixtures。
 fn find_bench_report(root: &Path) -> Option<PathBuf> {
-    for base in [root.join("output"), root.join("fixtures").join("demo").join("output")] {
-        let direct = base.join("drone-full").join("docs").join("sim").join("bench_report.json");
-        if direct.is_file() {
-            return Some(direct);
-        }
-        if let Ok(rd) = fs::read_dir(&base) {
-            for ent in rd.flatten() {
-                let p = ent.path().join("docs").join("sim").join("bench_report.json");
-                if p.is_file() {
-                    return Some(p);
-                }
+    let base = root.join("output");
+    let mut cands: Vec<(f64, String, PathBuf)> = Vec::new();
+    if let Ok(rd) = fs::read_dir(&base) {
+        for ent in rd.flatten() {
+            let p = ent.path().join("docs").join("sim").join("bench_report.json");
+            if !p.is_file() {
+                continue;
             }
+            let mtime = fs::metadata(&p)
+                .ok()
+                .and_then(|m| m.modified().ok())
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_secs_f64())
+                .unwrap_or(0.0);
+            cands.push((mtime, ent.file_name().to_string_lossy().to_string(), p));
         }
     }
-    None
+    cands.sort_by(|a, b| {
+        b.0.partial_cmp(&a.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.1.cmp(&b.1))
+    });
+    cands.into_iter().next().map(|x| x.2)
 }
 
 fn bench_report(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
@@ -597,10 +791,14 @@ fn bench_scene(root: &Path, args: &HashMap<String, String>) -> Result<Json, Tool
 }
 
 fn model_asset(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
-    let name = arg_or(args, "name", "drone3d");
+    let name = match resolve_asset(root, args)? {
+        Some(n) => n,
+        None => return Ok(no_asset(root, "model.asset")),
+    };
     let (path, source) = data_path(root, &format!("deliverables/{}/asset.json", name));
     let v = read_json(&path)?;
     let mut out = Json::obj();
+    out.set("name", Json::Str(name));
     out.set("source", Json::Str(source.to_string()));
     for key in ["name", "subject_type", "meta", "stats"] {
         if let Some(x) = v.get(key) {
@@ -625,10 +823,24 @@ fn model_asset(root: &Path, args: &HashMap<String, String>) -> Result<Json, Tool
 }
 
 fn model_selfcheck(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
-    let name = arg_or(args, "name", "drone3d");
+    let name = match resolve_asset(root, args)? {
+        Some(n) => n,
+        None => return Ok(no_asset(root, "model.selfcheck")),
+    };
     let (path, source) = data_path(root, &format!("deliverables/{}/selfcheck.json", name));
+    if !path.is_file() {
+        let mut out = no_asset(root, "model.selfcheck");
+        out.set("code", Json::Str("no_selfcheck".into()));
+        out.set("name", Json::Str(name));
+        out.set(
+            "note",
+            Json::Str("当前资产下没有 selfcheck.json；请先运行 3D 自检或选择其他资产。".into()),
+        );
+        return Ok(out);
+    }
     let v = read_json(&path)?;
     let mut out = Json::obj();
+    out.set("name", Json::Str(name));
     out.set("source", Json::Str(source.to_string()));
     for key in ["pass", "checked_at", "thresholds", "metrics", "deficiencies", "rework"] {
         if let Some(x) = v.get(key) {
@@ -638,11 +850,12 @@ fn model_selfcheck(root: &Path, args: &HashMap<String, String>) -> Result<Json, 
     Ok(out)
 }
 
-fn python_version() -> Json {
-    for cand in [vec!["python"], vec!["py", "-3"], vec!["python3"]] {
-        let mut cmd = Command::new(cand[0]);
+fn python_version(root: &Path) -> Json {
+    // 与主 daemon 的 py.rs 共用 YUHENG_PYTHON / 项目 .venv / 系统候选顺序。
+    for cand in yuheng_daemon::py::candidates(root) {
+        let mut cmd = Command::new(&cand[0]);
         for extra in &cand[1..] {
-            cmd.arg(*extra);
+            cmd.arg(extra);
         }
         if let Ok(out) = cmd.arg("--version").output() {
             if out.status.success() {
@@ -650,9 +863,14 @@ fn python_version() -> Json {
                 if s.is_empty() {
                     s = String::from_utf8_lossy(&out.stderr).trim().to_string();
                 }
+                let display = cand
+                    .iter()
+                    .map(|part| part.to_string_lossy().to_string())
+                    .collect::<Vec<_>>()
+                    .join(" ");
                 let mut o = Json::obj();
                 o.set("ok", Json::Bool(true));
-                o.set("cmd", Json::Str(cand.join(" ")));
+                o.set("cmd", Json::Str(display));
                 o.set("version", Json::Str(s));
                 return o;
             }
@@ -668,7 +886,7 @@ fn python_version() -> Json {
 fn env_doctor(root: &Path) -> Result<Json, ToolError> {
     let mut out = Json::obj();
     out.set("root", Json::Str(root.display().to_string()));
-    out.set("python", python_version());
+    out.set("python", python_version(root));
     let scripts = [
         "chain/run_chain.py",
         "engine/skills/product-chain/scripts/bench_run.py",
@@ -686,19 +904,57 @@ fn env_doctor(root: &Path) -> Result<Json, ToolError> {
     }
     out.set("scripts", Json::Arr(srows));
 
-    let reports = [
-        ("chain_report", "deliverables/drone-product/chain_report.json"),
-        ("gate_index", "deliverables/drone-product/gates/index.json"),
-        ("bench_report", "output/drone-full/docs/sim/bench_report.json"),
-        ("asset", "deliverables/drone3d/asset.json"),
-        ("selfcheck", "deliverables/drone3d/selfcheck.json"),
-    ];
+    // 报告路径按当前工作区动态发现：优先当前唯一交付包/资产，没有时给出空路径与 exists=false。
+    let mut reports: Vec<(&str, String, bool)> = Vec::new();
+    let project = resolve_project(root, &HashMap::new())
+        .ok()
+        .flatten()
+        .or_else(|| project_candidates(root).into_iter().next());
+    match project {
+        Some(p) => {
+            let cr = format!("deliverables/{}/chain_report.json", p);
+            let gi = format!("deliverables/{}/gates/index.json", p);
+            reports.push(("chain_report", cr.clone(), root.join(&cr).is_file()));
+            reports.push(("gate_index", gi.clone(), root.join(&gi).is_file()));
+        }
+        None => {
+            reports.push(("chain_report", String::new(), false));
+            reports.push(("gate_index", String::new(), false));
+        }
+    }
+    match find_bench_report(root) {
+        Some(p) => {
+            let rel = p
+                .strip_prefix(root)
+                .unwrap_or(&p)
+                .to_string_lossy()
+                .replace('\\', "/");
+            reports.push(("bench_report", rel, true));
+        }
+        None => reports.push(("bench_report", String::new(), false)),
+    }
+    let asset = resolve_asset(root, &HashMap::new())
+        .ok()
+        .flatten()
+        .or_else(|| asset_candidates(root).into_iter().next());
+    match asset {
+        Some(a) => {
+            let ap = format!("deliverables/{}/asset.json", a);
+            let sp = format!("deliverables/{}/selfcheck.json", a);
+            reports.push(("asset", ap.clone(), root.join(&ap).is_file()));
+            reports.push(("selfcheck", sp.clone(), root.join(&sp).is_file()));
+        }
+        None => {
+            reports.push(("asset", String::new(), false));
+            reports.push(("selfcheck", String::new(), false));
+        }
+    }
     let mut rrows = Vec::new();
-    for (name, rel) in reports {
+    for (name, rel, exists) in reports {
         let mut o = Json::obj();
         o.set("name", Json::Str(name.into()));
-        o.set("path", Json::Str(rel.into()));
-        o.set("exists", Json::Bool(root.join(rel).is_file()));
+        o.set("path", Json::Str(rel));
+        o.set("exists", Json::Bool(exists));
         rrows.push(o);
     }
     out.set("reports", Json::Arr(rrows));
@@ -706,7 +962,7 @@ fn env_doctor(root: &Path) -> Result<Json, ToolError> {
 }
 
 fn chain_audit(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
-    let run = arg(args, "run").ok_or_else(|| perr("缺少 run（例如 runs/drone）"))?;
+    let run = arg(args, "run").ok_or_else(|| perr("缺少 run（例如 runs/<name>）"))?;
     let script = root.join("chain").join("run_chain.py");
     if !script.is_file() {
         return Err(ToolError::new("not_found", "chain/run_chain.py 不存在"));
@@ -831,13 +1087,26 @@ fn gate_no(id: &str) -> i64 {
 }
 
 fn gates_open(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
-    let project = arg_or(args, "project", "drone-product");
-    let run = arg_or(args, "run", "runs/drone");
-    let dirs = [
-        root.join("deliverables").join(project).join("gates"),
-        root.join(run).join("chain").join("gates"),
-        root.join("fixtures").join("demo").join("deliverables").join(project).join("gates"),
-    ];
+    let project = match resolve_project(root, args)? {
+        Some(p) => p,
+        None => return Ok(no_project("gates.open")),
+    };
+    let run = arg(args, "run")
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| {
+            let own = format!("runs/{}", project);
+            if root.join(&own).is_dir() {
+                own
+            } else {
+                default_run(root).unwrap_or_default()
+            }
+        });
+    let mut dirs = vec![root.join("deliverables").join(&project).join("gates")];
+    if !run.is_empty() {
+        dirs.push(root.join(&run).join("chain").join("gates"));
+    }
     let mut rows: Vec<Json> = Vec::new();
     let mut seen: Vec<String> = Vec::new();
     for dir in dirs {
@@ -904,12 +1173,6 @@ fn gates_open(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolE
         let bi = b.get("id").and_then(|x| x.as_str()).unwrap_or("");
         gate_no(ai).cmp(&gate_no(bi))
     });
-    let from_demo = rows.iter().any(|r| {
-        r.get("source")
-            .and_then(|x| x.as_str())
-            .map(|s| s.replace('\\', "/").contains("/fixtures/demo/"))
-            .unwrap_or(false)
-    });
     let mut out = Json::obj();
     out.set("project", Json::Str(project.to_string()));
     out.set("run", Json::Str(run.to_string()));
@@ -917,12 +1180,17 @@ fn gates_open(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolE
         "source",
         Json::Str(if rows.is_empty() {
             "empty".to_string()
-        } else if from_demo {
-            "fixtures/demo".to_string()
         } else {
             "workspace".to_string()
         }),
     );
+    if rows.is_empty() {
+        out.set("code", Json::Str("no_gates".into()));
+        out.set(
+            "note",
+            Json::Str("当前工作区该交付包下暂无门禁报告（gates/*.json）；请刷新、切换工作区或先运行链路。".into()),
+        );
+    }
     out.set("count", Json::Num(rows.len() as f64));
     out.set("entries", Json::Arr(rows));
     Ok(out)
@@ -932,6 +1200,21 @@ fn gates_open(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolE
 /// 避免 3B 在 14 条完整报告里挑错行。
 fn gate_brief(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
     let full = gates_open(root, args)?;
+    if full.get("code").and_then(|x| x.as_str()) == Some("no_project") {
+        let mut out = Json::obj();
+        out.set("project", Json::Str(String::new()));
+        out.set("source", Json::Str("empty".into()));
+        out.set("code", Json::Str("no_project".into()));
+        out.set("pass", Json::Bool(false));
+        out.set(
+            "summary",
+            Json::Str("当前工作区没有唯一可用交付包（no_project）；请先选择或新建交付包。".into()),
+        );
+        out.set("failed", Json::Arr(Vec::new()));
+        out.set("skipped", Json::Arr(Vec::new()));
+        out.set("passed", Json::Arr(Vec::new()));
+        return Ok(out);
+    }
     let entries = full
         .get("entries")
         .and_then(|x| x.as_arr())
@@ -1023,7 +1306,18 @@ fn load_bom_price_overrides(dir: &Path) -> HashMap<String, Json> {
 }
 
 fn deliverable_bom(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
-    let name = arg_or(args, "name", "drone3d");
+    let name = match resolve_asset(root, args)? {
+        Some(n) => n,
+        None => {
+            let available = asset_candidates(root);
+            let hint = if available.is_empty() {
+                "当前工作区没有可用资产（deliverables/<name>/asset.json）".to_string()
+            } else {
+                format!("当前工作区有多个资产（{}），请显式指定 name", available.join("、"))
+            };
+            return Err(ToolError::new("no_asset", format!("{}；不会默认选择无人机样件。", hint)));
+        }
+    };
     let dir = data_dir(root, &format!("deliverables/{}", name));
     let asset_p = dir.join("asset.json");
     if !asset_p.is_file() {
@@ -1235,7 +1529,26 @@ fn empty_dash(s: &str) -> &str {
     }
 }
 
+fn fwlab_unavailable(code: &'static str, message: &str) -> Result<Json, ToolError> {
+    Err(ToolError::new(code, message))
+}
+
+fn fwlab_dispatch(root: &Path, name: &str, args: &HashMap<String, String>) -> Result<Json, ToolError> {
+    let command = name.strip_prefix("fwlab.").unwrap_or("");
+    match command {
+        // P3 已接通的 Python 命令。
+        "doctor" | "targets" | "scan" | "prepare" | "board" | "build" | "identify"
+        | "run" | "status" | "log" | "cancel" | "report" | "export" => {
+            crate::fw::call(root, command, args)
+        }
+        _ => fwlab_unavailable("FW_INPUT_INVALID", "未知 fwlab 工具"),
+    }
+}
+
 pub fn call(root: &Path, name: &str, args: &HashMap<String, String>) -> Result<Json, ToolError> {
+    if name.starts_with("fwlab.") {
+        return fwlab_dispatch(root, name, args);
+    }
     match name {
         "deliverable.bom" => deliverable_bom(root, args),
         "project.status" => project_status(root, args),

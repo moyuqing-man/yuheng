@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GET /gates or /bench (success tool envelope or error envelope)",
+  "type": "object",
+  "required": ["tool", "ok"],
+  "properties": {
+    "tool": {"type": "string"},
+    "ok": {"type": "boolean"},
+    "data": {"type": "object"},
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {"code": {"type": "string"}, "message": {"type": "string"}}
+    }
+  }
+}

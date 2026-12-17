@@ -275,6 +275,7 @@ pub fn routes_on(c: &Conn) -> Vec<Route> {
             last_error: cell(9),
             last_ok_at: flt(10),
             fail_count: int(11),
+            ..Route::default()
         });
     }
     out
@@ -982,6 +983,7 @@ mod tests {
             last_error: String::new(),
             last_ok_at: 0.0,
             fail_count: 0,
+            ..Route::default()
         }
     }
 

@@ -1,0 +1,16 @@
+{
+  "data_keys": [
+    "code",
+    "count",
+    "entries",
+    "gates",
+    "note",
+    "pass",
+    "project",
+    "source",
+    "tool"
+  ],
+  "data_type": "dict",
+  "ok": true,
+  "tool": "gates.list"
+}

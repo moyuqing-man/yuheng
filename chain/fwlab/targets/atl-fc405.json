@@ -1,0 +1,80 @@
+{
+  "schema": "yuheng/fw-target@1",
+  "id": "atl-fc405",
+  "label": "ATL-FC4 · STM32F405RGT6",
+  "role": "required",
+  "mcu": {
+    "vendor": "st",
+    "part": "STM32F405RGT6",
+    "arch": "arm-cortex-m4f",
+    "flash_base": "0x08000000",
+    "flash_bytes": 1048576,
+    "sram_bytes": 131072
+  },
+  "pcb": {
+    "netlist": "work/atlas4/pcb/netlist.json",
+    "pinmap": "pinmap.json",
+    "board_pins_header": "include/board_pins.h",
+    "board_scope": "atl_fc4_netlist_level",
+    "mcu_ref": "U1",
+    "required_refs": ["U1", "J7", "J8"],
+    "required_nets": ["VDD33", "GND", "NRST", "BOOT0", "SWDIO", "SWCLK", "VTX_TX", "VTX_RX"],
+    "connectors": {
+      "J8": {
+        "2": "SWDIO",
+        "3": "SWCLK",
+        "4": "NRST",
+        "5": "GND"
+      },
+      "J7": {
+        "3": "VTX_TX",
+        "4": "VTX_RX"
+      }
+    }
+  },
+  "build": {
+    "script": "work/atlas4/firmware/build_stm32.ps1",
+    "source_roots": ["include", "src", "tests", "target/stm32f405", "linker"],
+    "source_files": ["target/main_stm32f405.c", "build_stm32.ps1", "datasheet_pinmap.json"],
+    "excluded_source_files": ["target/main_stm32f405.c"],
+    "outputs": [
+      {
+        "role": "bringup",
+        "format": "elf",
+        "path": "target/build/atl_fc405_bringup.elf",
+        "load_base": "0x08000000",
+        "flash_offset": "0x08000000",
+        "required": true
+      }
+    ]
+  },
+  "images": {
+    "manifest": "work/atlas4/firmware/fwlab/images/atl-fc405.json",
+    "required_role": "bringup"
+  },
+  "simulation": {
+    "backend": "renode",
+    "platform": "chain/fwlab/targets/renode/atl_fc405.resc",
+    "platform_description": "chain/fwlab/targets/renode/atl_fc405.repl",
+    "platform_verified": false,
+    "timeout_s": 90,
+    "success_markers": ["FW_SELFTEST_PASS 6/6", "BOOT_LOG_OK"],
+    "required_scope": ["cpu", "flash", "sram", "usart1"],
+    "not_covered": ["imu", "dps310", "esc_pwm", "usb", "power_tree"]
+  },
+  "flash": {
+    "backend": "openocd",
+    "interface": "stlink",
+    "target_config": "stm32f4x",
+    "requires_package_pin_check": true,
+    "package_pin_verified": false,
+    "datasheet_pinmap": "datasheet_pinmap.json",
+    "boot_success_markers": ["FW_SELFTEST_PASS 6/6", "BOOT_LOG_OK"]
+  },
+  "serial": {
+    "baud": 115200,
+    "data_bits": 8,
+    "parity": "N",
+    "stop_bits": 1
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "schema": "yuheng/fw-target@1",
+  "id": "esp32s3-bringup",
+  "label": "ESP32-S3 · bring-up / 替代控制板",
+  "role": "bringup",
+  "mcu": {
+    "vendor": "espressif",
+    "part": "ESP32-S3",
+    "arch": "xtensa-lx7",
+    "flash_base": "0x0",
+    "flash_bytes": 8388608,
+    "sram_bytes": 524288
+  },
+  "pcb": {
+    "netlist": null,
+    "required_nets": [],
+    "board_scope": "esp32s3_bringup_only",
+    "required_refs": [],
+    "connectors": {}
+  },
+  "build": {
+    "script": "work/atlas4/firmware/build_esp32s3.ps1",
+    "source_roots": ["include", "src"],
+    "source_files": ["platformio.ini", "build_esp32s3.ps1"],
+    "excluded_source_files": [],
+    "outputs": [
+      {
+        "role": "bootloader",
+        "format": "bin",
+        "path": "fwlab/images/esp32s3-bringup/bootloader.bin",
+        "load_base": "0x0",
+        "flash_offset": "0x0",
+        "required": true
+      },
+      {
+        "role": "partitions",
+        "format": "bin",
+        "path": "fwlab/images/esp32s3-bringup/partitions.bin",
+        "load_base": "0x8000",
+        "flash_offset": "0x8000",
+        "required": true
+      },
+      {
+        "role": "app",
+        "format": "bin",
+        "path": "fwlab/images/esp32s3-bringup/app.bin",
+        "load_base": "0x10000",
+        "flash_offset": "0x10000",
+        "required": true
+      }
+    ]
+  },
+  "images": {
+    "manifest": "work/atlas4/firmware/fwlab/images/esp32s3-bringup.json",
+    "required_role": "app"
+  },
+  "simulation": {
+    "backend": "qemu",
+    "platform": null,
+    "machine": "esp32s3",
+    "machine_verified": false,
+    "timeout_s": 90,
+    "success_markers": ["SELFTEST 6/6 PASS", "BOOT_LOG_OK"],
+    "required_scope": ["cpu", "flash", "sram", "uart0"],
+    "not_covered": ["usb", "gp_spi", "i2c", "i2s", "rmt", "wifi", "bluetooth", "imu", "esc", "power_tree"]
+  },
+  "flash": {
+    "backend": "esptool",
+    "interface": "uart_or_usb",
+    "requires_package_pin_check": false,
+    "boot_success_markers": ["SELFTEST 6/6 PASS", "BOOT_LOG_OK"]
+  },
+  "serial": {
+    "baud": 115200,
+    "data_bits": 8,
+    "parity": "N",
+    "stop_bits": 1
+  }
+}

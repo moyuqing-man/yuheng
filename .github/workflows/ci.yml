@@ -5,6 +5,117 @@ on:
   pull_request:
 
 jobs:
+  python-env:
+    name: Python 3.11 locked lineart+model3d (no OCP)
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pip, pytest and fwlab lightweight test dependency
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade "pip>=24.0,<26" pytest pyserial==3.5 PyYAML==6.0.3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install lineart+model3d locked requirements
+        shell: pwsh
+        run: |
+          $lineart = @(python chain/env_lock.py --profile lineart --print-requirements)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install --disable-pip-version-check $lineart
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $model3d = @(python chain/env_lock.py --profile model3d --print-requirements)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install --disable-pip-version-check $model3d
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: pip check + contrib/ximgproc import
+        shell: pwsh
+        run: |
+          python -m pip check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -c "import cv2,numpy,PIL,scipy; assert hasattr(cv2,'ximgproc') and hasattr(cv2.ximgproc,'thinning'); print(cv2.__version__, 'ximgproc.thinning OK')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: env_lock strict (lineart, model3d, core)
+        shell: pwsh
+        run: |
+          python chain/env_lock.py --strict --profile lineart --no-interpreters
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python chain/env_lock.py --strict --profile model3d --no-interpreters
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python chain/env_lock.py --strict --profile core --no-interpreters
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: full Python pytest (OCP/networkx/shapely-dependent cases skip or fail explicitly)
+        shell: pwsh
+        run: |
+          python -m pytest chain/tests tools/tests -q --disable-warnings
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  python-step-ocp-optional:
+    name: OCP install/import smoke only (no STEP E2E; non-blocking)
+    continue-on-error: true
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install optional OCP lock (large download; install only)
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check cadquery-ocp==8.0.1.1.0 cadquery-ocp-proxy==8.0.1.1.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: OCP pip check + import smoke + step metadata (not STEP E2E)
+        shell: pwsh
+        run: |
+          python -m pip check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -c "import OCP; print('OCP import OK; this is import smoke only')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python chain/env_lock.py --strict --profile step --no-interpreters
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Mark optional OCP failure as unsupported/non-blocking
+        if: failure()
+        shell: pwsh
+        run: echo "::warning::Optional OCP/VTK wheel or import validation failed; STEP support is not claimed by this non-blocking job."
+
+  python-latest-informational:
+    name: latest Python informational (NOT verified, non-blocking)
+    continue-on-error: true
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Show core baseline and attempt light locked wheels
+        shell: pwsh
+        run: |
+          python --version
+          python chain/env_lock.py --strict --profile core --no-interpreters
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $lineart = @(python chain/env_lock.py --profile lineart --print-requirements)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install --disable-pip-version-check $lineart
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python chain/env_lock.py --profile lineart --allow-unverified --no-interpreters
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Mark latest-Python wheel failure as not-yet-supported
+        if: failure()
+        shell: pwsh
+        run: echo "::warning::Latest Python wheel/compatibility validation failed. For STEP, 3.11 is only the Python compatibility baseline; no clean OCP install or real STEP export/reimport/PMI E2E validation is claimed. Non-blocking informational job."
+
   test:
     runs-on: windows-latest
     env:
@@ -18,19 +129,68 @@ jobs:
 
       - name: brand guard (check_brand)
         shell: pwsh
-        run: python tools/check_brand.py --tracked
+        run: |
+          python tools/check_brand.py --tracked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: weight guard (check_weights)
         shell: pwsh
-        run: python tools/check_weights.py
+        run: |
+          python tools/check_weights.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: python compileall (chain + tools)
-        shell: pwsh
-        run: python -m compileall -q chain tools
+      # Rust job uses whichever Python setup-python selects (3.11 below).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
 
-      - name: frontend js syntax (app.js)
+      - name: python compileall (chain + tools + scripts)
         shell: pwsh
-        run: node --check ui/app/app.js
+        run: |
+          python -m compileall -q chain tools scripts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: fwlab hardware test dependency (pyserial)
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check pyserial==3.5
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: frontend ESM syntax (main + core + templates + firmware)
+        shell: pwsh
+        run: |
+          $files = @('ui/app/main.js', 'ui/app/firmware.js', 'ui/app/core/api.js', 'ui/app/core/store.js', 'ui/app/core/dom.js', 'ui/app/core/format.js', 'ui/app/views/model-center.js', 'ui/app/onboarding.js', 'ui/app/templates/model-row.js', 'ui/app/templates/route-row.js', 'ui/app/templates/empty-state.js', 'ui/app/templates/error-state.js')
+          foreach ($f in $files) {
+            node --check $f
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: frontend unit tests (ESM store/templates/recovery/routes/firmware)
+        shell: pwsh
+        run: |
+          $tests = @('ui/app/recovery_state.test.mjs', 'ui/app/assistant_ui.test.mjs', 'ui/app/team_model.test.mjs', 'ui/app/model_route_ui.test.mjs', 'ui/app/model_center.test.mjs', 'ui/app/context_budget.test.mjs', 'ui/app/onboarding.test.mjs', 'ui/app/store.test.mjs', 'ui/app/templates.test.mjs', 'ui/app/firmware.test.mjs')
+          foreach ($t in $tests) {
+            node $t
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: fwlab + G7 + snapshot integrity tests
+        shell: pwsh
+        run: |
+          python -m unittest discover -s chain/tests -p "test_fwlab*.py" -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: snapshot firmware tamper/source/support tests
+        shell: pwsh
+        run: |
+          python -m unittest chain.tests.test_snapshot_firmware -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: pack firmware skill lock asset test
+        shell: pwsh
+        run: |
+          python -m unittest tools.tests.test_pack_firmware_assets -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: cargo test (daemon)
         working-directory: yuheng-daemon
@@ -46,8 +206,62 @@ jobs:
 
       - name: kernel size budget (yuheng.exe <= 5MB)
         shell: pwsh
-        run: python tools/check_weights.py --exe yuheng-daemon/target/release/yuheng.exe --max-mb 5
+        run: |
+          python tools/check_weights.py --exe yuheng-daemon/target/release/yuheng.exe --max-mb 5
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: serve smoke (/health + /tools + /)
+      - name: serve smoke (public /health + /)
         shell: pwsh
-        run: python tools/smoke_serve.py --exe yuheng-daemon/target/release/yuheng.exe
+        run: |
+          python tools/smoke_serve.py --exe yuheng-daemon/target/release/yuheng.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: http security smoke (isolated real release exe)
+        shell: pwsh
+        run: |
+          python tools/http_security_smoke.py --exe yuheng-daemon/target/release/yuheng.exe --timeout 20
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: API contract schema + sanitized snapshots
+        shell: pwsh
+        run: |
+          python tests/contract/run_contract_snapshots.py --exe yuheng-daemon/target/release/yuheng.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: license + third-party compliance files
+        shell: pwsh
+        run: |
+          foreach ($f in @('LICENSE', 'THIRD_PARTY.md', 'ui/vendor/three/LICENSE')) {
+            if (-not (Test-Path $f)) { Write-Error "缺少合规文件 $f"; exit 1 }
+          }
+          if (-not (Select-String -Path pack.ps1 -Pattern 'THIRD_PARTY.md' -Quiet)) { Write-Error 'pack.ps1 未复制 THIRD_PARTY.md'; exit 1 }
+
+  e2e:
+    name: Playwright e2e (isolated temp daemon)
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build debug daemon + plugin for e2e
+        working-directory: yuheng-daemon
+        run: cargo build --locked --bin yuheng --bin yuheng-drone
+      - name: Install npm dev dependencies
+        shell: pwsh
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install Chromium for Playwright
+        shell: pwsh
+        run: |
+          npx playwright install chromium
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run Playwright smoke + model center specs
+        shell: pwsh
+        run: |
+          npx playwright test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

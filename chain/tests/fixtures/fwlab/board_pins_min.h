@@ -1,0 +1,20 @@
+#ifndef BOARD_PINS_MIN_H
+#define BOARD_PINS_MIN_H
+#define FC_MCU_NAME "STM32F405RGT6"
+#define FC_PIN_VDD33_NET "VDD33"
+#define FC_PIN_VDD33_MCU_PIN "1"
+#define FC_PIN_GND_NET "GND"
+#define FC_PIN_GND_MCU_PIN "2"
+#define FC_PIN_NRST_NET "NRST"
+#define FC_PIN_NRST_MCU_PIN "3"
+#define FC_PIN_BOOT0_NET "BOOT0"
+#define FC_PIN_BOOT0_MCU_PIN "4"
+#define FC_PIN_SWDIO_NET "SWDIO"
+#define FC_PIN_SWDIO_MCU_PIN "5"
+#define FC_PIN_SWCLK_NET "SWCLK"
+#define FC_PIN_SWCLK_MCU_PIN "6"
+#define FC_PIN_VTX_TX_NET "VTX_TX"
+#define FC_PIN_VTX_TX_MCU_PIN "7"
+#define FC_PIN_VTX_RX_NET "VTX_RX"
+#define FC_PIN_VTX_RX_MCU_PIN "8"
+#endif

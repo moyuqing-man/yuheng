@@ -29,9 +29,9 @@ def codes(result: dict) -> set[str]:
 
 class ValidateGraphTest(unittest.TestCase):
     def test_fixtures_pass(self):
+        # 无人机样件模型图已按 WP7 清理；保留通用夹具校验。
         for name in ("two_plate_stud_pin.model.graph.json",
-                     "bike-hook.model.graph.json",
-                     "drone3d.model.graph.json"):
+                     "bike-hook.model.graph.json"):
             res = validate_graph.validate_graph(load(name))
             self.assertTrue(res["pass"], msg=f"{name}: {res['errors'][:5]}")
 

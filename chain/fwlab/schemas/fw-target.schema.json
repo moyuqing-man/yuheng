@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yuheng.local/fwlab/fw-target.schema.json",
+  "title": "yuheng/fw-target@1",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["schema", "id", "label", "role", "mcu", "pcb", "build", "images", "simulation", "flash", "serial"],
+  "properties": {
+    "schema": {"const": "yuheng/fw-target@1"},
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"},
+    "label": {"type": "string", "minLength": 1},
+    "role": {"enum": ["required", "bringup"]},
+    "mcu": {
+      "type": "object",
+      "required": ["part", "flash_base", "flash_bytes", "sram_bytes"],
+      "properties": {
+        "vendor": {"type": "string"},
+        "part": {"type": "string", "minLength": 1},
+        "arch": {"type": "string", "minLength": 1},
+        "flash_base": {"$ref": "#/$defs/hexAddress"},
+        "flash_bytes": {"type": "integer", "minimum": 1},
+        "sram_bytes": {"type": "integer", "minimum": 1}
+      }
+    },
+    "pcb": {
+      "type": "object",
+      "required": ["netlist", "required_nets"],
+      "properties": {
+        "netlist": {"anyOf": [{"$ref": "#/$defs/relativePath"}, {"type": "null"}]},
+        "required_nets": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "board_scope": {"type": "string", "minLength": 1},
+        "mcu_ref": {"type": "string", "minLength": 1},
+        "required_refs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "pinmap": {"anyOf": [{"$ref": "#/$defs/relativePath"}, {"type": "null"}]},
+        "board_pins_header": {"anyOf": [{"$ref": "#/$defs/relativePath"}, {"type": "null"}]},
+        "connectors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {"type": "string", "minLength": 1}
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {"required_nets": {"minItems": 1}},
+            "required": ["required_nets"]
+          },
+          "then": {"properties": {"netlist": {"$ref": "#/$defs/relativePath"}}}
+        }
+      ]
+    },
+    "build": {
+      "type": "object",
+      "required": ["script", "source_roots", "source_files", "excluded_source_files", "outputs"],
+      "properties": {
+        "script": {"$ref": "#/$defs/relativePath"},
+        "source_roots": {"type": "array", "items": {"$ref": "#/$defs/relativePath"}},
+        "source_files": {"type": "array", "items": {"$ref": "#/$defs/relativePath"}},
+        "excluded_source_files": {"type": "array", "items": {"$ref": "#/$defs/relativePath"}},
+        "outputs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["role", "format", "path", "load_base", "flash_offset", "required"],
+            "properties": {
+              "role": {"type": "string", "minLength": 1},
+              "format": {"enum": ["elf", "bin", "hex"]},
+              "path": {"$ref": "#/$defs/relativePath"},
+              "load_base": {"$ref": "#/$defs/hexAddress"},
+              "flash_offset": {"$ref": "#/$defs/hexAddress"},
+              "required": {"type": "boolean"}
+            }
+          }
+        }
+      }
+    },
+    "images": {
+      "type": "object",
+      "required": ["manifest", "required_role"],
+      "properties": {
+        "manifest": {"$ref": "#/$defs/relativePath"},
+        "required_role": {"type": "string", "minLength": 1}
+      }
+    },
+    "simulation": {
+      "type": "object",
+      "required": ["backend", "success_markers", "required_scope", "not_covered"],
+      "allOf": [
+        {
+          "if": {"properties": {"backend": {"const": "renode"}}, "required": ["backend"]},
+          "then": {"properties": {"platform": {"$ref": "#/$defs/relativePath"}}, "required": ["platform"]}
+        },
+        {
+          "if": {
+            "properties": {
+              "backend": {"const": "qemu"},
+              "platform": {"type": "null"}
+            },
+            "required": ["backend", "platform"]
+          },
+          "then": {"required": ["machine"]}
+        }
+      ],
+      "properties": {
+        "backend": {"enum": ["renode", "qemu", "none"]},
+        "platform": {"anyOf": [{"$ref": "#/$defs/relativePath"}, {"type": "null"}]},
+        "platform_description": {"anyOf": [{"$ref": "#/$defs/relativePath"}, {"type": "null"}]},
+        "platform_verified": {"type": "boolean"},
+        "machine": {"type": "string", "minLength": 1},
+        "timeout_s": {"type": "integer", "minimum": 1, "maximum": 3600},
+        "success_markers": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "required_scope": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "not_covered": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      }
+    },
+    "flash": {
+      "type": "object",
+      "required": ["backend"],
+      "properties": {
+        "backend": {"type": "string", "minLength": 1},
+        "interface": {"type": "string"},
+        "target_config": {"type": "string"},
+        "requires_package_pin_check": {"type": "boolean"},
+        "package_pin_verified": {"type": "boolean"},
+        "datasheet_pinmap": {"anyOf": [{"$ref": "#/$defs/relativePath"}, {"type": "null"}]},
+        "boot_success_markers": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      }
+    },
+    "serial": {
+      "type": "object",
+      "required": ["baud", "data_bits", "parity", "stop_bits"],
+      "properties": {
+        "baud": {"type": "integer", "minimum": 1},
+        "data_bits": {"enum": [7, 8]},
+        "parity": {"enum": ["N", "E", "O"]},
+        "stop_bits": {"enum": [1, 2]}
+      }
+    }
+  },
+  "$defs": {
+    "hexAddress": {"type": "string", "pattern": "^0x[0-9a-fA-F]+$"},
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "not": {"pattern": "(^[\\\\/]|^[A-Za-z]:|(^|[/\\\\])\\.\\.([/\\\\]|$)|\\u0000)"}
+    }
+  }
+}

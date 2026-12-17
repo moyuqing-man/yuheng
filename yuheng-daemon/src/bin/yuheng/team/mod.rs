@@ -191,6 +191,54 @@ pub fn safe_seg(s: &str) -> String {
 }
 
 #[cfg(test)]
+pub(crate) mod test_support {
+    use super::channel;
+    use std::path::{Path, PathBuf};
+
+    /// 团队测试统一用户路径隔离。DB 守卫同时持有全局测试锁，
+    /// agent/channels/secrets 使用线程局部覆盖，不修改进程级环境变量。
+    pub(crate) struct TeamTestEnv {
+        pub(crate) root: PathBuf,
+        #[allow(dead_code)]
+        pub(crate) db: crate::db::TestDbGuard,
+        config: Option<PathBuf>,
+        channels: Option<PathBuf>,
+        secrets: Option<PathBuf>,
+    }
+
+    impl TeamTestEnv {
+        pub(crate) fn new(tag: &str) -> Self {
+            let db = crate::db::TestDbGuard::new(tag);
+            let root = db.dir().join("workspace");
+            std::fs::create_dir_all(&root).unwrap();
+            let config = crate::agent::test_config_dir();
+            let channels = channel::test_channels_path();
+            let secrets = crate::connector::secrets::test_path();
+            crate::agent::set_test_config_dir(Some(db.dir().join("config")));
+            channel::set_test_channels_path(Some(db.dir().join("channels.json")));
+            crate::connector::secrets::set_test_path(Some(db.dir().join("secrets.dat")));
+            Self { root, db, config, channels, secrets }
+        }
+
+        pub(crate) fn root(&self) -> &Path {
+            &self.root
+        }
+
+        pub(crate) fn db_path(&self) -> PathBuf {
+            crate::db::default_path()
+        }
+    }
+
+    impl Drop for TeamTestEnv {
+        fn drop(&mut self) {
+            crate::agent::set_test_config_dir(self.config.take());
+            channel::set_test_channels_path(self.channels.take());
+            crate::connector::secrets::set_test_path(self.secrets.take());
+        }
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

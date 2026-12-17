@@ -89,7 +89,12 @@ def collect() -> dict:
     scale = {
         "rust": count_lines(walk_files(di, ".rs")),
         "python": count_lines(walk_files(ch, ".py") + walk_files(tls, ".py") + walk_files(ps, ".py")),
-        "js": count_lines([os.path.join(ui, "app.js"), os.path.join(ui, "index.html")]),
+        "js": count_lines(
+            [os.path.join(ui, "main.js"), os.path.join(ui, "index.html")]
+            + walk_files(os.path.join(ui, "core"), ".js")
+            + walk_files(os.path.join(ui, "templates"), ".js")
+            + walk_files(os.path.join(ui, "styles"), ".css")
+        ),
     }
     tracked = run(["git", "ls-files"]).splitlines()
 
@@ -199,7 +204,7 @@ def render(st: dict) -> str:
     L.append("|---|---|---|")
     L.append(f"| Rust 内核与插件（`yuheng-daemon/src`） | {st['scale']['rust'][0]} | {st['scale']['rust'][1]} |")
     L.append(f"| Python（`chain/` + `tools/` + `engine/skills/product-chain/scripts`） | {st['scale']['python'][0]} | {st['scale']['python'][1]} |")
-    L.append(f"| 前端（`ui/app/app.js` + `index.html`） | {st['scale']['js'][0]} | {st['scale']['js'][1]} |")
+    L.append(f"| 前端（`ui/app/main.js` + core/templates/styles + `index.html`） | {st['scale']['js'][0]} | {st['scale']['js'][1]} |")
     L.append("")
     L.append("## 测试")
     L.append("")
@@ -216,7 +221,7 @@ def render(st: dict) -> str:
     L.append("## 演示数据（fixtures/demo）")
     L.append("")
     L.append(f"- 文件 **{st['fx_count']}** 个，合计 **{st['fx_mb']:.2f} MB**（预算 < 20MB）")
-    L.append("- daemon 读取顺序：项目 `output/…` / `deliverables/…` → `fixtures/demo/…`，回退时在返回结果里标注 `source`")
+    L.append("- daemon 只读当前工作区 `output/…` / `deliverables/…`；缺失时返回空状态并标注 `source`，**不再自动回退**到 `fixtures/demo/`（该目录仅作离线夹具随包提供）")
     L.append("")
     L.append("## 门禁与交付包结论")
     L.append("")
@@ -229,7 +234,7 @@ def render(st: dict) -> str:
             gap_s = "-" if gaps is None else str(gaps)
             L.append(f"| `{g['dir']}` | {g['product']} | {verdict} | {g['passed']}/{g['total']} | {gap_s} |")
         L.append("")
-        L.append("> 门禁结论读自各交付目录的 `chain_report.json`；本地 `deliverables/` 是未入库产出物，干净 checkout 只含 `fixtures/demo/` 的最小演示数据。")
+        L.append("> 门禁结论读自各交付目录的 `chain_report.json`；本地 `deliverables/` 是未入库产出物，干净 checkout 只含 `fixtures/demo/` 的最小通用夹具（不含无人机样件）。")
     else:
         L.append("- 未找到 `deliverables/*/chain_report.json` 或 `fixtures/demo/` 门禁数据。")
     L.append("")

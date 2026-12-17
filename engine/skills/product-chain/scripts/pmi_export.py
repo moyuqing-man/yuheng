@@ -43,22 +43,30 @@ from pc_core import ensure_dir, load_json, now_iso, save_json, utf8_stdout
 
 
 def reexec_with_ocp() -> None:
-    """默认解释器没有 OCP 时，自动换到有 OCP 的 3.11 子进程。"""
+    """当前解释器无 OCP 时，用 cad_core 的统一候选查找并重建自身。
+
+    先 find_ocp（只执行 -c 探测，不会递归调用本脚本），找到后才 re-exec。
+    YUHENG_PYTHON、项目 .venv、py -3.11/3.12 与当前 OCP 解释器共用同一顺序。
+    """
     try:
         import OCP  # noqa: F401
         return
     except Exception:
         pass
-    for exe in ("py -3.11", r"C:\Users\29427\AppData\Local\Programs\Python\Python311\python.exe"):
-        cmd = exe.split() + [os.path.abspath(__file__)] + sys.argv[1:]
-        try:
-            proc = subprocess.run(cmd, text=True)
-            raise SystemExit(proc.returncode)
-        except FileNotFoundError:
-            continue
-        except SystemExit:
-            raise
-    raise SystemExit("找不到带 OCP 的 Python 3.11；请先 `py -3.11 -m pip install cadquery-ocp`")
+    import cad_core
+    ocp = cad_core.find_ocp()
+    if ocp.get("status") != "ready":
+        raise SystemExit(
+            "找不到带 OCP 的 Python 解释器；请运行 "
+            "`powershell -ExecutionPolicy Bypass -File scripts\\setup_py_env.ps1 -Scenario step`，"
+            "或设置 YUHENG_PYTHON / work/cad_backend.json 的 ocp_python。"
+        )
+    cmd = list(ocp["cmd"]) + [os.path.abspath(__file__)] + sys.argv[1:]
+    try:
+        proc = subprocess.run(cmd, text=True)
+    except FileNotFoundError:
+        raise SystemExit(f"OCP 解释器在启动时消失：{ocp['cmd']}")
+    raise SystemExit(proc.returncode)
 
 
 def hs(s: str):

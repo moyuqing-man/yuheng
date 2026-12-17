@@ -37,6 +37,7 @@ fn parse_query(q: &str) -> HashMap<String, String> {
             continue;
         }
         let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        // 主 HTTP 入口已对完整 query 做严格 UTF-8/转义校验；这里不再切片或 lossy 替换。
         out.insert(pct(k), pct(v));
     }
     out
@@ -44,12 +45,24 @@ fn parse_query(q: &str) -> HashMap<String, String> {
 
 fn pct(s: &str) -> String {
     let b = s.as_bytes();
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
         if b[i] == b'%' && i + 2 < b.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(v);
+            let hi = match b[i + 1] {
+                c if c.is_ascii_digit() => c - b'0',
+                c if (b'a'..=b'f').contains(&c) => c - b'a' + 10,
+                c if (b'A'..=b'F').contains(&c) => c - b'A' + 10,
+                _ => 255,
+            };
+            let lo = match b[i + 2] {
+                c if c.is_ascii_digit() => c - b'0',
+                c if (b'a'..=b'f').contains(&c) => c - b'a' + 10,
+                c if (b'A'..=b'F').contains(&c) => c - b'A' + 10,
+                _ => 255,
+            };
+            if hi != 255 && lo != 255 {
+                out.push((hi << 4) | lo);
                 i += 3;
                 continue;
             }
@@ -61,15 +74,20 @@ fn pct(s: &str) -> String {
         }
         i += 1;
     }
-    String::from_utf8_lossy(&out).to_string()
+    String::from_utf8(out).unwrap_or_default()
 }
 
-fn body_json(raw: &str) -> Json {
+fn body_json(raw: &str) -> Result<Json, (u16, Json)> {
     let t = raw.trim();
     if t.is_empty() {
-        return Json::obj();
+        return Ok(Json::obj());
     }
-    json::parse(t).unwrap_or_else(|_| Json::obj())
+    json::parse(t)
+        .map_err(|_| (400, err_body("invalid_json", "请求 body 必须是完整合法 JSON；未执行该操作")))
+}
+
+fn is_raw_body_action(kind: &str, action: &str) -> bool {
+    kind == "post" && matches!(action, "callback" | "webhook")
 }
 
 fn ok(mut v: Json) -> (u16, Json) {
@@ -165,15 +183,41 @@ pub fn handle(
             o.set("audit", pricing::audit_log(root, 20));
             (200, o)
         }
-        "pricing" => handle_pricing(root, method, &id, query, &body_json(raw_body)),
+        "pricing" => {
+            let body = match body_json(raw_body) {
+                Ok(v) => v,
+                Err(resp) if method == "POST" => return Some(resp),
+                // GET 不读取 body，保持原有空对象行为。
+                Err(_) => Json::obj(),
+            };
+            handle_pricing(root, method, &id, query, &body)
+        }
         "post" => {
             let action = sub.unwrap_or_default();
-            let body = body_json(raw_body);
+            let body = if is_raw_body_action(kind.as_str(), &action)
+                || !matches!(action.as_str(), "connect" | "test" | "revoke")
+            {
+                // callback/webhook 保留原始协议；未知动作仍由下方匹配返回 404。
+                Json::obj()
+            } else {
+                match body_json(raw_body) {
+                    Ok(v) => v,
+                    Err(resp) => return Some(resp),
+                }
+            };
             let res = match action.as_str() {
                 "connect" => super::connect(root, &id, &body),
                 "callback" => {
                     let q = parse_query(query);
-                    super::callback(root, &id, &q, &body)
+                    let trimmed = raw_body.trim();
+                    let callback_body = match json::parse(trimmed) {
+                        Ok(v) => v,
+                        Err(_) if trimmed.starts_with('{') || trimmed.starts_with('[') => {
+                            return Some((400, err_body("invalid_json", "callback JSON 非法或超过节点上限；未执行回调")));
+                        }
+                        Err(_) => Json::obj(),
+                    };
+                    super::callback(root, &id, &q, &callback_body)
                 }
                 "test" => super::test(root, &id, &body),
                 "revoke" => super::revoke(root, &id, &body),
@@ -208,7 +252,10 @@ pub fn cli(root: &Path, args: &[String]) -> Result<Json, crate::error::ToolError
             if id.is_empty() {
                 return Err(crate::error::ToolError::new("usage", "用法: connector <connect|test|revoke> <id> [JSON]"));
             }
-            let payload = args.get(2).map(|s| body_json(s)).unwrap_or_else(Json::obj);
+            let payload = args
+                .get(2)
+                .and_then(|s| json::parse(s).ok())
+                .unwrap_or_else(Json::obj);
             match sub {
                 "connect" => super::connect(root, id, &payload),
                 "test" => super::test(root, id, &payload),

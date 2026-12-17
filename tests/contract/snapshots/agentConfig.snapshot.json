@@ -1,0 +1,14 @@
+{
+  "active_fallback": false,
+  "api_key_masked": true,
+  "configured": false,
+  "local": false,
+  "ok": true,
+  "route_count": 0,
+  "routes_known": true,
+  "selected_model": "",
+  "selected_route_id": null,
+  "tool": "agent.config",
+  "usable": false,
+  "usable_known": true
+}

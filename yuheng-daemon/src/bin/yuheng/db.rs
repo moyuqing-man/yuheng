@@ -106,17 +106,174 @@ pub fn available() -> bool {
     api().is_ok()
 }
 
+/// 对外只给稳定的错误类别，不回显数据库路径、连接串、Key 或完整 SQL。
+pub fn public_storage_error(error: &str) -> String {
+    let lower = error.to_ascii_lowercase();
+    let message = if lower.contains("database disk image is malformed") {
+        "数据库文件损坏"
+    } else if lower.contains("database is locked") || lower.contains("database table is locked") {
+        "数据库被占用或锁定"
+    } else if lower.contains("readonly") || lower.contains("read-only") {
+        "数据库只读或不可写"
+    } else if lower.contains("unable to open database file")
+        || lower.contains("打开数据库失败")
+        || lower.contains("权限")
+        || lower.contains("permission")
+        || lower.contains("access is denied")
+    {
+        "数据库无法打开或路径不可访问"
+    } else if lower.contains("no such table") || lower.contains("no such column") {
+        "数据库表结构不完整"
+    } else if lower.contains("disk i/o error") || lower.contains("disk full") {
+        "数据库磁盘 I/O 或空间错误"
+    } else {
+        "数据库操作失败"
+    };
+    message.to_string()
+}
+
+pub struct Health {
+    pub available: bool,
+    /// SQLite `PRAGMA user_version`；None 表示读取失败，不能与真实的 0 混淆。
+    pub schema_version: Option<i64>,
+    pub schema_version_error: Option<String>,
+    pub error: Option<String>,
+}
+
+/// 实际打开并短暂持有写事务，区分“系统有 SQLite”和“当前库可读写”。
+/// `BEGIN IMMEDIATE` 不修改数据；成功后立即 ROLLBACK。
+pub fn health() -> Health {
+    if let Err(error) = api() {
+        return Health {
+            available: false,
+            schema_version: None,
+            schema_version_error: Some("数据库未打开，无法读取 SQLite user_version".to_string()),
+            error: Some(public_storage_error(&error)),
+        };
+    }
+    let c = match Conn::open() {
+        Ok(c) => c,
+        Err(error) => {
+            return Health {
+                available: false,
+                schema_version: None,
+                schema_version_error: Some("数据库未打开，无法读取 SQLite user_version".to_string()),
+                error: Some(public_storage_error(&error)),
+            }
+        }
+    };
+    let schema_version = match c.query("PRAGMA user_version;", &[]) {
+        Ok(rows) => rows
+            .first()
+            .and_then(|r| r.first().cloned().flatten())
+            .and_then(|v| v.parse::<i64>().ok())
+            .map(Some)
+            .unwrap_or_else(|| None),
+        Err(_) => None,
+    };
+    let schema_version_error = if schema_version.is_none() {
+        Some("SQLite user_version 读取失败或格式无效".to_string())
+    } else {
+        None
+    };
+    if let Err(error) = c.exec("BEGIN IMMEDIATE;") {
+        let _ = c.exec("ROLLBACK;");
+        return Health {
+            available: false,
+            schema_version,
+            schema_version_error,
+            error: Some(public_storage_error(&error)),
+        };
+    }
+    if let Err(error) = c.exec("ROLLBACK;") {
+        return Health {
+            available: false,
+            schema_version,
+            schema_version_error,
+            error: Some(public_storage_error(&error)),
+        };
+    }
+    Health {
+        available: true,
+        schema_version,
+        schema_version_error,
+        error: None,
+    }
+}
+
 /* ------------------------------- 数据库位置 ------------------------------- */
 
 // 测试隔离：按线程覆盖默认库路径，避免多个测试并行改进程级环境变量互相踩。
 #[cfg(test)]
 thread_local! {
     static TEST_DB: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+    static TEST_DB_GUARD_HELD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[cfg(test)]
 pub fn set_test_db(p: Option<PathBuf>) {
     TEST_DB.with(|c| *c.borrow_mut() = p);
+}
+
+#[cfg(test)]
+pub fn test_db_override() -> Option<PathBuf> {
+    TEST_DB.with(|c| c.borrow().clone())
+}
+
+#[cfg(test)]
+static TEST_DB_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// RAII 临时测试库：全局串行、保存旧线程局部覆盖，Drop 时恢复并清理目录。
+/// 连接线程可通过 `test_db_override()` 把同一路径传播过去。
+#[cfg(test)]
+pub struct TestDbGuard {
+    previous: Option<PathBuf>,
+    dir: PathBuf,
+    _lock: std::sync::MutexGuard<'static, ()>,
+}
+
+#[cfg(test)]
+impl TestDbGuard {
+    pub fn new(tag: &str) -> Self {
+        assert!(
+            !TEST_DB_GUARD_HELD.with(|held| held.get()),
+            "TestDbGuard 不支持同线程嵌套；请复用外层守卫"
+        );
+        let lock = TEST_DB_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let previous = test_db_override();
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "yuheng-test-db-{}-{}-{}",
+            tag,
+            std::process::id(),
+            unique
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        set_test_db(Some(dir.join("t.db")));
+        TEST_DB_GUARD_HELD.with(|held| held.set(true));
+        Self {
+            previous,
+            dir,
+            _lock: lock,
+        }
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+}
+
+#[cfg(test)]
+impl Drop for TestDbGuard {
+    fn drop(&mut self) {
+        set_test_db(self.previous.clone());
+        TEST_DB_GUARD_HELD.with(|held| held.set(false));
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
 }
 
 /// 数据落在用户目录而不是项目根：多项目共用一个库，切项目不搬家。
@@ -352,6 +509,100 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir.join("t.db")
+    }
+
+    #[test]
+    fn test_db_guard_restores_default_after_outer_guard_drop() {
+        // 不在进入前设置覆盖：守卫销毁后必须回到 env/default_path，而不是留下临时路径。
+        set_test_db(None);
+        let before = default_path();
+        let dir;
+        {
+            let guard = TestDbGuard::new("restore");
+            dir = guard.dir().to_path_buf();
+            let active = test_db_override().expect("guard installs temp db");
+            assert!(active.starts_with(&dir));
+            let conn = Conn::open().unwrap();
+            conn.exec("CREATE TABLE guard_probe(id INTEGER);").unwrap();
+            conn.exec("INSERT INTO guard_probe VALUES(1);").unwrap();
+            assert!(active.is_file(), "temporary db should be written");
+            assert_ne!(default_path(), before);
+        }
+        assert_eq!(test_db_override(), None);
+        assert_eq!(default_path(), before, "must restore the pre-guard path");
+        assert!(!dir.exists(), "guard must remove its temporary directory");
+    }
+
+    #[test]
+    fn test_db_guard_restores_previous_override() {
+        let previous = std::env::temp_dir().join(format!(
+            "yuheng-db-guard-previous-{}.db",
+            std::process::id()
+        ));
+        set_test_db(Some(previous.clone()));
+        {
+            let _guard = TestDbGuard::new("restore-previous");
+        }
+        assert_eq!(test_db_override(), Some(previous));
+        set_test_db(None);
+    }
+
+    #[test]
+    fn test_db_guard_rejects_same_thread_nesting_without_clearing_outer() {
+        let outer = TestDbGuard::new("outer");
+        let active = test_db_override();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _nested = TestDbGuard::new("nested");
+        }));
+        assert!(result.is_err(), "嵌套必须明确失败，不能死锁或清除外层覆盖");
+        assert_eq!(test_db_override(), active);
+        assert!(outer.dir().is_dir());
+    }
+
+    #[test]
+    fn test_db_guard_is_thread_local_and_does_not_clear_other_threads() {
+        set_test_db(None);
+        let other = std::env::temp_dir().join("yuheng-other-thread-override.db");
+        let installed = other.clone();
+        let first_installed = installed.clone();
+        let handle = std::thread::spawn(move || {
+            set_test_db(Some(first_installed));
+            let _guard = TestDbGuard::new("other-thread");
+            assert!(test_db_override().is_some());
+        });
+        handle.join().unwrap();
+        // 另一线程的守卫只恢复它自己的 None，不能清除本线程/其他线程覆盖。
+        assert_eq!(test_db_override(), None);
+
+        set_test_db(Some(other.clone()));
+        let handle = std::thread::spawn(move || {
+            assert_eq!(test_db_override(), None, "thread local override must not leak");
+            set_test_db(Some(installed));
+            assert!(test_db_override().is_some());
+            // 不创建第二个守卫：锁是全局串行而非可重入；这里只验证跨线程不清除。
+        });
+        handle.join().unwrap();
+        assert_eq!(test_db_override(), Some(other));
+        set_test_db(None);
+    }
+
+    #[test]
+    fn health_reports_directory_db_as_unavailable_with_safe_error() {
+        if !available() {
+            return;
+        }
+        let dir = temp_db("health-bad");
+        let db_path = dir.join("as-directory.db");
+        std::fs::create_dir_all(&db_path).unwrap();
+        set_test_db(Some(db_path.clone()));
+        let h = health();
+        assert!(!h.available);
+        assert!(h.error.is_some());
+        let error = h.error.unwrap();
+        assert!(!error.contains(&db_path.display().to_string()));
+        assert!(!error.contains("SQL:"));
+        set_test_db(None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

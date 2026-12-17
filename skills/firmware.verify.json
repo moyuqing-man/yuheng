@@ -1,0 +1,29 @@
+{
+  "schema": "yuheng/skill@1",
+  "id": "firmware.verify",
+  "name": "固件指令仿真验证",
+  "version": "0.1.0",
+  "domain": "firmware",
+  "weight": 0,
+  "kind": "workflow",
+  "source": "builtin",
+  "author": "workspace",
+  "direction": "firmware.verify",
+  "domains": ["firmware"],
+  "risk": { "writes": true, "executes": true, "needs_confirm": true },
+  "summary": "对用户/产品档案选定的 target 校验当前源码与镜像，执行真实指令仿真并回读报告；源码脏或缺失时停止并提示先构建，不自动烧录",
+  "when": "需要验证某个自制固件 target 的当前镜像是否通过 Renode/QEMU 指令仿真，或需要为 G7 提供可复核的 simulate 证据时；不适用于只做可视化演练或真实烧录",
+  "inputs": [
+    { "name": "target", "type": "string", "required": true, "desc": "正式 target id，例如 atl-fc405；由用户或产品档案 required_targets 决定，不默认选择 ESP bringup" },
+    { "name": "work", "type": "string", "required": false, "default": "", "desc": "work/<product> 目录；与 firmware 至少提供一个，自动发现仅允许唯一固件工作区" },
+    { "name": "firmware", "type": "string", "required": false, "default": "", "desc": "固件根目录；显式指定时优先于 work 下的 firmware" }
+  ],
+  "steps": [
+    { "id": "prepare", "tool": "fwlab.prepare", "args": { "target": "${target}", "work": "${work}", "firmware": "${firmware}" }, "on_error": "stop", "desc": "校验 target、网表、当前源码集、正式镜像清单和实际镜像；FW_SOURCE_DIRTY/FW_SOURCE_MISSING/FW_IMAGE_MISSING 时停止，提示先安装工具并运行该 target 的构建脚本，不自动 build" },
+    { "id": "simulate", "tool": "fwlab.run", "args": { "target": "${target}", "work": "${work}", "firmware": "${firmware}", "mode": "simulate", "wait": "true" }, "on_error": "stop", "desc": "执行真实指令仿真并等待终态；缺少 Renode/QEMU、平台未验证、超时或 UART 标记缺失均如实返回 blocked/fail，不降级为 visual" },
+    { "id": "report", "tool": "fwlab.report", "args": { "target": "${target}", "work": "${work}", "firmware": "${firmware}" }, "on_error": "stop", "desc": "回读 latest 指向的完整报告、report_sha256、source/image 绑定、UART 日志与 scope，供 G7 复验" }
+  ],
+  "expects": ["firmware/fwlab/latest.json", "firmware/fwlab/tasks/<task-id>/report.json"],
+  "gates": ["G7"],
+  "hint": "只能把 mode=simulate、executed=true、verdict=pass、evidence_level=instruction_simulation、当前源码与实际镜像哈希匹配且 UART 成功标记齐全的报告称为 G7 指令仿真通过。visual/visual_only 只是演练，real_flash 只证明写入与读回校验，hardware_boot 必须另有真实启动日志；它们都不能替代 G7 仿真。real_flash/hardware_boot 要分别报告，未执行时明确写未烧录/未上电，不得声称 IMU、PWM、电源、试飞通过。prepare 报 FW_SOURCE_DIRTY 或源码/镜像缺失时停止并要求先 build；本技能不自动构建，也不默认选择 flash。"
+}

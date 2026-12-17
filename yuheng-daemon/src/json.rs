@@ -204,6 +204,8 @@ pub fn parse(text: &str) -> Result<Json, String> {
     let mut p = Parser {
         s: text.as_bytes(),
         i: 0,
+        depth: 0,
+        nodes: 0,
     };
     p.ws();
     let v = p.value()?;
@@ -217,7 +219,13 @@ pub fn parse(text: &str) -> Result<Json, String> {
 struct Parser<'a> {
     s: &'a [u8],
     i: usize,
+    depth: usize,
+    nodes: usize,
 }
+
+const MAX_JSON_DEPTH: usize = 128;
+/// 所有 JSON 值/容器共享的节点预算；长字符串和 base64 只算一个节点。
+pub const MAX_JSON_NODES: usize = 100_000;
 
 impl<'a> Parser<'a> {
     fn ws(&mut self) {
@@ -237,6 +245,13 @@ impl<'a> Parser<'a> {
 
     fn value(&mut self) -> Result<Json, String> {
         self.ws();
+        self.nodes = self.nodes.checked_add(1).unwrap_or(MAX_JSON_NODES + 1);
+        if self.nodes > MAX_JSON_NODES {
+            return Err(format!(
+                "JSON 节点/元素总数超过 {}，位置 {}",
+                MAX_JSON_NODES, self.i
+            ));
+        }
         match self.peek() {
             Some(b'{') => self.object(),
             Some(b'[') => self.array(),
@@ -268,12 +283,22 @@ impl<'a> Parser<'a> {
         }
     }
 
+    fn enter_container(&mut self) -> Result<(), String> {
+        self.depth = self.depth.checked_add(1).unwrap_or(MAX_JSON_DEPTH + 1);
+        if self.depth > MAX_JSON_DEPTH {
+            return Err(format!("JSON 嵌套深度超过 {} 层", MAX_JSON_DEPTH));
+        }
+        Ok(())
+    }
+
     fn object(&mut self) -> Result<Json, String> {
+        self.enter_container()?;
         self.i += 1;
         let mut items: Vec<(String, Json)> = Vec::new();
         self.ws();
         if self.peek() == Some(b'}') {
             self.i += 1;
+            self.depth -= 1;
             return Ok(Json::Obj(items));
         }
         loop {
@@ -293,6 +318,7 @@ impl<'a> Parser<'a> {
                 }
                 Some(b'}') => {
                     self.i += 1;
+                    self.depth -= 1;
                     break;
                 }
                 _ => return Err(format!("JSON 对象未闭合，位置 {}", self.i)),
@@ -302,11 +328,13 @@ impl<'a> Parser<'a> {
     }
 
     fn array(&mut self) -> Result<Json, String> {
+        self.enter_container()?;
         self.i += 1;
         let mut items = Vec::new();
         self.ws();
         if self.peek() == Some(b']') {
             self.i += 1;
+            self.depth -= 1;
             return Ok(Json::Arr(items));
         }
         loop {
@@ -319,6 +347,7 @@ impl<'a> Parser<'a> {
                 }
                 Some(b']') => {
                     self.i += 1;
+                    self.depth -= 1;
                     break;
                 }
                 _ => return Err(format!("JSON 数组未闭合，位置 {}", self.i)),
@@ -388,15 +417,50 @@ impl<'a> Parser<'a> {
 
     fn number(&mut self) -> Result<Json, String> {
         let start = self.i;
-        while let Some(c) = self.peek() {
-            let ok = c.is_ascii_digit() || c == b'-' || c == b'+' || c == b'.' || c == b'e' || c == b'E';
-            if !ok {
-                break;
-            }
+        if self.peek() == Some(b'-') {
             self.i += 1;
         }
-        if start == self.i {
-            return Err(format!("JSON 非法值，位置 {}", self.i));
+        match self.peek() {
+            Some(b'0') => {
+                self.i += 1;
+                if matches!(self.peek(), Some(b'0'..=b'9')) {
+                    return Err(format!("JSON 数字不允许前导零，位置 {}", start));
+                }
+            }
+            Some(b'1'..=b'9') => {
+                self.i += 1;
+                while matches!(self.peek(), Some(b'0'..=b'9')) {
+                    self.i += 1;
+                }
+            }
+            _ => return Err(format!("JSON 数字缺少整数部分，位置 {}", start)),
+        }
+        if self.peek() == Some(b'.') {
+            self.i += 1;
+            let fraction_start = self.i;
+            while matches!(self.peek(), Some(b'0'..=b'9')) {
+                self.i += 1;
+            }
+            if self.i == fraction_start {
+                return Err(format!("JSON 小数部分至少需要一位，位置 {}", self.i));
+            }
+        }
+        if matches!(self.peek(), Some(b'e' | b'E')) {
+            self.i += 1;
+            if matches!(self.peek(), Some(b'+' | b'-')) {
+                self.i += 1;
+            }
+            let exponent_start = self.i;
+            while matches!(self.peek(), Some(b'0'..=b'9')) {
+                self.i += 1;
+            }
+            if self.i == exponent_start {
+                return Err(format!("JSON 指数至少需要一位，位置 {}", self.i));
+            }
+        }
+        // 紧随数字的额外数字/符号/点不是合法 token，不能只解析前缀后当作多余内容。
+        if matches!(self.peek(), Some(b'+' | b'.' | b'e' | b'E')) {
+            return Err(format!("JSON 数字后缀非法，位置 {}", self.i));
         }
         let s = std::str::from_utf8(&self.s[start..self.i]).map_err(|e| e.to_string())?;
         let n: f64 = s.parse().map_err(|_| format!("JSON 数字非法: {}", s))?;
@@ -407,6 +471,52 @@ impl<'a> Parser<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wp0c_json_rejects_excessive_nesting_before_stack_overflow() {
+        let deep = format!("{}{}", "[".repeat(256), "]".repeat(256));
+        let err = parse(&deep).expect_err("超过 128 层的 JSON 必须拒绝");
+        assert!(err.contains("嵌套深度"), "{err}");
+        let allowed = format!("{}{}", "[".repeat(64), "]".repeat(64));
+        assert!(parse(&allowed).is_ok());
+    }
+
+    #[test]
+    fn wp0c_json_node_budget_rejects_large_array_early() {
+        // 约 4MiB 输入、约两百万个数字；必须在节点预算处提前失败，不构建巨型 Json 树。
+        let input = format!("[{}]", "0,".repeat(2 * 1024 * 1024));
+        let err = parse(&input).expect_err("节点数超限必须拒绝");
+        assert!(err.contains("节点"), "{err}");
+        let position = err
+            .rsplit_once("位置 ")
+            .and_then(|(_, n)| n.parse::<usize>().ok())
+            .expect("error should include position");
+        assert!(position < 1024 * 1024, "failed too late: {position}");
+    }
+
+    #[test]
+    fn wp0c_json_node_budget_boundary_and_large_string() {
+        const MAX_NODES: usize = 100_000;
+        let within = format!("[{}]", vec!["0"; MAX_NODES - 1].join(","));
+        assert!(parse(&within).is_ok(), "root + {} elements should be exactly at limit", MAX_NODES - 1);
+        let over = format!("[{}]", vec!["0"; MAX_NODES].join(","));
+        assert!(parse(&over).is_err());
+        let large_string = format!("\"{}\"", "x".repeat(4 * 1024 * 1024));
+        assert!(parse(&large_string).is_ok(), "one large string is one node");
+    }
+
+    #[test]
+    fn wp0c_json_numbers_follow_rfc8259() {
+        for valid in ["0", "-0", "1", "-12", "0.5", "-3.25", "1e6", "1E+6", "1e-2", "10.25E+3"] {
+            let v = parse(valid).unwrap_or_else(|e| panic!("{valid} should be valid: {e}"));
+            assert!(v.as_f64().is_some(), "{valid}");
+        }
+        for invalid in ["+1", ".5", "1.", "01", "-01", "1e", "1e+", "--1", "1.2.3"] {
+            assert!(parse(invalid).is_err(), "{invalid} must be rejected");
+        }
+        let v = parse(r#"{"n":-0.75e+2}"#).unwrap();
+        assert_eq!(v.get("n").and_then(|x| x.as_f64()), Some(-75.0));
+    }
 
     #[test]
     fn parse_nested() {

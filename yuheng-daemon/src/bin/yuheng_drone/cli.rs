@@ -154,6 +154,7 @@ pub fn run() -> i32 {
             }
         }
         "chain" => chain_cmd(&root, pos.first().map(|s| s.as_str()).unwrap_or(""), &flags, as_json),
+        "fw" => fw_cmd(&root, pos.first().map(|s| s.as_str()).unwrap_or(""), &flags, as_json),
         "doctor" => {
             let mut a = HashMap::new();
             a.insert("root".to_string(), root.display().to_string());
@@ -255,6 +256,48 @@ fn chain_cmd(
             );
             2
         }
+    }
+}
+
+fn fw_cmd(
+    root: &std::path::Path,
+    sub: &str,
+    flags: &HashMap<String, String>,
+    as_json: bool,
+) -> i32 {
+    let tool = match sub {
+        "doctor" => "fwlab.doctor",
+        "targets" => "fwlab.targets",
+        "scan" => "fwlab.scan",
+        "build" => "fwlab.build",
+        "identify" => "fwlab.identify",
+        "prepare" => "fwlab.prepare",
+        "board" => "fwlab.board",
+        "run" => "fwlab.run",
+        "status" => "fwlab.status",
+        "log" => "fwlab.log",
+        "cancel" => "fwlab.cancel",
+        "report" => "fwlab.report",
+        _ => {
+            eprintln!(
+                "用法: yuheng-drone fw doctor|targets|scan|build|identify|prepare|board|run|status|log|cancel|report [flags]\n\
+                 例: fw run --target atl-fc405 --mode visual --work work/atlas4\n\
+                 默认后台；加 --wait 等待终态。真实 flash 还需 --physical-confirm 与一次性审批。"
+            );
+            return 2;
+        }
+    };
+    // 人工 CLI 沿用 Python 风格的 --task-id；工具协议内部字段是 task_id。
+    let mut args = flags.clone();
+    if let Some(value) = args.remove("task-id") {
+        args.insert("task_id".to_string(), value);
+    }
+    match tools::call(root, tool, &args) {
+        Ok(v) => {
+            emit(&v, as_json);
+            0
+        }
+        Err(e) => fail(&e),
     }
 }
 
@@ -564,13 +607,18 @@ fn print_help() {
   gates [--project P]            门禁链路与统计
   bench [--case BC-01]           3D 试验台案例与残差
   bench --scene [--case BC-01]   3D 场景数据（几何/运动/探针/判据）
-  chain run [--mode all] [--run runs/drone] [--wait]
+  chain run [--mode all] [--run runs/<name>] [--wait]
                                  起链路（默认独立 worker；--wait 前台跑完）
   chain state [--mode] [--run]   读真实运行态
   chain stream [--mode] [--run] [--offset N]
                                  日志增量（内核 /events 用）
   chain cancel                   取消当前链路
   chain audit --run runs/x       调 Python 跑一次只读审计
+  fw doctor|targets|scan         固件工具/目标/硬件只读探测
+  fw run --target ID --mode visual|simulate|flash [--wait]
+                                 创建 fwlab 任务（默认后台；真实 flash 需审批）
+  fw status [--task-id ID]       任务状态；fw log --task-id ID [--offset N]
+  fw report [--task-id ID|--target ID]
   version
 
 项目根默认: {}（可用 --root 或 YUHENG_ROOT 覆盖）

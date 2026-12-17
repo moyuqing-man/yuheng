@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GET /models/routes",
+  "type": "object",
+  "required": ["tool", "ok", "data"],
+  "properties": {
+    "tool": {"const": "model.routes"},
+    "ok": {"type": "boolean"},
+    "data": {
+      "type": "object",
+      "required": ["configured", "usable", "usable_known", "selected_route_id", "selected_model", "active_fallback", "routes", "routes_known"],
+      "properties": {
+        "configured": {"type": "boolean"},
+        "usable": {"type": ["boolean", "null"]},
+        "usable_known": {"type": "boolean"},
+        "reachable": {"type": ["boolean", "null"]},
+        "reachable_known": {"type": "boolean"},
+        "selected_route_id": {"type": ["number", "null"]},
+        "selected_model": {"type": "string"},
+        "active_fallback": {"type": "boolean"},
+        "routes": {"type": "array"},
+        "routes_known": {"type": "boolean"},
+        "degraded": {"type": "boolean"}
+      }
+    },
+    "error": {"type": "object", "required": ["code", "message"]}
+  }
+}

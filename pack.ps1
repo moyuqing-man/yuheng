@@ -37,15 +37,27 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 
 & $csc /nologo /target:winexe /codepage:65001 /out:"$stage\玉衡.exe" /win32icon:"$ico" `
-  /r:System.Windows.Forms.dll /r:System.Drawing.dll (Join-Path $root "tools\launcher\Launcher.cs")
+  /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll `
+  (Join-Path $root "tools\launcher\Launcher.cs")
 if ($LASTEXITCODE -ne 0) { throw "启动器编译失败" }
 
 Copy-Item (Join-Path $root "yuheng-daemon\target\release\yuheng.exe") $stage
 Copy-Item (Join-Path $root "yuheng-daemon\target\release\yuheng-drone.exe") $stage
 Copy-Item (Join-Path $root "start.cmd") $stage
-foreach ($d in @("ui", "chain", "docs", "spec", "fixtures")) {
+Copy-Item (Join-Path $root "skills.lock.json") $stage
+# 合规文件随包分发（zip 根目录可见）
+foreach ($legal in @("LICENSE", "THIRD_PARTY.md")) {
+  $legalSrc = Join-Path $root $legal
+  if (-not (Test-Path $legalSrc)) { throw "发布包缺少合规文件: $legal" }
+  Copy-Item $legalSrc $stage
+}
+foreach ($d in @("ui", "chain", "docs", "spec", "fixtures", "skills")) {
   $src = Join-Path $root $d
   if (Test-Path $src) { Copy-Item $src (Join-Path $stage $d) -Recurse }
+}
+# three.js 的 LICENSE 随 ui 一起复制，必须在 ui 复制完成后校验。
+if (-not (Test-Path (Join-Path $stage "ui\vendor\three\LICENSE"))) {
+  throw "发布包缺少 ui\vendor\three\LICENSE"
 }
 # 沙箱二进制模拟适配器（sandbox.emulate 运行时需要）
 $sbx = Join-Path $root "tools\sandbox"
@@ -79,7 +91,8 @@ if ($WithData) {
 $devJunk = @(
   "ui\app\index_backup.html", "ui\app\index_new.html",
   "ui\app\_old_script.js", "ui\app\_final_check.js", "ui\app\_tmp_check.js", "ui\app\_check.js",
-  "ui\app\_restore", "ui\app\__pycache__", "ui\__pycache__"
+  "ui\app\_restore", "ui\app\__pycache__", "ui\__pycache__",
+  "runs\cleanup-backup"
 )
 foreach ($rel in $devJunk) {
   $p = Join-Path $stage $rel
@@ -88,6 +101,41 @@ foreach ($rel in $devJunk) {
 if (-not (Test-Path (Join-Path $stage "ui\vendor\three\three.module.min.js")) -or
     -not (Test-Path (Join-Path $stage "ui\vendor\three\addons"))) {
   throw "缺少 ui\vendor\three（离线 3D 依赖：three.module.min.js + addons/）"
+}
+# P7：固件实验台、targets/schemas/runners 与内置技能必须显式入包；
+# work/、固件二进制、任务/审批/密钥不属于发布证据包。
+foreach ($rel in @(
+  "ui\app\firmware.js", "ui\app\firmware.css",
+  "chain\fwlab\targets", "chain\fwlab\schemas", "chain\fwlab\runners",
+  "skills\firmware.verify.json", "skills.lock.json"
+)) {
+  if (-not (Test-Path (Join-Path $stage $rel))) { throw "发布包缺少固件实验台必需文件: $rel" }
+}
+foreach ($forbidden in @("work", "approvals", "keys", "tokens", "promo", "vibemotion")) {
+  $hit = Get-ChildItem $stage -Recurse -Directory -Filter $forbidden -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($hit) { throw "发布包不得包含目录 $forbidden : $($hit.FullName)" }
+}
+# WP7：已移除的无人机样件/测试残留不得进入发布包（含 fixtures/demo/**/drone*、output/drone*、deliverables/drone*）
+$stageFull = (Resolve-Path $stage).Path.TrimEnd('\')
+$droneHits = @()
+foreach ($f in (Get-ChildItem $stage -Recurse -Force -ErrorAction SilentlyContinue)) {
+  $rel = $f.FullName.Substring($stageFull.Length).TrimStart('\') -replace '\\', '/'
+  if ($rel -match '(?i)^fixtures/demo/(.+/)?drone' -or
+      $rel -match '(?i)^fixtures/graph/drone' -or
+      $rel -match '(?i)^output/drone' -or
+      $rel -match '(?i)^deliverables/drone') {
+    $droneHits += $rel
+  }
+}
+if ($droneHits.Count -gt 0) { throw "发布包不得包含已移除的无人机样件数据: $($droneHits[0])" }
+Get-ChildItem (Join-Path $stage "chain\fwlab") -Recurse -File -Include "*.pyc", "*.pyo", "*.bin", "*.elf", "*.hex" -ErrorAction SilentlyContinue |
+  Remove-Item -Force -ErrorAction SilentlyContinue
+# 全包缓存与编译临时文件不随发布：__pycache__、*.pyc/*.pyo、csc 的 *.TMP
+Get-ChildItem $stage -Recurse -Directory -Filter "__pycache__" -ErrorAction SilentlyContinue |
+  Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+foreach ($ext in @("*.pyc", "*.pyo", "*.TMP")) {
+  Get-ChildItem $stage -Recurse -File -Filter $ext -ErrorAction SilentlyContinue |
+    Remove-Item -Force -ErrorAction SilentlyContinue
 }
 
 # PC-40 离线演示快照（有 Python 时生成 stage\snapshot，无 Python 不影响程序包）

@@ -1,0 +1,12 @@
+{
+  "distinct": 0,
+  "has_top_route": true,
+  "mode_effective": "solo",
+  "mode_pref": "solo",
+  "ok": true,
+  "routes_enabled": 0,
+  "routes_total": 0,
+  "routes_usable": 0,
+  "schema": "assistant.state@1",
+  "tool": "assistant.state"
+}

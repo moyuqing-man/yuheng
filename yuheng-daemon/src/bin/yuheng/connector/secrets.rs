@@ -10,7 +10,9 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+#[cfg(test)]
+use std::path::Path;
 
 use crate::json::{self, Json};
 use crate::error::ToolError;
@@ -35,7 +37,12 @@ pub fn set_test_path(p: Option<PathBuf>) {
     TEST_PATH.with(|c| *c.borrow_mut() = p);
 }
 
-/// 密钥文件路径：`YUHENG_SECRETS_PATH` > `%LOCALAPPDATA%\yuheng\secrets.dat` > `%TEMP%\yuheng\secrets.dat`。
+#[cfg(test)]
+pub fn test_path() -> Option<PathBuf> {
+    TEST_PATH.with(|c| c.borrow().clone())
+}
+
+/// 密钥文件路径：测试覆盖 > `YUHENG_SECRETS_PATH` > 配置目录下 `secrets.dat`。
 pub fn path() -> PathBuf {
     #[cfg(test)]
     {
@@ -48,12 +55,11 @@ pub fn path() -> PathBuf {
             return PathBuf::from(p);
         }
     }
-    let base = std::env::var("LOCALAPPDATA")
-        .ok()
-        .filter(|s| !s.trim().is_empty())
-        .or_else(|| std::env::var("TEMP").ok())
-        .unwrap_or_else(|| ".".to_string());
-    Path::new(&base).join("yuheng").join("secrets.dat")
+    crate::legacy::user_dirs()
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("secrets.dat")
 }
 
 pub fn hex_encode(bytes: &[u8]) -> String {
@@ -452,6 +458,41 @@ pub fn seal_to_path_for_test(p: &Path, plain: &str) -> Result<Vec<u8>, ToolError
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn explicit_config_override_controls_secrets_path() {
+        let _env_lock = crate::legacy::config_env_lock();
+        let old_config = std::env::var_os("YUHENG_CONFIG_DIR");
+        let old_user = std::env::var_os("YUHENG_USER_DIR");
+        let old_secrets = std::env::var_os("YUHENG_SECRETS_PATH");
+        let old_test = test_path();
+        set_test_path(None);
+        std::env::remove_var("YUHENG_SECRETS_PATH");
+        let dir = std::env::temp_dir().join(format!(
+            "yuheng-secrets-config-path-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::env::set_var("YUHENG_CONFIG_DIR", &dir);
+        std::env::remove_var("YUHENG_USER_DIR");
+        assert_eq!(path(), dir.join("secrets.dat"));
+        match old_config {
+            Some(v) => std::env::set_var("YUHENG_CONFIG_DIR", v),
+            None => std::env::remove_var("YUHENG_CONFIG_DIR"),
+        }
+        match old_user {
+            Some(v) => std::env::set_var("YUHENG_USER_DIR", v),
+            None => std::env::remove_var("YUHENG_USER_DIR"),
+        }
+        match old_secrets {
+            Some(v) => std::env::set_var("YUHENG_SECRETS_PATH", v),
+            None => std::env::remove_var("YUHENG_SECRETS_PATH"),
+        }
+        set_test_path(old_test);
+    }
 
     #[test]
     fn base64_vectors() {

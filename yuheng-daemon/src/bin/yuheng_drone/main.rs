@@ -2,6 +2,7 @@
 
 mod chainrun;
 mod cli;
+mod fw;
 mod registry;
 mod sim;
 mod tools;
