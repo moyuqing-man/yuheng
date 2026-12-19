@@ -38,7 +38,7 @@
 .avatar--agent svg{width:17px;height:17px;fill:var(--accent);stroke:none}
 .avatar__ring{fill:none;stroke:rgba(255,59,48,.45);stroke-width:1.2;transform-origin:center;animation:spin 9s linear infinite}
 .msg__body{min-width:0}
-.msg__body>p{font-size:13.5px;line-height:1.7;color:var(--text)}
+.msg__body>p{font-size:13.5px;line-height:1.7;color:var(--text);white-space:pre-wrap;word-break:break-word}
 
 .msg--user .msg__body>p{
   background:var(--ink-800);border:1px solid var(--line);border-radius:12px;
@@ -133,7 +133,7 @@
 .step[data-state="done"] .step__bar i{width:100%}
 
 /* answer */
-.answer{font-size:13.5px;line-height:1.8;color:var(--text);margin-bottom:14px}
+.answer{font-size:13.5px;line-height:1.8;color:var(--text);margin-bottom:14px;white-space:pre-wrap;word-break:break-word}
 .answer p+p{margin-top:9px}
 .answer b{color:#fff;font-weight:600}
 .answer .hl{color:var(--accent);font-family:var(--font-mono);font-size:12.5px}
