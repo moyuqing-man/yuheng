@@ -1,7 +1,7 @@
 /* 玉衡 YUHENG · 控制台入口（原生 ES Modules，零构建）
    core 模块承载纯函数、API 客户端与状态 store；视图逻辑仍逐步从本文件迁移。 */
 import { $, $$, ICON } from './core/dom.js';
-import { esc, num, bytes, clock, ago, nowClock } from './core/format.js';
+import { esc, num, bytes, clock, ago, nowClock, usageSummary, contextMeter, clampCtxLimit, ctxStepFor } from './core/format.js';
 import { api, ApiError, errCode, errMsg } from './core/api.js';
 import { createStore, VIEW_KEY, SESSION_KEY } from './core/store.js';
 import { mountModelCenter } from './views/model-center.js';
@@ -45,7 +45,7 @@ import { initOnboarding } from './onboarding.js';
     local: null,
     usage: null,
     asset: null,        // 当前验证的资产包（asset.get 结果）
-    chat: { session: localStorage.getItem(SESSION_KEY) || 'main', busy: false, pending: null },
+    chat: { session: localStorage.getItem(SESSION_KEY) || 'main', busy: false, pending: null, ctxInfo: null, ctxError: '', ctxLimit: 0 },
     notify: { entries: [], unread: 0, settings: null },
     mode: null,         // PC-27：当前模式（assistant.mode）
     approvals: null,
@@ -77,6 +77,9 @@ import { initOnboarding } from './onboarding.js';
     if (dot) dot.className = 'status__dot' + (ok ? ' is-ok' : ' is-bad');
     if (t) t.textContent = text;
     if (m) m.textContent = meta || '';
+    // M6：计数/版本等细节不再铺在顶栏，hover 状态点即可看到
+    const box = dot && dot.closest ? dot.closest('.status') : null;
+    if (box) box.title = meta ? `${text} · ${meta}` : text;
   }
 
   function showError(e, where) {
@@ -257,7 +260,9 @@ import { initOnboarding } from './onboarding.js';
   }
 
   /* ------------------------------ 视图切换 ------------------------------ */
-  const CRUMB = { assistant: '助手', chat: '对话', team: '团队', bench: '验证台', firmware: '固件实验', assets: '资产库', skill: '技能', plugins: '插件', code: '源码', flow: '编排', runs: '运行观测', approvals: '审批中心', health: '健康自检' };
+  // M6：侧栏只留 4 组（对话 / 验证 / 运行 / 扩展），其余视图作为组内子 Tab。
+  const CRUMB = { assistant: '建议', chat: '对话', team: '团队', bench: '验证', firmware: '验证 · 固件', assets: '验证 · 资产', skill: '扩展 · 技能', plugins: '扩展 · 插件', code: '扩展 · 源码', flow: '运行 · 编排', runs: '运行', approvals: '运行 · 审批', health: '诊断' };
+  const NAV_GROUP = { chat: 'chat', assistant: 'chat', team: 'chat', health: 'chat', bench: 'bench', firmware: 'bench', assets: 'bench', runs: 'runs', flow: 'runs', approvals: 'runs', skill: 'skill', plugins: 'skill', code: 'skill' };
 
   // 只向独立固件视图暴露五个受控动作，不暴露完整 api / host / 审批内部实现。
   window.YuhengFirmwareBridge = Object.freeze({
@@ -269,12 +274,15 @@ import { initOnboarding } from './onboarding.js';
   });
 
   function switchView(v, opts) {
-    if (!CRUMB[v]) v = 'bench';
+    if (!CRUMB[v]) v = 'chat';
     // WP5：团队页始终可进入（零模型/单模型只限制执行操作，不隐藏历史与浏览）
     S.view = v;
     localStorage.setItem(VIEW_KEY, v);
     document.body.dataset.view = v;
-    $$('.nav__item[data-nav]').forEach((b) => b.classList.toggle('is-active', b.dataset.nav === v));
+    const group = NAV_GROUP[v] || 'chat';
+    $$('.nav__item[data-nav]').forEach((b) => b.classList.toggle('is-active', b.dataset.nav === group));
+    $$('.nav__sub[data-sub]').forEach((sub) => { sub.hidden = sub.dataset.sub !== group; });
+    $$('.nav__subitem[data-nav]').forEach((b) => b.classList.toggle('is-active', b.dataset.nav === v));
     $$('.view[data-view-panel]').forEach((p) => {
       const on = p.dataset.viewPanel === v;
       p.hidden = !on;
@@ -284,7 +292,8 @@ import { initOnboarding } from './onboarding.js';
         p.classList.add('is-entering');
       }
     });
-    $('crumbNow').textContent = CRUMB[v];
+    const now = $('crumbNow');
+    if (now) now.textContent = CRUMB[v];
     if (!opts || opts.load !== false) {
       if (v === 'assistant') Assistant.activate();
       if (v === 'bench') Bench.activate();
@@ -310,21 +319,27 @@ import { initOnboarding } from './onboarding.js';
       const h = await api.route('/health');
       S.health = h;
       const plugins = (h.plugins || []).map((p) => p.name).join(' / ');
-      setConn(true, '运行时在线',
+      // M6：顶栏只留状态点，详情走 hover（title）；计数类信息进诊断
+      setConn(true, '在线',
         `${h.tool_count} 工具 · ${(h.plugins || []).length} 插件${plugins ? ' · ' + plugins : ''}`);
       renderRecoveryBanner();
       renderReadonlyBanner();
       const foot = $('footValue');
-      if (foot) foot.textContent = `${h.tool_count} 工具`;
+      if (foot) foot.textContent = '在线';
       const bar = $('footBar');
       if (bar) bar.style.setProperty('--p', '100%');
-      $('footLabel').textContent = 'daemon ' + (h.version || '');
+      const ver = $('footVersion');
+      if (ver) ver.textContent = `玉衡 v${h.version || '0.4.0'}`;
+      const fl = $('footLabel');
+      if (fl) fl.textContent = '状态';
       return true;
     } catch (e) {
       S.health = null;
-      setConn(false, 'daemon 未连接', '请先启动 yuheng-daemon');
-      $('footLabel').textContent = '服务';
-      $('footValue').textContent = '离线';
+      setConn(false, '离线', '请先启动玉衡内核（yuheng-daemon）');
+      const fl = $('footLabel');
+      if (fl) fl.textContent = '状态';
+      const fv = $('footValue');
+      if (fv) fv.textContent = '离线';
       const bar = $('footBar');
       if (bar) bar.style.setProperty('--p', '0%');
       const chip = $('modelChip');
@@ -361,6 +376,9 @@ import { initOnboarding } from './onboarding.js';
     }
     const chip = $('wsChipName');
     if (chip) chip.textContent = S.project ? (S.project.name || S.project.slug || '工作区') : '未连接';
+    // M6：顶栏左侧合并成「项目名 / 当前视图」，工作区切换收进下拉
+    const crumbRoot = $('crumbRoot');
+    if (crumbRoot) crumbRoot.textContent = S.project ? (S.project.name || S.project.slug || '项目') : '项目';
     const chipBtn = $('wsChip');
     if (chipBtn) chipBtn.title = '切换工作区' + (S.project && S.project.root ? '：' + S.project.root : '');
     updateChatSide();
@@ -476,10 +494,14 @@ import { initOnboarding } from './onboarding.js';
     let pendingCard = null;
     let deltaBuf = '';
     let rafId = 0;
+    let thinkBuf = '';
+    let thinkRaf = 0;
+    let thinkBody = null;
     let fallbackToasted = false;
 
     function activate() {
       if (!S.config) loadConfig().catch(() => {});
+      loadContextInfo().catch(() => {});
       renderHead();
       recoverPending().catch(() => {});
     }
@@ -497,8 +519,7 @@ import { initOnboarding } from './onboarding.js';
       const fbText = fallbackNoticeText(fb);
       if (t) t.textContent = S.chat.session === 'main' ? '新会话' : S.chat.session;
       if (s) s.textContent = `会话 ${S.chat.session} · ${model}${routes ? ` · ${routes} 条路由` : ''}${fbText ? ` · ${fbText}` : ''}`;
-      const cap = $('composerCap');
-      if (cap) cap.textContent = S.usage && S.usage.total ? `${num(S.usage.total)} tokens` : '— tokens';
+      renderContextMeter();
       const lc = $('btnCtxLocal');
       const cc = $('btnCtxCloud');
       const isLocal = !!(S.config && S.config.configured && info.local);
@@ -534,6 +555,7 @@ import { initOnboarding } from './onboarding.js';
             </div>
             <ol class="trace"></ol>
             <div class="answer"></div>
+            <div class="msg__usage" hidden></div>
           </div>`;
       }
       $('thread').appendChild(art);
@@ -579,9 +601,98 @@ import { initOnboarding } from './onboarding.js';
       scrollEnd();
     }
 
+    /* 可见思考过程（CoT）：只有模型返回思考内容时才出现，默认展开，可手动折叠 */
+    function ensureThinkBox(body) {
+      if (!body) return null;
+      let box = body.querySelector('.think');
+      if (!box) {
+        box = document.createElement('details');
+        box.className = 'think';
+        box.hidden = true;
+        box.innerHTML = `
+          <summary>
+            <svg class="ico ico--xs think__caret" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            <b>思考过程</b><em data-think-hint></em>
+          </summary>
+          <div class="think__body"><p data-think-text></p></div>`;
+        const trace = body.querySelector('.trace');
+        body.insertBefore(box, trace || body.querySelector('.answer'));
+      }
+      return box;
+    }
+
+    function flushThink() {
+      thinkRaf = 0;
+      if (!thinkBuf || !thinkBody) { thinkBuf = ''; return; }
+      const p = thinkBody.querySelector('.think [data-think-text]');
+      if (p) p.textContent += thinkBuf;
+      thinkBuf = '';
+      scrollEnd();
+    }
+
+    function onThink(text) {
+      const body = answerEl && answerEl.closest('.msg__body');
+      if (!body || !text) return;
+      thinkBody = body;
+      const box = ensureThinkBox(body);
+      if (!box) return;
+      box.hidden = false;
+      if (!box.dataset.seen) { box.dataset.seen = '1'; box.open = true; }
+      box.classList.add('is-live');
+      const hint = box.querySelector('[data-think-hint]');
+      if (hint) hint.textContent = '思考中…';
+      thinkBuf += text;
+      if (!thinkRaf) thinkRaf = requestAnimationFrame(flushThink);
+    }
+
+    function settleThink(authoritative, bodyArg) {
+      if (thinkRaf) { cancelAnimationFrame(thinkRaf); thinkRaf = 0; }
+      if (thinkBuf) flushThink();
+      const body = bodyArg || (answerEl && answerEl.closest('.msg__body'));
+      if (!body) return;
+      let box = body.querySelector('.think');
+      if (!box && authoritative) box = ensureThinkBox(body);
+      if (!box) return;
+      if (authoritative) {
+        const p = box.querySelector('[data-think-text]');
+        if (p && !p.textContent.trim()) p.textContent = authoritative;
+      }
+      const p = box.querySelector('[data-think-text]');
+      const text = p ? p.textContent : '';
+      box.classList.remove('is-live');
+      if (!text.trim()) {
+        if (!box.dataset.seen) box.hidden = true;
+        return;
+      }
+      box.hidden = false;
+      if (!box.dataset.seen) { box.dataset.seen = '1'; box.open = true; }
+      const hint = box.querySelector('[data-think-hint]');
+      if (hint) hint.textContent = `已思考 · ${text.length} 字`;
+    }
+
+    function renderTurnUsage(turnUsage, bodyArg) {
+      const body = bodyArg || (answerEl && answerEl.closest('.msg__body'));
+      if (!body) return;
+      const line = usageSummary(turnUsage);
+      if (!line) return;
+      let el = body.querySelector('.msg__usage');
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'msg__usage';
+        el.hidden = true;
+        body.appendChild(el);
+      }
+      el.hidden = false;
+      el.textContent = line;
+      el.title = '本轮模型调用合计：输入 prompt / 输出 completion；API 计费口径来自服务端 usage，估算口径按字符折算';
+    }
+
     function openStream(params) {
       closeStream();
-      const q = new URLSearchParams(Object.assign({ confirm: '1' }, params));
+      S.chat.ctxLimit = readCtxLimit();
+      const payload = Object.assign({ confirm: '1' }, params);
+      if (S.chat.ctxLimit > 0) payload.history_input_tokens = String(S.chat.ctxLimit);
+      const q = new URLSearchParams(payload);
       es = new EventSource(api.url('/agent/stream?' + q.toString()));
       es.onmessage = (m) => {
         let ev;
@@ -602,8 +713,22 @@ import { initOnboarding } from './onboarding.js';
 
     function handleEvent(ev) {
       if (ev.event === 'start') {
-        const cap = $('composerCap');
-        if (cap && ev.budget) cap.textContent = `预算 ${num(ev.budget)} 字`;
+        return;
+      }
+      if (ev.event === 'think') {
+        onThink(ev.text || '');
+        return;
+      }
+      if (ev.event === 'status') {
+        const body = answerEl && answerEl.closest('.msg__body');
+        if (body && body.parentElement) pill(body.parentElement, ev.text || '运行中', true);
+        return;
+      }
+      if (ev.event === 'compressed') {
+        if (traceEl) {
+          const note = ev.note || `已压缩旧消息，估算释放 ${num(ev.tokens_freed_estimate)} tokens`;
+          addStep(traceEl, '上下文压缩', true, note);
+        }
         return;
       }
       if (ev.event === 'delta') {
@@ -633,6 +758,25 @@ import { initOnboarding } from './onboarding.js';
         if (traceEl) addStep(traceEl, ev.tool || 'tool', !!ev.ok, ev.summary || '');
         return;
       }
+      if (ev.event === 'diagnostics') {
+        if (traceEl) {
+          const checked = ev.checked !== false;
+          const errs = Number(ev.errors || 0);
+          const warns = Number(ev.warnings || 0);
+          const file = ev.file || '';
+          const title = checked ? `自动诊断 ${file}`.trim() : `自动诊断未完成 ${file}`.trim();
+          let detail = checked
+            ? `${errs} 错误 / ${warns} 警告（${ev.backend || '快检'}）`
+            : (ev.note || '后端未返回结果');
+          const list = Array.isArray(ev.diagnostics) ? ev.diagnostics : [];
+          if (checked && list.length) {
+            const d = list[0];
+            detail += ` · L${d.line || 1}:${d.col || 1} ${d.severity || ''} ${d.message || ''}`;
+          }
+          addStep(traceEl, title, checked && errs === 0, detail);
+        }
+        return;
+      }
       if (ev.event === 'done') {
         finish(null, true, ev.result);
         return;
@@ -654,6 +798,7 @@ import { initOnboarding } from './onboarding.js';
         body.appendChild(err);
       }
       if (body) pill(body.parentElement, ok ? '已完成' : '失败', false);
+      settleThink(result && result.reasoning ? result.reasoning : '', body);
       if (result) {
         if (answerEl && result.reply) answerEl.textContent = result.reply;
         if (Array.isArray(result.steps) && traceEl && !traceEl.children.length) {
@@ -668,10 +813,7 @@ import { initOnboarding } from './onboarding.js';
           pill(body && body.parentElement, '等待选择', true);
           renderQuestion(body, result.question);
         }
-        if (result.usage) {
-          const cap = $('composerCap');
-          if (cap) cap.textContent = `本轮 ${num(result.usage.turn && result.usage.turn.total)} tokens`;
-        }
+        if (result.usage && result.usage.turn) renderTurnUsage(result.usage.turn, body);
         if (result.fallback_count > 0 || result.active_fallback) {
           S.routeFallback = {
             from: result.fallback_from_label || '',
@@ -684,6 +826,7 @@ import { initOnboarding } from './onboarding.js';
       scrollEnd();
       loadSessions().catch(() => {});
       loadUsage().catch(() => {});
+      loadContextInfo().catch(() => {});
     }
 
     /* ---------- 交互选项卡（question.card@1，PC-30；opinion.card@1 复用同一渲染，PC-33） ---------- */
@@ -802,6 +945,7 @@ import { initOnboarding } from './onboarding.js';
           selected: Array.from(selected),
           free_text: ft,
         };
+        if (S.chat.ctxLimit > 0) payload.history_input_tokens = S.chat.ctxLimit;
         // 观点卡（opinion.card@1）等外部卡：复用同一选项渲染，但提交走自定义回调
         if (typeof onCustom === 'function') {
           try {
@@ -828,6 +972,7 @@ import { initOnboarding } from './onboarding.js';
           renderAnswerResult(node, res || {});
           loadSessions().catch(() => {});
           loadUsage().catch(() => {});
+          loadContextInfo().catch(() => {});
         } catch (e) {
           // 已超时/已收口时以服务端状态为准刷新卡片
           try {
@@ -877,6 +1022,7 @@ import { initOnboarding } from './onboarding.js';
       const trace = node.querySelector('.trace');
       const ans = node.querySelector('.answer');
       if (ans && res.reply) ans.textContent = res.reply;
+      settleThink(res.reasoning || '', body);
       if (Array.isArray(res.steps)) {
         res.steps.forEach((s) => addStep(trace, s.tool || s.name || 'step', s.ok !== false, s.summary || ''));
       }
@@ -897,10 +1043,7 @@ import { initOnboarding } from './onboarding.js';
       } else {
         pill(node, res.status === 'done' ? '已完成' : String(res.status || '已完成'), false);
       }
-      if (res.usage && res.usage.turn) {
-        const cap = $('composerCap');
-        if (cap) cap.textContent = `本轮 ${num(res.usage.turn.total)} tokens`;
-      }
+      if (res.usage && res.usage.turn) renderTurnUsage(res.usage.turn, body);
       scrollEnd();
     }
 
@@ -961,6 +1104,9 @@ import { initOnboarding } from './onboarding.js';
         const node = appendMsg('agent', '', { agent: 'Agent', model: 'continue' });
         traceEl = node.querySelector('.trace');
         answerEl = node.querySelector('.answer');
+        deltaBuf = '';
+        thinkBuf = '';
+        thinkBody = null;
         S.chat.busy = true;
         setBusy(true);
         openStream(Object.assign(act === 'approve' ? { session: S.chat.session, approve: '1' } : { session: S.chat.session, deny: '1' }, extra));
@@ -1004,10 +1150,26 @@ import { initOnboarding } from './onboarding.js';
       traceEl = node.querySelector('.trace');
       answerEl = node.querySelector('.answer');
       deltaBuf = '';
-      const mode = ($('askMode') && $('askMode').value) || 'run';
+      thinkBuf = '';
+      thinkBody = null;
+      if (thinkRaf) { cancelAnimationFrame(thinkRaf); thinkRaf = 0; }
+      const mode = ($('askMode') && $('askMode').value) || 'auto';
       if (mode === 'plan') { runPlan(msg, node); return; }
       if (mode === 'orchestrate') { runOrchestrate(msg, node); return; }
-      openStream({ session: S.chat.session, message: msg });
+      // auto（默认）：交给模型自己判断——直接答 / 调工具 / task.explore / task.orchestrate / tool.create
+      // 多模态：把已上传到 sandbox/uploads/ 的附件清单带给 agent（图片由服务端按模型能力决定直传或降级说明）
+      const params = { session: S.chat.session, message: msg };
+      if (uploaded.length) {
+        params.attachments = JSON.stringify(uploaded.map((f) => ({
+          name: f.name, path: f.path, mime: f.mime || '',
+        })));
+        const names = uploaded.map((f) => f.name).join('、');
+        const ub = node.previousElementSibling && node.previousElementSibling.querySelector('.msg__body p');
+        if (ub) ub.textContent = `${msg} ｜ 附件：${names}`;
+        uploaded.length = 0;
+        updateChatSide();
+      }
+      openStream(params);
     }
 
     async function runPlan(text, node) {
@@ -1077,6 +1239,7 @@ import { initOnboarding } from './onboarding.js';
       pend.forEach((n) => n.remove());
       showEmpty(true);
       renderHead();
+      loadContextInfo().catch(() => {});
       recoverPending().catch(() => {});
       $('composerInput').focus();
     }
@@ -1106,6 +1269,7 @@ import { initOnboarding } from './onboarding.js';
       switchView('chat');
       renderHead();
       loadSessions().catch(() => {});
+      loadContextInfo().catch(() => {});
     }
 
     async function stop() {
@@ -1253,13 +1417,14 @@ import { initOnboarding } from './onboarding.js';
       const failed = results.filter((r) => r[1]);
       const scenesNow = (S.scene && S.scene.scenes) || [];
       if (sub) {
-        sub.textContent = `数据源：bench.scene ${scenesNow.length} 例 · sim.physics · asset.get` +
-          (failed.length ? ` · ${failed.length} 项读取失败` : '');
+        // M6：面向用户只说结果；数据源与失败数收进 hover / 诊断
+        sub.textContent = scenesNow.length ? `已加载 ${scenesNow.length} 个示例` : '还没有可展示的结果';
+        sub.title = `数据源：bench.scene · sim.physics · asset.get${failed.length ? ` · ${failed.length} 项读取失败` : ''}`;
       }
       if (be) {
         if (!scenesNow.length && !S.asset) {
           be.hidden = false;
-          be.innerHTML = empty('当前工作区暂无验证台数据', '没有可用的资产包与 bench_report.json。请点「刷新」重试，或切换/新建工作区；不再自动回退到已删除的演示样件。');
+          be.innerHTML = empty('还没有可展示的结果', '完成一次设计或仿真后，这里会出现 3D 模型、仿真曲线和检查结论。');
         } else {
           be.hidden = true;
         }
@@ -1414,7 +1579,7 @@ import { initOnboarding } from './onboarding.js';
         </button>`).join('');
       box.innerHTML = unit + chips;
       const cnt = $('benchCaseCount');
-      if (cnt) cnt.textContent = scenes.length ? `${scenes.length} 个公开案例` : '无案例';
+      if (cnt) { cnt.hidden = !scenes.length; cnt.textContent = scenes.length ? `${scenes.length} 个公开案例` : ''; }
       box.querySelectorAll('[data-case]').forEach((b) => {
         b.addEventListener('click', () => select(b.dataset.case));
       });
@@ -1475,7 +1640,7 @@ import { initOnboarding } from './onboarding.js';
       const box = $('rigBody');
       if (!box) return;
       const p = S.physics;
-      if (!p) { box.innerHTML = `<li><span>当前工作区暂无 sim.physics 数据</span><b>—</b></li>`; return; }
+      if (!p) { box.innerHTML = `<li><span>还没有仿真结果</span><b>—</b></li>`; return; }
       const rows = [
         ['机体质量', num(p.body && p.body.mass_kg, 2) + ' kg'],
         ['重力', num(p.body && p.body.gravity, 4) + ' m/s²'],
@@ -1506,7 +1671,7 @@ import { initOnboarding } from './onboarding.js';
           impact: S.physics.impact,
           strength: S.physics.strength,
           limits: S.physics.limits,
-        }, null, 2) : '— 当前工作区暂无 sim.physics 数据 —';
+        }, null, 2) : '— 还没有仿真结果 —';
       }
       const list = $('physChecks');
       if (list) {
@@ -4075,10 +4240,243 @@ import { initOnboarding } from './onboarding.js';
     if (file.size > 24 * 1024 * 1024) { toast('文件超过 24MB', 'bad'); return; }
     try {
       const r = await api.post('/agent/upload', { filename: file.name, data: toBase64(await file.arrayBuffer()) });
-      uploaded.push({ name: r.filename || file.name, size: r.bytes || file.size });
+      const fname = r.filename || file.name;
+      uploaded.push({
+        name: fname,
+        size: r.bytes || file.size,
+        path: 'sandbox/uploads/' + fname,
+        mime: file.type || '',
+      });
       updateChatSide();
       toast(`已上传 ${r.filename || file.name} → sandbox/uploads`, 'ok');
     } catch (e) { showError(e, '上传'); }
+  }
+
+  /* ------------------------------ 上下文用量 / 历史预算滑杆 ------------------------------ */
+  function activeRouteKey() {
+    const info = activeModelInfo(S.config);
+    if (info.route && info.route.id != null) return String(info.route.id);
+    if (S.config && S.config.selected_route_id != null) return String(S.config.selected_route_id);
+    return 'default';
+  }
+  function ctxLimitKey() { return 'yuheng.ctxLimit.' + activeRouteKey(); }
+  function readCtxLimit() {
+    const v = Number(localStorage.getItem(ctxLimitKey()) || 0);
+    return Number.isFinite(v) && v > 0 ? Math.round(v) : 0;
+  }
+  function writeCtxLimit(v) {
+    const n = Math.round(Number(v) || 0);
+    if (n > 0) localStorage.setItem(ctxLimitKey(), String(n));
+    else localStorage.removeItem(ctxLimitKey());
+    S.chat.ctxLimit = n > 0 ? n : 0;
+  }
+
+  let ctxLoadSeq = 0;
+  async function loadContextInfo() {
+    const seq = ++ctxLoadSeq;
+    S.chat.ctxLimit = readCtxLimit();
+    // 只读浏览/未配置模型：不查预算接口，也不把“未配置”伪装成配置无效
+    if (S.config && !S.config.configured) {
+      S.chat.ctxInfo = null;
+      S.chat.ctxError = '';
+      renderContextMeter();
+      return;
+    }
+    const params = { session: S.chat.session };
+    if (S.chat.ctxLimit > 0) params.history_input_tokens = String(S.chat.ctxLimit);
+    try {
+      const d = await api.tool('agent.context', params);
+      if (seq !== ctxLoadSeq) return;
+      S.chat.ctxInfo = d;
+      S.chat.ctxError = '';
+    } catch (e) {
+      if (seq !== ctxLoadSeq) return;
+      S.chat.ctxInfo = null;
+      S.chat.ctxError = (e && e.message) || String(e);
+    }
+    renderContextMeter();
+  }
+
+  function renderContextMeter() {
+    const info = S.chat.ctxInfo;
+    const err = S.chat.ctxError;
+    const meter = info ? contextMeter(info) : null;
+    const chip = $('ctxChip');
+    const chipText = $('ctxChipText');
+    const chipBar = $('ctxChipBar');
+    const cap = $('composerCap');
+    const setTone = (el, tone) => {
+      if (!el) return;
+      el.classList.remove('is-warn', 'is-danger');
+      if (tone === 'warn') el.classList.add('is-warn');
+      if (tone === 'danger') el.classList.add('is-danger');
+    };
+    if (err) {
+      if (chipText) chipText.textContent = '上下文 配置无效';
+      if (chipBar) chipBar.style.width = '0%';
+      if (chip) { chip.title = '上下文预算不可用：' + err; setTone(chip, 'danger'); }
+      if (cap) { cap.textContent = '上下文 配置无效'; cap.title = err; }
+    } else if (meter) {
+      if (chipText) chipText.textContent = '上下文 ' + meter.text;
+      if (chipBar) chipBar.style.width = meter.width.toFixed(1) + '%';
+      if (chip) {
+        chip.title = `上下文用量估算：${num(meter.used)} / ${num(meter.window)} tokens（${meter.pctText}）；点击查看并调整上限`;
+        setTone(chip, meter.tone);
+      }
+      if (cap) {
+        cap.textContent = `上下文 ${meter.pctText} · ${meter.usedText}/${meter.windowText}`;
+        cap.title = `当前会话上下文用量估算：${num(meter.used)} / ${num(meter.window)} tokens（分母为模型窗口）`;
+      }
+    } else {
+      if (chipText) chipText.textContent = '上下文 —';
+      if (chipBar) chipBar.style.width = '0%';
+      if (chip) { chip.title = '上下文用量：读取中…'; setTone(chip, ''); }
+      if (cap) { cap.textContent = '— tokens'; cap.title = ''; }
+    }
+    renderContextPanel(info, err);
+  }
+
+  function renderContextPanel(info, err) {
+    const plan = info && info.plan;
+    const ctx = (info && info.context) || {};
+    const meter = info ? contextMeter(info) : null;
+    const setText = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+    const range = $('ctxRange');
+    const minus = $('ctxMinus');
+    const plus = $('ctxPlus');
+    const autoBtn = $('ctxAutoBtn');
+    const compBtn = $('ctxCompressBtn');
+    const controls = [range, minus, plus, autoBtn, compBtn].filter(Boolean);
+    const meterBar = $('ctxMeterBar');
+    if (err) {
+      setText('ctxMeterText', '上下文配置无效');
+      setText('ctxMeterPct', '—');
+      setText('ctxMeterNote', err);
+      if (meterBar) meterBar.style.width = '0%';
+      setText('ctxBudgetSource', '—');
+      controls.forEach((el) => { el.disabled = true; });
+      return;
+    }
+    if (!info || !plan) {
+      const noModel = !!(S.config && !S.config.configured);
+      setText('ctxMeterText', noModel ? '未配置模型' : '读取中…');
+      setText('ctxMeterPct', '—');
+      setText('ctxMeterNote', noModel
+        ? '完成模型设置后显示上下文用量与历史上限。'
+        : '读取当前模型窗口与会话用量估算…');
+      if (meterBar) meterBar.style.width = '0%';
+      controls.forEach((el) => { el.disabled = true; });
+      return;
+    }
+    const avail = Math.max(1, Math.floor(Number(plan.available_input) || 0));
+    const min = Math.min(512, avail);
+    const step = ctxStepFor(avail);
+    const effective = Math.max(min, Math.min(avail, Math.floor(Number(plan.history_limit) || 0)));
+    const manual = plan.history_limit_source === 'manual';
+    setText('ctxMeterText', `已用 ${num(meter ? meter.used : 0)} / ${num(plan.context_window)} tokens`);
+    setText('ctxMeterPct', meter ? meter.pctText : '—');
+    if (meterBar) {
+      meterBar.style.width = (meter ? meter.width : 0).toFixed(1) + '%';
+      const parent = meterBar.parentElement;
+      if (parent) {
+        parent.classList.remove('is-warn', 'is-danger');
+        if (meter && meter.tone === 'warn') parent.classList.add('is-warn');
+        if (meter && meter.tone === 'danger') parent.classList.add('is-danger');
+      }
+    }
+    const bits = [];
+    bits.push(plan.window_known
+      ? `模型窗口 ${num(plan.context_window)}`
+      : `估算窗口 ${num(plan.context_window)}（未填真实窗口）`);
+    if (ctx.last_prompt_tokens) {
+      bits.push(`上次请求 ${num(ctx.last_prompt_tokens)} tokens（${ctx.last_prompt_source === 'api' ? 'API' : '估算'}）`);
+    }
+    bits.push('含消息与工具 schema 估算');
+    if (Number(ctx.compressions) > 0) bits.push(`已压缩 ${ctx.compressions} 次`);
+    setText('ctxMeterNote', bits.join(' · '));
+    setText('ctxBudgetSource', info.model || '—');
+    if (range) {
+      range.min = String(min);
+      range.max = String(avail);
+      range.step = String(step);
+      range.value = String(effective);
+      range.disabled = avail <= min;
+    }
+    if (minus) minus.disabled = avail <= min || effective <= min;
+    if (plus) plus.disabled = avail <= min || effective >= avail;
+    if (autoBtn) autoBtn.disabled = false;
+    if (compBtn) compBtn.disabled = false;
+    setText('ctxLimitText', `历史上限 ${num(plan.history_limit)} tokens · ${manual ? '手动' : '自动'}`);
+    setText('ctxLimitRangeLabel', `最大 ${num(avail)}（模型窗口 ${num(plan.context_window)}${plan.window_known ? '' : ' 估算'}）`);
+    setText('ctxLimitNote', `拖动滑杆或点 −/＋ 调整本会话历史预算：最大为模型可用上限（窗口 − 输出预留 − 系统/工具 − 安全余量 ${num(plan.safety_margin)}）；「自动」按可用输入 85% 估算。`);
+    if (autoBtn) autoBtn.classList.toggle('is-on', !manual);
+  }
+
+  let ctxReloadTimer = 0;
+  function scheduleCtxReload(delay) {
+    clearTimeout(ctxReloadTimer);
+    ctxReloadTimer = setTimeout(() => { loadContextInfo().catch(() => {}); }, delay == null ? 180 : delay);
+  }
+
+  function bindContextControls() {
+    const range = $('ctxRange');
+    if (range) {
+      range.addEventListener('input', () => {
+        const v = Math.max(0, Math.round(Number(range.value) || 0));
+        writeCtxLimit(v);
+        const el = $('ctxLimitText');
+        if (el) el.textContent = `历史上限 ${num(v)} tokens · 手动`;
+        scheduleCtxReload(240);
+      });
+    }
+    const nudge = (dir) => {
+      const plan = S.chat.ctxInfo && S.chat.ctxInfo.plan;
+      if (!plan) return;
+      const avail = Math.max(1, Math.floor(Number(plan.available_input) || 0));
+      const step = ctxStepFor(avail);
+      const cur = (range && Number(range.value)) || Number(plan.history_limit) || 0;
+      const next = clampCtxLimit(cur + dir * step, avail);
+      writeCtxLimit(next);
+      if (range && next > 0) range.value = String(next);
+      const el = $('ctxLimitText');
+      if (el && next > 0) el.textContent = `历史上限 ${num(next)} tokens · 手动`;
+      scheduleCtxReload(80);
+    };
+    const minus = $('ctxMinus');
+    if (minus) minus.addEventListener('click', () => nudge(-1));
+    const plus = $('ctxPlus');
+    if (plus) plus.addEventListener('click', () => nudge(1));
+    const autoBtn = $('ctxAutoBtn');
+    if (autoBtn) autoBtn.addEventListener('click', () => {
+      writeCtxLimit(0);
+      loadContextInfo().catch(() => {});
+      toast('已恢复自动上下文预算', 'ok');
+    });
+    const compBtn = $('ctxCompressBtn');
+    if (compBtn) compBtn.addEventListener('click', async () => {
+      const ok = await confirmGate({
+        title: '立即压缩会话历史',
+        desc: `会把会话「${S.chat.session}」较早的消息折叠成摘要（原文归档到 compressed_archive，可恢复）。`,
+        okText: '压缩',
+      });
+      if (!ok) return;
+      try {
+        const body = { session: S.chat.session };
+        if (S.chat.ctxLimit > 0) body.history_input_tokens = S.chat.ctxLimit;
+        const d = await api.post('/agent/context/compress', body);
+        const n = Math.max(0, (d.before_messages || 0) - (d.after_messages || 0));
+        toast(d.compressed ? `已压缩 ${n} 条旧消息，原文已归档` : ((d && d.note) || '无需压缩'), 'ok');
+        await loadContextInfo();
+        loadSessions().catch(() => {});
+      } catch (e) { showError(e, '压缩'); }
+    });
+    const chip = $('ctxChip');
+    if (chip) chip.addEventListener('click', () => {
+      switchView('chat');
+      const tab = document.querySelector('.view[data-view-panel="chat"] .tab[data-tab="ctx"]');
+      if (tab) tab.click();
+      loadContextInfo().catch(() => {});
+    });
   }
 
   function bindChatSide() {
@@ -4409,6 +4807,7 @@ import { initOnboarding } from './onboarding.js';
         : '未配置模型：浏览 / 验证台 / 门禁可用；对话与总结不可用';
     }
     Chat.renderHead();
+    loadContextInfo().catch(() => {});
   }
 
   async function loadUsage() {
@@ -5418,7 +5817,7 @@ import { initOnboarding } from './onboarding.js';
       }
       if (step === 3) {
         return `<div class="cc-sec">第 3 步 · 填写凭证 / 回调信息</div>
-          ${wiz.group === 'pricing' ? `<div class="cc-note">用户自备凭证（私有化不内置共享 key）；凭证提交后只写不读。</div>` : `<div class="cc-note">密码框提交后不再回显；任何页面都不显示明文密钥。</div>`}
+          ${wiz.group === 'pricing' ? `<div class="cc-note">属于你自己的凭证（不内置任何组织或平台的共享 key）；凭证提交后只写不读。</div>` : `<div class="cc-note">密码框提交后不再回显；任何页面都不显示明文密钥。</div>`}
           ${fieldsHtml(c)}
           <div id="ccWizErr">${wiz.error ? `<div class="cc-msg cc-msg--err">${esc(wiz.error)}</div>` : ''}</div>
           <div class="cc-actions">
@@ -7399,20 +7798,31 @@ import { initOnboarding } from './onboarding.js';
     { group: '动作', items: [
       { label: '新建对话', hint: 'N', icon: 'i-plus', action: () => Chat.newChat() },
       { label: '刷新全部', hint: 'R', icon: 'i-refresh', action: () => refreshAll() },
-      { label: '运行交付链', hint: 'chain.run', icon: 'i-play', action: () => { switchView('flow'); setTimeout(() => $('runFlow').click(), 200); } },
+      { label: '折叠 / 展开侧栏', hint: 'Ctrl+B', icon: 'i-layers', action: () => $('railToggle').click() },
+      { label: '检查面板', hint: 'Ctrl+J', icon: 'i-layers', action: () => $('btnInspector').click() },
       { label: '设置', hint: '', icon: 'i-sliders', action: openSettings },
     ] },
-    { group: '跳转', items: [
-      { label: '助手', hint: 'G H', icon: 'i-cpu', action: () => switchView('assistant') },
+    { group: '对话', items: [
       { label: '对话', hint: 'G C', icon: 'i-chat', action: () => switchView('chat') },
       { label: '团队', hint: 'G M', icon: 'i-user', action: () => switchView('team') },
-      { label: '验证台', hint: 'G B', icon: 'i-code', action: () => switchView('bench') },
-      { label: '资产库', hint: 'G A', icon: 'i-db', action: () => switchView('assets') },
+      { label: '建议', hint: 'G H', icon: 'i-cpu', action: () => switchView('assistant') },
       { label: '切换工作区', hint: 'ws', icon: 'i-layers', action: () => openWorkspaceModal() },
-      { label: '技能', hint: 'G K', icon: 'i-zap', action: () => switchView('skill') },
-      { label: '源码', hint: 'G S', icon: 'i-terminal', action: () => switchView('code') },
-      { label: '编排', hint: 'G F', icon: 'i-branch', action: () => switchView('flow') },
-      { label: '运行观测', hint: 'G R', icon: 'i-activity', action: () => switchView('runs') },
+    ] },
+    { group: '验证', items: [
+      { label: '验证 / 整机（3D）', hint: 'G B', icon: 'i-code', action: () => switchView('bench') },
+      { label: '验证 / 固件', hint: '', icon: 'i-cpu', action: () => switchView('firmware') },
+      { label: '验证 / 资产', hint: 'G A', icon: 'i-db', action: () => switchView('assets') },
+    ] },
+    { group: '运行', items: [
+      { label: '运行 / 运行日志', hint: 'G R', icon: 'i-activity', action: () => switchView('runs') },
+      { label: '运行 / 编排', hint: 'G F', icon: 'i-branch', action: () => switchView('flow') },
+      { label: '运行 / 审批', hint: '', icon: 'i-check', action: () => switchView('approvals') },
+      { label: '运行交付链', hint: 'chain.run', icon: 'i-play', action: () => { switchView('flow'); setTimeout(() => $('runFlow').click(), 200); } },
+    ] },
+    { group: '扩展', items: [
+      { label: '扩展 / 技能', hint: 'G K', icon: 'i-zap', action: () => switchView('skill') },
+      { label: '扩展 / 插件', hint: '', icon: 'i-grid', action: () => switchView('plugins') },
+      { label: '扩展 / 源码', hint: 'G S', icon: 'i-terminal', action: () => switchView('code') },
     ] },
   ];
 
@@ -8619,6 +9029,7 @@ import { initOnboarding } from './onboarding.js';
     ]);
     try { S.gates = await api.tool('gates.open', {}); } catch (e) { S.gates = null; }
     updateChatSide();
+    loadContextInfo().catch(() => {});
     if (S.view === 'bench') Bench.reload().catch(() => {});
     if (S.view === 'assets') Assets.reload().catch(() => {});
     if (S.view === 'skill') Skill.reload().catch(() => {});
@@ -8630,10 +9041,60 @@ import { initOnboarding } from './onboarding.js';
     Assistant.reload().catch(() => {});
   }
 
+  /* ------------------------------ M6：侧栏折叠 / 右手抽屉 ------------------------------ */
+  const RAIL_KEY = 'yuheng.railCollapsed';
+  function setRail(collapsed) {
+    const app = document.querySelector('.app');
+    if (!app) return;
+    app.classList.toggle('is-railed', collapsed);
+    localStorage.setItem(RAIL_KEY, collapsed ? '1' : '0');
+    const btn = $('railToggle');
+    if (btn) btn.title = collapsed ? '展开侧栏（Ctrl+B）' : '折叠侧栏（Ctrl+B）';
+  }
+  function setInspector(on) {
+    const app = document.querySelector('.app');
+    if (!app) return;
+    app.classList.toggle('show-inspector', !!on);
+    const btn = $('btnInspector');
+    if (btn) btn.title = on ? '收起检查面板（Ctrl+J）' : '检查面板（Ctrl+J）';
+  }
+  function inspectorOn() {
+    const app = document.querySelector('.app');
+    return !!(app && app.classList.contains('show-inspector'));
+  }
+  function bindRail() {
+    const btn = $('railToggle');
+    if (btn) btn.addEventListener('click', () => {
+      const app = document.querySelector('.app');
+      setRail(!(app && app.classList.contains('is-railed')));
+    });
+    const ins = $('btnInspector');
+    if (ins) ins.addEventListener('click', () => setInspector(!inspectorOn()));
+    // 记忆：没存过时按屏宽决定（≤980 默认折叠）
+    const saved = localStorage.getItem(RAIL_KEY);
+    setRail(saved === null ? window.innerWidth <= 980 : saved === '1');
+    setInspector(false);
+    document.addEventListener('keydown', (e) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const k = String(e.key || '').toLowerCase();
+      if (k === 'b') {
+        e.preventDefault();
+        const app = document.querySelector('.app');
+        setRail(!(app && app.classList.contains('is-railed')));
+      }
+      if (k === 'j') {
+        e.preventDefault();
+        setInspector(!inspectorOn());
+      }
+    });
+  }
+
   function bindChrome() {
-    document.querySelectorAll('.nav__item[data-nav]').forEach((b) => {
+    // M6：主项与子 Tab 共用 data-nav；点击主项进入该组默认视图
+    $$('[data-nav]').forEach((b) => {
       b.addEventListener('click', () => switchView(b.dataset.nav));
     });
+    bindRail();
     $$('.inspector').forEach((ins) => {
       const tabs = $$('.tab[data-tab]', ins);
       const panes = $$('.tabpane[data-pane]', ins);
@@ -8735,13 +9196,14 @@ import { initOnboarding } from './onboarding.js';
     Voice.bind();
     Mobile.bind();
     bindChatSide();
+    bindContextControls();
     Bench.bind();
     Palette.bind();
     Notify.start();
     Assistant.start();
 
-    const v = localStorage.getItem(VIEW_KEY) || 'bench';
-    switchView(CRUMB[v] ? v : 'bench', { load: false });
+    // M6：启动固定落在对话页（侧栏记忆只影响折叠，不影响视图），避免刷新后停在诊断等深处
+    switchView('chat', { load: false });
 
     refreshAll().then(async () => {
       S.booted = true;
@@ -8760,6 +9222,9 @@ import { initOnboarding } from './onboarding.js';
       const params = new URLSearchParams(location.search);
       if (params.get('tour') === 'judge') {
         if (onboarding) onboarding.startJudge();
+      } else if (params.get('open') === 'model') {
+        // 深链：?open=model 直接打开模型中心（填 API Key 用），不再弹新手引导
+        if (modelCenter) modelCenter.open();
       } else if (onboarding) {
         onboarding.maybeShow();
       }

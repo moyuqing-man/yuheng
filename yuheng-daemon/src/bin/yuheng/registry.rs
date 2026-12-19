@@ -71,6 +71,239 @@ const A_LIST: &[ArgSpec] = &[
     ArgSpec { name: "reader", ty: "string", required: false, default: "", desc: "调用者 agent_id；列 .yuheng/team/dm 时用于可见性守卫" },
 ];
 
+/* ---------------------------- M1 核心手脚 ---------------------------- */
+
+const A_FS_EDIT: &[ArgSpec] = &[
+    ArgSpec { name: "path", ty: "string", required: true, default: "", desc: "相对项目根的文件路径" },
+    ArgSpec { name: "old_string", ty: "string", required: true, default: "", desc: "要被替换的原文，必须与文件完全一致" },
+    ArgSpec { name: "new_string", ty: "string", required: true, default: "", desc: "替换成什么；删掉就传空串" },
+    ArgSpec { name: "replace_all", ty: "bool", required: false, default: "false", desc: "1 = 替换全部命中；默认要求唯一命中" },
+    ArgSpec { name: "reader", ty: "string", required: false, default: "", desc: "调用者 agent_id；写 .yuheng/team/dm 时用于可见性守卫" },
+];
+
+const A_FS_GREP: &[ArgSpec] = &[
+    ArgSpec { name: "pattern", ty: "string", required: true, default: "", desc: "正则：支持 . * + ? {m,n} [] [^] \\d \\w \\s ^ $ \\b 与 (|)" },
+    ArgSpec { name: "path", ty: "string", required: false, default: ".", desc: "只在这个目录/文件里找" },
+    ArgSpec { name: "glob", ty: "string", required: false, default: "", desc: "文件名过滤，如 *.rs / **/*.ts" },
+    ArgSpec { name: "case_sensitive", ty: "bool", required: false, default: "true", desc: "false = 忽略大小写" },
+    ArgSpec { name: "context", ty: "int", required: false, default: "0", desc: "每条命中带几行上下文（0–5）" },
+    ArgSpec { name: "limit", ty: "int", required: false, default: "100", desc: "最多几条命中（1–500）" },
+    ArgSpec { name: "reader", ty: "string", required: false, default: "", desc: "调用者 agent_id；读 .yuheng/team/dm 时用于可见性守卫" },
+];
+
+const A_FS_GLOB: &[ArgSpec] = &[
+    ArgSpec { name: "pattern", ty: "string", required: true, default: "", desc: "通配：* 不跨目录、** 跨层、? 单字符，如 **/*.rs" },
+    ArgSpec { name: "path", ty: "string", required: false, default: ".", desc: "搜索起点目录" },
+    ArgSpec { name: "limit", ty: "int", required: false, default: "200", desc: "最多返回几个" },
+    ArgSpec { name: "reader", ty: "string", required: false, default: "", desc: "调用者 agent_id；列 .yuheng/team/dm 时用于可见性守卫" },
+];
+
+const A_FS_MV: &[ArgSpec] = &[
+    ArgSpec { name: "from", ty: "string", required: true, default: "", desc: "源路径（相对项目根，必须存在）" },
+    ArgSpec { name: "to", ty: "string", required: true, default: "", desc: "目标路径（必须不存在）" },
+    ArgSpec { name: "reader", ty: "string", required: false, default: "", desc: "调用者 agent_id；移动 .yuheng/team/dm 时用于可见性守卫" },
+];
+
+const A_FS_RM: &[ArgSpec] = &[
+    ArgSpec { name: "path", ty: "string", required: true, default: "", desc: "要删的文件或空目录（相对项目根）" },
+    ArgSpec { name: "recursive", ty: "bool", required: false, default: "false", desc: "1 = 连目录内容一起删（逐个文件先备份）" },
+    ArgSpec { name: "reader", ty: "string", required: false, default: "", desc: "调用者 agent_id；删 .yuheng/team/dm 时用于可见性守卫" },
+];
+
+const A_FS_MKDIR: &[ArgSpec] = &[
+    ArgSpec { name: "path", ty: "string", required: true, default: "", desc: "要建的目录（相对项目根，支持多级，如 docs/notes）" },
+];
+
+const A_WEB_SEARCH: &[ArgSpec] = &[
+    ArgSpec { name: "query", ty: "string", required: true, default: "", desc: "搜索关键词（中文/英文都可以）" },
+    ArgSpec { name: "count", ty: "int", required: false, default: "8", desc: "返回几条结果（1–20）" },
+    ArgSpec { name: "engine", ty: "string", required: false, default: "auto", desc: "auto / bing / ddg；默认先必应再 DuckDuckGo" },
+];
+
+const A_WEB_FETCH: &[ArgSpec] = &[
+    ArgSpec { name: "url", ty: "string", required: true, default: "", desc: "要读的公开网页地址（http/https）" },
+    ArgSpec { name: "max_chars", ty: "int", required: false, default: "6000", desc: "正文最多返回多少字符（500–20000）" },
+];
+
+const A_SHELL_RUN: &[ArgSpec] = &[
+    ArgSpec { name: "cmd", ty: "string", required: true, default: "", desc: "要跑的命令行，如 cargo test --bin yuheng" },
+    ArgSpec { name: "cwd", ty: "string", required: false, default: ".", desc: "工作目录（必须在项目根内）" },
+    ArgSpec { name: "timeout_ms", ty: "int", required: false, default: "60000", desc: "超时毫秒（1000–600000），超时杀进程树" },
+    ArgSpec { name: "background", ty: "bool", required: false, default: "false", desc: "1 = 不等待，立刻返回 task_id" },
+    ArgSpec { name: "net", ty: "bool", required: false, default: "false", desc: "1 = 允许联网；默认断网" },
+];
+
+const A_SHELL_STATUS: &[ArgSpec] = &[
+    ArgSpec { name: "task_id", ty: "string", required: false, default: "", desc: "后台任务 id；留空则列最近的任务" },
+    ArgSpec { name: "action", ty: "string", required: false, default: "status", desc: "status 查状态 / stop 停止" },
+    ArgSpec { name: "offset", ty: "int", required: false, default: "0", desc: "增量读日志的起始字符位置" },
+];
+
+const A_TODO_SET: &[ArgSpec] = &[
+    ArgSpec { name: "items", ty: "string", required: false, default: "", desc: "整表替换：JSON 数组，如 [\"读项目\",{\"text\":\"出方案\",\"status\":\"in_progress\"}]" },
+    ArgSpec { name: "text", ty: "string", required: false, default: "", desc: "只追加一条时用" },
+    ArgSpec { name: "status", ty: "string", required: false, default: "pending", desc: "pending / in_progress / done" },
+    ArgSpec { name: "session", ty: "string", required: false, default: "main", desc: "会话名（agent 内自动带上）" },
+];
+
+const A_TODO_GET: &[ArgSpec] = &[
+    ArgSpec { name: "session", ty: "string", required: false, default: "main", desc: "会话名（agent 内自动带上）" },
+];
+
+const A_TOOL_SEARCH: &[ArgSpec] = &[
+    ArgSpec { name: "query", ty: "string", required: true, default: "", desc: "关键词，如 pcb / 仿真 / 固件；留空按组列出" },
+    ArgSpec { name: "category", ty: "string", required: false, default: "", desc: "只看某一组，如 lab / hardware" },
+    ArgSpec { name: "limit", ty: "int", required: false, default: "8", desc: "最多几条（1–40）" },
+];
+
+const A_TOOL_LOAD: &[ArgSpec] = &[
+    ArgSpec { name: "tools", ty: "string", required: true, default: "", desc: "要挂载的工具名：JSON 数组或逗号分隔" },
+];
+
+const A_TOOL_UNLOAD: &[ArgSpec] = &[
+    ArgSpec { name: "tools", ty: "string", required: false, default: "", desc: "要释放的工具名；留空 = 清空本会话已挂载的领域工具" },
+];
+
+const A_TOOL_CALL: &[ArgSpec] = &[
+    ArgSpec { name: "tool", ty: "string", required: true, default: "", desc: "目标工具规范名，如 lab.estimate" },
+    ArgSpec { name: "args", ty: "string", required: false, default: "{}", desc: "目标工具的参数 JSON 对象" },
+];
+
+const A_MEMORY_ADD: &[ArgSpec] = &[
+    ArgSpec { name: "text", ty: "string", required: true, default: "", desc: "要记住的一条事实/偏好" },
+];
+
+const A_TASK_EXPLORE: &[ArgSpec] = &[
+    ArgSpec { name: "question", ty: "string", required: true, default: "", desc: "要查清的问题（越具体越好）" },
+    ArgSpec { name: "max_steps", ty: "int", required: false, default: "4", desc: "子代理最多几步只读调用（1–8）" },
+];
+
+const A_TASK_ORCH: &[ArgSpec] = &[
+    ArgSpec { name: "goal", ty: "string", required: true, default: "", desc: "要拆给多个子代理查证并汇总的目标（越具体越好）" },
+    ArgSpec { name: "max_tasks", ty: "int", required: false, default: "3", desc: "最多几个子任务（1–4）" },
+    ArgSpec { name: "max_steps", ty: "int", required: false, default: "3", desc: "每个子代理最多几步只读调用（1–5）" },
+];
+
+const A_TOOL_CREATE: &[ArgSpec] = &[
+    ArgSpec { name: "name", ty: "string", required: true, default: "", desc: "工具短名：小写字母开头，只用 a-z 0-9 _，如 count_logs" },
+    ArgSpec { name: "title", ty: "string", required: false, default: "", desc: "展示标题（默认用 name）" },
+    ArgSpec { name: "description", ty: "string", required: true, default: "", desc: "做什么（入库标准必填，写进它的工具说明）" },
+    ArgSpec { name: "when", ty: "string", required: true, default: "", desc: "什么时候该用它（入库标准必填）" },
+    ArgSpec { name: "not_for", ty: "string", required: true, default: "", desc: "什么时候不该用/哪里不适用（入库标准必填）" },
+    ArgSpec { name: "outputs", ty: "string", required: true, default: "", desc: "输出什么、什么格式（入库标准必填）" },
+    ArgSpec { name: "interpreter", ty: "string", required: false, default: "powershell", desc: "脚本解释器：powershell / python / node / cmd" },
+    ArgSpec { name: "params", ty: "string", required: false, default: "[]", desc: "参数 JSON 数组 [{\"name\":\"path\",\"type\":\"string\",\"required\":true,\"desc\":\"...\"}]；每个参数必须有 desc；无参数传 []" },
+    ArgSpec { name: "examples", ty: "string", required: true, default: "", desc: "验收示例 JSON 数组（至少 1 条）：[{\"args\":{...},\"expect\":\"期望输出关键字\"}]" },
+    ArgSpec { name: "code", ty: "string", required: true, default: "", desc: "脚本源码：从 YUHENG_ARGS 读参数 JSON（也收到 --key value）；结果打印到 stdout，成功退出码 0" },
+    ArgSpec { name: "version", ty: "string", required: false, default: "1.0.0", desc: "版本 semver（默认 1.0.0）" },
+    ArgSpec { name: "category", ty: "string", required: false, default: "general", desc: "分类（默认 general，如 text/data/file）" },
+    ArgSpec { name: "rollback", ty: "string", required: false, default: "", desc: "回滚到历史版本：1/prev=上一版，或历史时间戳（见 tool.list 的 history_count；回滚只需 name + rollback，其余字段可省）" },
+];
+
+const A_TOOL_LIST: &[ArgSpec] = &[
+    ArgSpec { name: "template", ty: "bool", required: false, default: "false", desc: "1 = 返回自制工具入库标准与模板（不列工具）" },
+];
+
+const A_TOOL_RATE: &[ArgSpec] = &[
+    ArgSpec { name: "name", ty: "string", required: true, default: "", desc: "工具名，如 local.count_logs" },
+    ArgSpec { name: "score", ty: "number", required: true, default: "", desc: "评分 1–5（5=很好用），均分取所有评分的算术平均" },
+    ArgSpec { name: "good", ty: "string", required: false, default: "", desc: "好用在哪（可选，记进反馈）" },
+    ArgSpec { name: "bad", ty: "string", required: false, default: "", desc: "哪里不好用/有问题（可选）" },
+    ArgSpec { name: "not_for", ty: "string", required: false, default: "", desc: "哪里不适用（可选，追加记录到反馈）" },
+    ArgSpec { name: "task", ty: "string", required: false, default: "", desc: "本次用它的任务说明（可选）" },
+];
+
+const A_SKILL_CREATE: &[ArgSpec] = &[
+    ArgSpec { name: "id", ty: "string", required: true, default: "", desc: "技能 id，形如 domain.verb（小写字母/数字/下划线，至少一个点），如 log.analyze" },
+    ArgSpec { name: "name", ty: "string", required: true, default: "", desc: "技能名" },
+    ArgSpec { name: "summary", ty: "string", required: true, default: "", desc: "一句话说明（≤120 字，会进系统提示的技能摘要）" },
+    ArgSpec { name: "when", ty: "string", required: true, default: "", desc: "什么时候该用这个技能（必填）" },
+    ArgSpec { name: "not_for", ty: "string", required: true, default: "", desc: "什么时候不该用/哪里不适用（入库标准必填）" },
+    ArgSpec { name: "steps", ty: "string", required: true, default: "", desc: "步骤 JSON 数组：[{\"id\":\"s1\",\"tool\":\"local.count_lines\",\"args\":{\"path\":\"${dir}\"},\"desc\":\"这一步做什么\"}]；每步必须写 desc；tool 为注册表工具或 local.<name>" },
+    ArgSpec { name: "expects", ty: "string", required: true, default: "", desc: "验收判据：期望产物相对路径，逗号分隔或 JSON 数组（如 out/report.md）" },
+    ArgSpec { name: "tools", ty: "string", required: false, default: "", desc: "可选：技能自带的工具 JSON 数组（每项符合 tool.create 入库标准），先入库后 steps 即可引用 local.<name>" },
+    ArgSpec { name: "inputs", ty: "string", required: false, default: "", desc: "输入 JSON 数组 [{\"name\":\"dir\",\"type\":\"string\",\"required\":true,\"default\":\"\",\"desc\":\"...\"}]；留空从步骤里的 ${占位符} 自动推断" },
+    ArgSpec { name: "hint", ty: "string", required: false, default: "", desc: "给模型的使用提示（可选）" },
+    ArgSpec { name: "domain", ty: "string", required: false, default: "generic", desc: "领域名（默认 generic）" },
+];
+
+const A_PLUGIN_CREATE: &[ArgSpec] = &[
+    ArgSpec { name: "id", ty: "string", required: true, default: "", desc: "插件 id：小写字母开头，只用 a-z 0-9 _，2–32 字符（如 logkit）" },
+    ArgSpec { name: "name", ty: "string", required: false, default: "", desc: "插件名（创建时必填；回滚可省）" },
+    ArgSpec { name: "description", ty: "string", required: false, default: "", desc: "这个插件解决什么（创建时必填；回滚可省）" },
+    ArgSpec { name: "version", ty: "string", required: false, default: "1.0.0", desc: "版本 semver（默认 1.0.0）" },
+    ArgSpec { name: "category", ty: "string", required: false, default: "general", desc: "分类（默认 general）" },
+    ArgSpec { name: "tools", ty: "string", required: false, default: "[]", desc: "插件包含的工具 JSON 数组（每项符合 tool.create 入库标准：description/when/not_for/outputs/params/examples/code）" },
+    ArgSpec { name: "skills", ty: "string", required: false, default: "[]", desc: "插件包含的技能 JSON 数组（每项符合 skill.create 入库标准：id/name/summary/when/not_for/steps/expects）；可引用同插件的 local.<name>" },
+    ArgSpec { name: "rollback", ty: "string", required: false, default: "", desc: "回滚插件到历史版本：1/prev=上一版，或历史时间戳（只给 id + rollback 即可，按归档里的 tools/skills 定义重新入库）" },
+];
+
+const A_PLUGIN_SELF: &[ArgSpec] = &[
+    ArgSpec { name: "template", ty: "bool", required: false, default: "false", desc: "1 = 返回插件入库标准与模板（不列插件）" },
+];
+
+const A_IMAGE_INFO: &[ArgSpec] = &[
+    ArgSpec { name: "path", ty: "string", required: true, default: "", desc: "图片路径（相对项目根，如 sandbox/uploads/a.png）" },
+];
+
+const A_IMAGE_DESCRIBE: &[ArgSpec] = &[
+    ArgSpec { name: "path", ty: "string", required: true, default: "", desc: "项目内图片路径（png/jpg/jpeg/webp/gif/bmp，≤4MB）" },
+    ArgSpec { name: "mode", ty: "string", required: false, default: "auto", desc: "auto=文字+描述 / describe=画面描述 / ocr=逐字提取文字" },
+    ArgSpec { name: "prompt", ty: "string", required: false, default: "", desc: "自定义提示词（可选，覆盖 mode 的默认提示）" },
+];
+
+const A_CODE_INDEX: &[ArgSpec] = &[
+    ArgSpec { name: "path", ty: "string", required: false, default: ".", desc: "要索引的目录或文件（相对项目根，默认整个项目）" },
+    ArgSpec { name: "max_files", ty: "int", required: false, default: "4000", desc: "最多索引多少个源码文件（1–20000）" },
+];
+
+const A_CODE_SEARCH: &[ArgSpec] = &[
+    ArgSpec { name: "query", ty: "string", required: true, default: "", desc: "符号名或文件路径关键字（如 helper / Engine / config）" },
+    ArgSpec { name: "kind", ty: "string", required: false, default: "", desc: "只看某类符号：fn / struct / class / interface / enum / mod / type / const / file" },
+    ArgSpec { name: "lang", ty: "string", required: false, default: "", desc: "只看某语言：rust / python / javascript / typescript / go / c / cpp / java / csharp …" },
+    ArgSpec { name: "limit", ty: "int", required: false, default: "20", desc: "最多返回几条（1–100）" },
+];
+
+const A_CODE_OUTLINE: &[ArgSpec] = &[
+    ArgSpec { name: "path", ty: "string", required: true, default: "", desc: "单个源码文件路径（相对项目根）" },
+];
+
+const A_CODE_DIAG: &[ArgSpec] = &[
+    ArgSpec { name: "path", ty: "string", required: false, default: ".", desc: "源码文件（.rs/.py/.js）或 Rust 工程目录" },
+    ArgSpec { name: "limit", ty: "int", required: false, default: "30", desc: "最多返回多少条诊断（1–200）" },
+    ArgSpec { name: "timeout_ms", ty: "int", required: false, default: "45000", desc: "最长时间毫秒（3000–300000）" },
+];
+
+const A_TEST_RUN: &[ArgSpec] = &[
+    ArgSpec { name: "path", ty: "string", required: false, default: ".", desc: "测试目录或单个测试文件（相对项目根，默认整个工程目录）" },
+    ArgSpec { name: "framework", ty: "string", required: false, default: "auto", desc: "auto / cargo / pytest / unittest / node / go；auto 按工程标记识别" },
+    ArgSpec { name: "filter", ty: "string", required: false, default: "", desc: "只跑匹配的用例（cargo 测试名 / pytest -k / node --test-name-pattern / go -run）" },
+    ArgSpec { name: "timeout_ms", ty: "int", required: false, default: "180000", desc: "最长时间毫秒（3000–600000），超时杀进程树" },
+];
+
+const A_DOC_READ: &[ArgSpec] = &[
+    ArgSpec { name: "path", ty: "string", required: true, default: "", desc: "文档路径（相对项目根；支持 md/txt/html/json/csv/xml/docx/xlsx/pptx/pdf）" },
+    ArgSpec { name: "max_chars", ty: "int", required: false, default: "12000", desc: "最多返回多少字符（500–60000）" },
+];
+
+const A_DOC_RENDER: &[ArgSpec] = &[
+    ArgSpec { name: "path", ty: "string", required: true, default: "", desc: "输出文件路径（相对项目根，如 docs/report.pdf）" },
+    ArgSpec { name: "format", ty: "string", required: false, default: "", desc: "输出格式：md / html / txt / pdf；留空按扩展名判断" },
+    ArgSpec { name: "source", ty: "string", required: false, default: "", desc: "Markdown 源文件路径（相对项目根）" },
+    ArgSpec { name: "content", ty: "string", required: false, default: "", desc: "直接给 Markdown 文本（与 source 二选一，content 优先）" },
+    ArgSpec { name: "title", ty: "string", required: false, default: "", desc: "文档标题（默认取首个一级标题或文件名）" },
+];
+
+const A_ENV_SETUP: &[ArgSpec] = &[
+    ArgSpec { name: "install", ty: "string", required: false, default: "", desc: "空的或 0 = 只探测并写配置；1/all = 自动安装缺失组件；也可逗号分隔 action id" },
+];
+
+const A_EVAL_RUN: &[ArgSpec] = &[
+    ArgSpec { name: "suite", ty: "string", required: false, default: "", desc: "自定义套件 JSON 路径（相对项目根）；留空跑内置套件" },
+    ArgSpec { name: "filter", ty: "string", required: false, default: "", desc: "只跑 id/title/tool 含该关键字的用例" },
+    ArgSpec { name: "report", ty: "string", required: false, default: ".yuheng/eval/last-report.json", desc: "评测报告输出路径（相对项目根）" },
+];
+
 const A_MCP_CALL: &[ArgSpec] = &[
     ArgSpec { name: "server", ty: "string", required: true, default: "", desc: "MCP server 名，如 designchain" },
     ArgSpec { name: "tool", ty: "string", required: true, default: "", desc: "该 server 的工具名" },
@@ -505,6 +738,88 @@ const A_MOBILE_DECIDE: &[ArgSpec] = &[
     ArgSpec { name: "confirm", ty: "bool", required: true, default: "false", desc: "二次确认（必须为 true）" },
 ];
 
+/// M1 核心手脚：每轮常驻模型 schema 的通用能力（方案 §4.1）。
+///
+/// 其余内置能力不删、不搬家（C1），只是默认不进 schema：模型按需用
+/// `tool.search` 找、`tool.load` 挂载后再调用，或由技能内部编排调用。
+pub const CORE_TOOLS: &[&str] = &[
+    "fs.list",
+    "fs.read",
+    "fs.stat",
+    "fs.write",
+    "fs.edit",
+    "fs.grep",
+    "fs.glob",
+    "fs.mv",
+    "fs.rm",
+    "fs.mkdir",
+    "shell.run",
+    "shell.status",
+    "ask.user",
+    "todo.set",
+    "todo.get",
+    "skill.list",
+    "skill.get",
+    "skill.run",
+    "skill.create",
+    "tool.search",
+    "tool.load",
+    "tool.unload",
+    "tool.call",
+    "tool.create",
+    "tool.list",
+    "tool.rate",
+    "plugin.create",
+    "plugin.self",
+    "image.info",
+    "image.describe",
+    "code.index",
+    "code.search",
+    "code.outline",
+    "code.diagnostics",
+    "test.run",
+    "doc.read",
+    "doc.render",
+    "env.check",
+    "env.setup",
+    "memory.add",
+    "memory.read",
+    "task.explore",
+    "task.orchestrate",
+    "rag.search",
+];
+
+/// 是否属于常驻 schema 的核心工具。
+pub fn is_core(name: &str) -> bool {
+    CORE_TOOLS.contains(&name)
+}
+
+/* ---------------------------- M5 PCB 插件 ---------------------------- */
+
+const A_PCB_LIB: &[ArgSpec] = &[
+    ArgSpec { name: "query", ty: "string", required: false, default: "", desc: "关键词，如 充电 / 电阻 / usb / 电池" },
+    ArgSpec { name: "category", ty: "string", required: false, default: "", desc: "只看某类：ic / connector / resistor / capacitor / led" },
+    ArgSpec { name: "limit", ty: "int", required: false, default: "40", desc: "最多返回几条（1–100）" },
+];
+
+const A_PCB_SCH: &[ArgSpec] = &[
+    ArgSpec { name: "spec", ty: "string", required: false, default: "", desc: "一句话规格，如「TP4056 充放电板，5V 输入 1A 充电 3.7V 锂电」" },
+    ArgSpec { name: "board", ty: "string", required: false, default: "charge-1s", desc: "板名（写进 BOM/网表/manifest）" },
+    ArgSpec { name: "out", ty: "string", required: false, default: "pcb", desc: "输出目录（相对项目根，默认 pcb/）" },
+];
+
+const A_PCB_ROUTE: &[ArgSpec] = &[
+    ArgSpec { name: "out", ty: "string", required: false, default: "pcb", desc: "pcb.sch 的输出目录" },
+];
+
+const A_PCB_DFM: &[ArgSpec] = &[
+    ArgSpec { name: "out", ty: "string", required: false, default: "pcb", desc: "含 board.json 的目录" },
+];
+
+const A_PCB_PACK: &[ArgSpec] = &[
+    ArgSpec { name: "out", ty: "string", required: false, default: "pcb", desc: "含全部产物的目录" },
+];
+
 pub static BUILTIN: &[ToolSpec] = &[
     ToolSpec {
         name: "fs.list",
@@ -513,7 +828,7 @@ pub static BUILTIN: &[ToolSpec] = &[
         safety: Safety::ReadOnly,
         args: A_LIST,
         returns: "{path, entries:[{name,dir,size,mtime}], total}",
-        lite: false,
+        lite: true,
     },
     ToolSpec {
         name: "fs.read",
@@ -522,7 +837,7 @@ pub static BUILTIN: &[ToolSpec] = &[
         safety: Safety::ReadOnly,
         args: A_FILE,
         returns: "{path,size,truncated,content}",
-        lite: false,
+        lite: true,
     },
     ToolSpec {
         name: "fs.stat",
@@ -531,15 +846,330 @@ pub static BUILTIN: &[ToolSpec] = &[
         safety: Safety::ReadOnly,
         args: A_PATH,
         returns: "{path,dir,size,mtime}",
-        lite: false,
+        lite: true,
     },
     ToolSpec {
         name: "fs.write",
         group: "fs",
-        summary: "写文本文件（相对项目根，禁止越界；覆盖前自动备份到 runs/agent/backup）。",
+        summary: "写文本文件（相对项目根，禁止越界；父目录不存在会自动创建；覆盖前自动备份到 runs/agent/backup）。",
         safety: Safety::WritesFs,
         args: A_FS_WRITE,
         returns: "{path,bytes,lines,changed,backup?,note?}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "fs.edit",
+        group: "fs",
+        summary: "精确替换文件里的一段原文（写类，会弹审批）：old_string 必须与文件完全一致且唯一，命中多处或零处都返回可读错误；覆盖前自动备份，改完给出改动行预览。",
+        safety: Safety::WritesFs,
+        args: A_FS_EDIT,
+        returns: "{path,replacements,changed,before_lines,after_lines,sha256,preview[],backup_rel,backup_id}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "fs.grep",
+        group: "fs",
+        summary: "按正则检索文件内容（只读）：返回路径/行号/列/该行文本，可带上下文行；默认跳过 node_modules/target/dist/__pycache__/.git 等目录。",
+        safety: Safety::ReadOnly,
+        args: A_FS_GREP,
+        returns: "{pattern,scanned_files,hit_files,total,truncated,matches:[{path,line,col,text,before?,after?}]}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "fs.glob",
+        group: "fs",
+        summary: "按文件名通配找文件（只读）：* 不跨目录、? 单字符、** 跨层，如 **/*.rs；结果按修改时间倒序。",
+        safety: Safety::ReadOnly,
+        args: A_FS_GLOB,
+        returns: "{pattern,total,truncated,matches:[{path,size,mtime}]}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "fs.mv",
+        group: "fs",
+        summary: "在项目内移动/重命名文件或目录（写类，会弹审批）；目标已存在时报错，不覆盖。",
+        safety: Safety::WritesFs,
+        args: A_FS_MV,
+        returns: "{from,to,dir,moved}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "fs.rm",
+        group: "fs",
+        summary: "删除项目内的文件或目录（写类，会弹审批）：非空目录要 recursive=1；删前逐个文件备份，可从备份恢复。",
+        safety: Safety::WritesFs,
+        args: A_FS_RM,
+        returns: "{path,deleted:file|dir,bytes,backups,backup_ids[]}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "fs.mkdir",
+        group: "fs",
+        summary: "新建目录（写类，会弹审批）：支持多级（如 docs/notes），已存在同名目录返回 created=false；已存在同名文件会报错。",
+        safety: Safety::WritesFs,
+        args: A_FS_MKDIR,
+        returns: "{path,created}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "shell.run",
+        group: "shell",
+        summary: "在项目根内跑一条命令（执行类，会弹审批）：返回 exit_code/stdout/stderr；默认断网、超时杀进程树、输出截断；background=1 立刻给 task_id 用 shell.status 轮询。",
+        safety: Safety::Executes,
+        args: A_SHELL_RUN,
+        returns: "{cmd,cwd,exit_code,stdout,stderr,truncated,timed_out,duration_ms,net_enforced}；后台为 {task_id,pid,status,log}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "shell.status",
+        group: "shell",
+        summary: "查后台命令的状态、增量读日志或停止它（只读，stop 除外）；不给 task_id 就列最近任务。",
+        safety: Safety::ReadOnly,
+        args: A_SHELL_STATUS,
+        returns: "{task_id,status:running|exited,exit_code,duration_ms,log,output,offset_next,truncated}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "todo.set",
+        group: "todo",
+        summary: "写会话级任务清单（多步任务先列 3–6 项，做完一项把 status 改成 done）；items 整表替换，text 追加一条。",
+        safety: Safety::ReadOnly,
+        args: A_TODO_SET,
+        returns: "{action,session,total,done,in_progress,pending,next,items:[{id,text,status}]}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "todo.get",
+        group: "todo",
+        summary: "读会话级任务清单（只读）：拿到每项状态与下一个该做的。",
+        safety: Safety::ReadOnly,
+        args: A_TODO_GET,
+        returns: "{action,session,total,done,in_progress,pending,next,items:[{id,text,status}]}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "tool.search",
+        group: "tool",
+        summary: "领域工具是延迟加载的：按关键词查注册表，拿到规范名、一句话说明与入参摘要（不塞完整 schema）。",
+        safety: Safety::ReadOnly,
+        args: A_TOOL_SEARCH,
+        returns: "{query,total,count,tools:[{name,group,summary,safety,core,loaded,args[]}]}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "tool.load",
+        group: "tool",
+        summary: "把领域工具挂到本会话（下一轮起进入工具表，最多 12 个）；写/执行类工具挂载后直接调用才走审批链。",
+        safety: Safety::ReadOnly,
+        args: A_TOOL_LOAD,
+        returns: "{session,added[],skipped:[{tool,reason}],loaded[],count}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "tool.unload",
+        group: "tool",
+        summary: "从本会话释放已挂载的领域工具（不带 tools 就清空），给工具表腾地方。",
+        safety: Safety::ReadOnly,
+        args: A_TOOL_UNLOAD,
+        returns: "{session,loaded[],count}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "tool.call",
+        group: "tool",
+        summary: "二段式调用：不改工具表直接调一个只读领域工具（写/执行类会被拒绝，必须先 tool.load 后直接调）。",
+        safety: Safety::ReadOnly,
+        args: A_TOOL_CALL,
+        returns: "{tool,ok,result}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "tool.create",
+        group: "tool",
+        summary: "给自己造工具（写类，会弹审批）：按入库标准写一个小脚本登记成 local.<name>，写入后自动跑 examples 验收并把结果写进 validation；同名再建先归档旧版本并递增 revision；传 rollback=1|prev|<ts> 可回滚（只需 name+rollback）。",
+        safety: Safety::WritesFs,
+        args: A_TOOL_CREATE,
+        returns: "{ok,name,tool_name,description,interpreter,params[],script,manifest,revision,archived?,history_count,validated,validation:{ok,total,passed,failed,results[]},note}；rollback 为 {ok,rolled_back,restored_from,revision,validation,history_count,note}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "tool.list",
+        group: "tool",
+        summary: "列出自制工具库（只读）：每个工具的 title/description/when/not_for/params/均分 avg_score/运行统计/revision/自动验收 validation/可回滚历史数；均分 <2.5 且评价 ≥2 次标 low_score+warning（慎用）；template=1 返回入库标准与模板。",
+        safety: Safety::ReadOnly,
+        args: A_TOOL_LIST,
+        returns: "{count,tools:[{name,title,version,revision,description,when,not_for,outputs,avg_score,score_count,runs,ok,fail,validation,history_count,low_score,warning?}]} | template=1 为 {schema,standard[],template,doc}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "tool.rate",
+        group: "tool",
+        summary: "给自制工具打分并记录反馈（只更新工具自己的评分记录，不动项目文件）：score 1–5，good 写好用在哪、bad 写问题、not_for 写哪里不适用；均分按所有评分算术平均。",
+        safety: Safety::ReadOnly,
+        args: A_TOOL_RATE,
+        returns: "{ok,name,score,avg_score,score_count,runs,ok_runs,fail_runs,feedback:{ts,score,good,bad,not_for,task}}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "plugin.create",
+        group: "tool",
+        summary: "给自己造插件（写类，会弹审批）：插件=工具+技能的打包；tools 按 tool.create 标准先入库、skills 按 skill.create 标准再入库，至少包含 1 项；清单记 revision+definitions，同名再建先归档旧清单，传 rollback=1|prev|<ts> 按归档定义回滚（只需 id+rollback）。",
+        safety: Safety::WritesFs,
+        args: A_PLUGIN_CREATE,
+        returns: "{ok,id,name,version,path,revision,archived?,history_count,tool_count,skill_count,tools[],skills[],note}；rollback 为 {ok,rolled_back,restored_from,revision,history_count,...}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "plugin.self",
+        group: "tool",
+        summary: "自制插件库（只读）：列出所有自制插件及它们包含的工具（local.<name>）与技能、revision 与可回滚历史数；template=1 返回插件入库标准与模板 JSON。",
+        safety: Safety::ReadOnly,
+        args: A_PLUGIN_SELF,
+        returns: "{count,plugins:[{id,name,version,revision,description,category,tools[],skills[],history_count}]} | template=1 为 {schema,standard[],template,doc}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "image.info",
+        group: "image",
+        summary: "看图片元信息（只读，零依赖）：读文件头返回格式、宽高、大小、MIME；要看懂图片内容或提取图中文字用 image.describe。",
+        safety: Safety::ReadOnly,
+        args: A_IMAGE_INFO,
+        returns: "{ok,path,format,mime,width,height,bytes,note?}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "image.describe",
+        group: "image",
+        summary: "OCR / 视觉代理（只读，走已配置的视觉模型）：把项目内图片发给视觉端点，mode=ocr 逐字提文字、describe 描述画面、auto 两者都要；纯文本模型也能借此看图；优先用 YUHENG_VISION_BASE_URL/API_KEY/MODEL，否则自动挑已启用的视觉模型路由，没有配置返回 code=config。",
+        safety: Safety::ReadOnly,
+        args: A_IMAGE_DESCRIBE,
+        returns: "{ok,path,format,mime,width,height,bytes,mode,prompt,model,endpoint_source,text,chars,truncated,note}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "code.index",
+        group: "code",
+        summary: "建代码索引（写类，会弹审批）：扫描项目源码（rust/python/js/ts/go/c/cpp/java/csharp/ruby/php/kotlin/swift）提取函数、类、结构体等符号，写入 .yuheng/index/code-index.json；返回文件数、符号数、语言分布。",
+        safety: Safety::WritesFs,
+        args: A_CODE_INDEX,
+        returns: "{ok,index,files,symbols,languages,symbols_by_kind,truncated,ms}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "code.search",
+        group: "code",
+        summary: "查代码符号索引（只读）：按名称/路径关键字找函数、类、结构体的位置（path:line），可按 kind/lang 过滤；索引不存在时自动在内存里扫描。",
+        safety: Safety::ReadOnly,
+        args: A_CODE_SEARCH,
+        returns: "{query,index_used,total,count,matches:[{path,line,kind,name,lang}],hint}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "code.outline",
+        group: "code",
+        summary: "看单个源码文件的符号大纲（只读）：列出函数、类、结构体等定义及行号，读大文件前先看结构。",
+        safety: Safety::ReadOnly,
+        args: A_CODE_OUTLINE,
+        returns: "{path,lang,lines,count,symbols:[{name,kind,line}]}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "code.diagnostics",
+        group: "code",
+        summary: "代码诊断（执行类，会弹审批；LSP 风格）：Rust 优先 rust-analyzer、Python 优先 pylsp，LSP 不可用时自动兜底 cargo check / python ast / node --check；统一返回 file/line/col/severity/message。",
+        safety: Safety::Executes,
+        args: A_CODE_DIAG,
+        returns: "{ok,supported,path,lang,backend,count,errors,warnings,diagnostics:[{file,line,col,severity,message,source}],elapsed_ms,note?}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "test.run",
+        group: "code",
+        summary: "跑工程测试并解析统计（执行类，会弹审批）：自动识别 cargo / pytest / unittest / node --test / go test，返回 passed/failed/skipped、failed_tests 与 summary；失败时看 output_tail 定位后修、再重跑。",
+        safety: Safety::Executes,
+        args: A_TEST_RUN,
+        returns: "{ok,framework,cmd,cwd,exit_code,timed_out,parsed,passed,failed,skipped,total,failed_tests,summary,duration_ms,output_tail,hint}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "doc.read",
+        group: "doc",
+        summary: "读文档并抽取文本（只读，零依赖）：支持 md/txt/html/json/csv/xml、docx/xlsx/pptx（内置 ZIP+DEFLATE 解包）与 PDF（尽力而为抽取）；图片请用 image.info。",
+        safety: Safety::ReadOnly,
+        args: A_DOC_READ,
+        returns: "{ok,path,format,chars,total_chars,truncated,text,note?}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "doc.render",
+        group: "doc",
+        summary: "把 Markdown 渲染成 md/html/txt/pdf（写类，会弹审批）：html 自带打印样式；pdf 用标准中文 CID 字体不嵌入、体积小；按 docs/输出规范.md 产出交付文档。",
+        safety: Safety::WritesFs,
+        args: A_DOC_RENDER,
+        returns: "{ok,path,format,bytes,title,source_kind,blocks,spec,pdf_note?,notes?}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "env.check",
+        group: "env",
+        summary: "探测代码环境（只读）：python/pytest/pylsp/node/cargo/rustc/rust-analyzer/go 是否可用、代码诊断与测试就绪度，以及可自动安装的 action 清单。",
+        safety: Safety::ReadOnly,
+        args: &[],
+        returns: "{ok,schema,root,platform,config_exists,config_path,tools,readiness,actions,elapsed_ms}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "env.setup",
+        group: "env",
+        summary: "自动配置代码环境（执行类，会弹审批）：重新探测并写 .yuheng/env.json（后续诊断/测试自动使用解析到的可执行文件）；install=1 时安装缺失组件（rust-analyzer 走 rustup；pytest/python-lsp-server 装进项目 .venv）。",
+        safety: Safety::Executes,
+        args: A_ENV_SETUP,
+        returns: "{ok,schema,config_path,written,installed:[{id,ok,steps}],env}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "eval.run",
+        group: "tool",
+        summary: "本地评测/回放基准（写类，会弹审批；不调用大模型）：按内置或自定义套件确定性跑工具用例（图片元信息、文档渲染/PDF 中文往返、代码索引、越界守卫、环境就绪、可选 Python 诊断），逐条判通过/失败写报告，并和上次结果对比给出 pass_rate 变化；自定义套件格式见 docs/评测基准.md。",
+        safety: Safety::WritesFs,
+        args: A_EVAL_RUN,
+        returns: "{ok,suite,total,passed,failed,skipped,pass_rate,duration_ms,cases:[{id,title,tool,ok,skipped,ms,detail}],report_path,previous?,delta_pass_rate?,trend?}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "memory.add",
+        group: "memory",
+        summary: "往项目级长期记忆追加一条（写类，会弹审批）：记用户偏好、项目约定、踩过的坑。",
+        safety: Safety::WritesFs,
+        args: A_MEMORY_ADD,
+        returns: "{project,store,count,entries[]}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "memory.read",
+        group: "memory",
+        summary: "读项目级长期记忆（只读，最近 50 条）：先看有没有相关约定再动手。",
+        safety: Safety::ReadOnly,
+        args: &[],
+        returns: "{project,store,count,entries[]}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "task.explore",
+        group: "task",
+        summary: "只读探索子代理：给一个问题，它在隔离上下文里翻文件/检索，回摘要与证据路径，不污染主对话。",
+        safety: Safety::ReadOnly,
+        args: A_TASK_EXPLORE,
+        returns: "{question,summary,verified,evidence[],steps:[]}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "task.orchestrate",
+        group: "task",
+        summary: "多角色只读编排（只读，较慢）：主管拆解目标 → 多个只读子代理分头查证 → 主管汇总；写操作只列为建议不执行。任务复杂、需要多角度查证时由你判断是否使用。",
+        safety: Safety::ReadOnly,
+        args: A_TASK_ORCH,
+        returns: "{status,reply,plan?,workers[],proposed_actions[]}",
         lite: false,
     },
     ToolSpec {
@@ -558,9 +1188,10 @@ pub static BUILTIN: &[ToolSpec] = &[
         safety: Safety::ReadOnly,
         args: &[
             ArgSpec { name: "history_input_tokens", ty: "int", required: false, default: "0", desc: "手动历史上限；0=按窗口自动" },
-            ArgSpec { name: "system_tools_tokens", ty: "int", required: false, default: "0", desc: "系统/工具/RAG 注入估算，用于预算校验" },
+            ArgSpec { name: "system_tools_tokens", ty: "int", required: false, default: "0", desc: "系统/工具/RAG 注入估算；0=按真实系统提示与工具 schema 估算" },
+            ArgSpec { name: "session", ty: "string", required: false, default: "", desc: "会话名；给出时附带该会话当前上下文用量估算" },
         ],
-        returns: "{action,plan:{context_window,window_known,window_estimated,output_reserve,system_tools_tokens,safety_margin,available_input,history_limit,history_limit_source,context_auto},budget_chars,route_id,model}",
+        returns: "{action,plan:{context_window,window_known,window_estimated,output_reserve,system_tools_tokens,safety_margin,available_input,history_limit,history_limit_source,context_auto},budget_chars,route_id,model,context?:{session,messages,estimated_tokens,tools_tokens_estimate,used_tokens,context_window,window_known,compressions,last_prompt_tokens?}}",
         lite: false,
     },
     ToolSpec {
@@ -571,7 +1202,7 @@ pub static BUILTIN: &[ToolSpec] = &[
         args: &[
             ArgSpec { name: "session", ty: "string", required: false, default: "main", desc: "要压缩的会话名" },
             ArgSpec { name: "history_input_tokens", ty: "int", required: false, default: "0", desc: "手动历史上限；0=按窗口自动" },
-            ArgSpec { name: "system_tools_tokens", ty: "int", required: false, default: "0", desc: "系统/工具/RAG 注入估算" },
+            ArgSpec { name: "system_tools_tokens", ty: "int", required: false, default: "0", desc: "系统/工具/RAG 注入估算；0=按真实系统提示与工具 schema 估算" },
         ],
         returns: "{action,plan,budget_chars,route_id,model,compressed,before_messages,after_messages,info?,note?}",
         lite: false,
@@ -756,7 +1387,7 @@ pub static BUILTIN: &[ToolSpec] = &[
         safety: Safety::ReadOnly,
         args: A_RAG_SEARCH,
         returns: "{query,count,mode,hits:[{rank,path,start,end,score,snippet}]}",
-        lite: false,
+        lite: true,
     },
     ToolSpec {
         name: "rag.stats",
@@ -1482,15 +2113,24 @@ pub static BUILTIN: &[ToolSpec] = &[
         group: "skill",
         summary: "列出技能（把工具编排成的工程流程），按 domain 分组，并标出缺插件/占位符错误的技能。",
         safety: Safety::ReadOnly,
-        args: &[ArgSpec {
-            name: "domain",
-            ty: "string",
-            required: false,
-            default: "",
-            desc: "只看某个领域，如 generic / handheld / rotorcraft",
-        }],
-        returns: "{total,groups:[{domain,skills:[…]}],broken:[…]}",
-        lite: false,
+        args: &[
+            ArgSpec {
+                name: "domain",
+                ty: "string",
+                required: false,
+                default: "",
+                desc: "只看某个领域，如 generic / handheld / rotorcraft",
+            },
+            ArgSpec {
+                name: "template",
+                ty: "bool",
+                required: false,
+                default: "false",
+                desc: "1 = 返回技能入库标准与模板（不列技能）",
+            },
+        ],
+        returns: "{total,groups:[{domain,skills:[…]}],broken:[…]} | template=1 为 {schema,standard[],template,doc}",
+        lite: true,
     },
     ToolSpec {
         name: "skill.get",
@@ -1505,7 +2145,7 @@ pub static BUILTIN: &[ToolSpec] = &[
             desc: "技能 id，如 generic.make-product",
         }],
         returns: "{id,name,inputs,steps,expects,gates,ok,problems}",
-        lite: false,
+        lite: true,
     },
     ToolSpec {
         name: "skill.run",
@@ -1517,6 +2157,15 @@ pub static BUILTIN: &[ToolSpec] = &[
             ArgSpec { name: "domain", ty: "string", required: false, default: "", desc: "仅用于筛选提示，运行时可省略" },
         ],
         returns: "{skill,ok,kind,weight,level,version,seconds,vars,steps:[{id,tool,ok,ms,data|error}],artifacts:[{path,exists}],gates,hint}",
+        lite: true,
+    },
+    ToolSpec {
+        name: "skill.create",
+        group: "skill",
+        summary: "给自己造技能（写类，会弹审批）：把重复流程沉淀成外部技能 .yuheng/skills/<id>.json（步骤可调用注册表工具或自制 local.<name>）；自动推断输入、自动声明 risk、按八条审计校验；下一轮起进技能摘要，可用 skill.get / skill.run 直接执行。",
+        safety: Safety::WritesFs,
+        args: A_SKILL_CREATE,
+        returns: "{ok,id,group:external,path,review_status,weight,steps,tools[],note} | 不合法时返回明确错误原因",
         lite: false,
     },
     ToolSpec {
@@ -2257,6 +2906,69 @@ pub static BUILTIN: &[ToolSpec] = &[
         returns: "{text,url,mobile_url}",
         lite: false,
     },
+    ToolSpec {
+        name: "pcb.lib",
+        group: "pcb",
+        summary: "查本机器件库（只读）：按关键词/分类返回封装、引脚数、间距与备注，供选型与 BOM 用。",
+        safety: Safety::ReadOnly,
+        args: A_PCB_LIB,
+        returns: "{query,category,total,parts:[{key,name,category,package,pins,pitch_mm,body_mm,mount,tags,note}]}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "pcb.sch",
+        group: "pcb",
+        summary: "一句话规格 → 原理图/网表/BOM/ERC（写类，会弹审批）：产出 bom.csv、netlist.json、schematic.svg/json、erc.json；超出 TP4056 线性充电拓扑的规格会明确拒绝。",
+        safety: Safety::WritesFs,
+        args: A_PCB_SCH,
+        returns: "{ok,board,out,parts,pads,connected_pads,nets,ichg_ma,rprog,files[],erc,warnings[]}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "pcb.route",
+        group: "pcb",
+        summary: "按网表布局并做两层 A* 布线（写类，会弹审批）：产出 board.json 与 Gerber/钻孔；布不通会如实报失败且不产出 Gerber。",
+        safety: Safety::WritesFs,
+        args: A_PCB_ROUTE,
+        returns: "{ok,out,board,size_mm,layers,nets,routed_nets,segments,vias,trace_len_mm,files[]}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "pcb.dfm",
+        group: "pcb",
+        summary: "制造规则检查（只读，不写盘）：查最小线宽/间距/焊盘间距/板边距/孔径环宽/网络连通性，返回 JSON。",
+        safety: Safety::ReadOnly,
+        args: A_PCB_DFM,
+        returns: "{schema,board,ok,rules:[{id,ok,detail}],errors[],summary{min_trace_width_mm,min_clearance_mm,min_edge_mm,min_drill_mm,annular_ring_mm,nets,unrouted}}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "pcb.pack",
+        group: "pcb",
+        summary: "先复算 DFM（不通过就拒绝），再把全部产物打成 fab-package.zip + manifest.json（sha256）（写类，会弹审批）。",
+        safety: Safety::WritesFs,
+        args: A_PCB_PACK,
+        returns: "{ok,out,package,package_bytes,file_count,total_bytes,manifest,dfm_ok,files[]}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "web.search",
+        group: "web",
+        summary: "联网搜索（查资料/查一下/最新信息/新闻/网页）：用关键词在公开搜索引擎里查，返回标题、链接与摘要；只读，只查东西，不登录、不写入。",
+        safety: Safety::ReadOnly,
+        args: A_WEB_SEARCH,
+        returns: "{query,engine,count,results:[{title,url,snippet}],note}",
+        lite: false,
+    },
+    ToolSpec {
+        name: "web.fetch",
+        group: "web",
+        summary: "读取公开网页正文（只读，只查东西）：抓取 http/https 页面并转成纯文本返回，可限制返回字符数；内网与本机地址会被拒绝。",
+        safety: Safety::ReadOnly,
+        args: A_WEB_FETCH,
+        returns: "{url,final_url,status,chars,truncated,text}",
+        lite: false,
+    },
 ];
 
 struct Reg {
@@ -2468,7 +3180,7 @@ pub fn system_hints() -> &'static [&'static str] {
     hints
 }
 
-pub fn tools_json() -> Json {
+pub fn tools_json(root: &Path) -> Json {
     let r = reg();
     let mut arr = Vec::new();
     for t in r.tools {
@@ -2480,6 +3192,16 @@ pub fn tools_json() -> Json {
                     o.set("managed", Json::Bool(true));
                 }
             }
+        }
+        // M2：归属插件/分类/当前项目是否可用（manifest v2）
+        let st = crate::pluginmeta::tool_state(root, t.name);
+        o.set("plugin_id", Json::Str(st.plugin.clone()));
+        o.set("category", Json::Str(st.category.clone()));
+        o.set("priority", Json::Num(st.priority as f64));
+        o.set("available", Json::Bool(st.ok));
+        o.set("admin", Json::Bool(st.admin));
+        if !st.reason.is_empty() {
+            o.set("unavailable_reason", Json::Str(st.reason.clone()));
         }
         arr.push(o);
     }

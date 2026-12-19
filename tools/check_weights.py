@@ -9,7 +9,7 @@
 用法：
   python tools/check_weights.py
   python tools/check_weights.py --exe yuheng-daemon/target/release/yuheng.exe --max-mb 5
-  python tools/check_weights.py --zip dist/Yuheng-0.3.0-win64.zip
+  python tools/check_weights.py --zip dist/Yuheng-0.4.0-win64.zip
   python tools/check_weights.py --all          # 同时扫未跟踪未忽略文件
 退出码：0 通过；1 有命中或超预算。
 """

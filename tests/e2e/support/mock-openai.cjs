@@ -17,6 +17,27 @@ function startMockOpenAi({ reply = 'E2E mock reply' } = {}) {
         return send(200, { object: 'list', data: [{ id: 'e2e-model', object: 'model' }] });
       }
       if (req.url === '/v1/chat/completions') {
+        let parsed = {};
+        try { parsed = JSON.parse(body); } catch (_) { parsed = {}; }
+        if (parsed.stream) {
+          // 流式对话：先推思考过程（reasoning_content），再推正文，最后一帧 usage
+          const frames = [
+            { choices: [{ index: 0, delta: { role: 'assistant', reasoning_content: '先想一想' } }] },
+            { choices: [{ index: 0, delta: { reasoning_content: '，再回答。' } }] },
+            { choices: [{ index: 0, delta: { content: 'E2E ' } }] },
+            { choices: [{ index: 0, delta: { content: 'thinking reply' } }] },
+            { choices: [], usage: { prompt_tokens: 321, completion_tokens: 45, total_tokens: 366 } },
+          ];
+          res.writeHead(200, {
+            'Content-Type': 'text/event-stream; charset=utf-8',
+            'Cache-Control': 'no-cache',
+            Connection: 'close',
+          });
+          for (const f of frames) res.write(`data: ${JSON.stringify(f)}\n\n`);
+          res.write('data: [DONE]\n\n');
+          res.end();
+          return;
+        }
         return send(200, {
           id: 'chatcmpl-e2e',
           object: 'chat.completion',

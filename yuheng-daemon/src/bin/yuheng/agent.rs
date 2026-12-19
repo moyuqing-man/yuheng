@@ -765,9 +765,9 @@ pub fn agent_config(root: &Path, args: &HashMap<String, String>) -> Result<Json,
     );
     out.set(
         "max_steps",
-        Json::Num(cfg.get("max_steps").and_then(|x| x.as_f64()).unwrap_or(6.0)),
+        Json::Num(cfg.get("max_steps").and_then(|x| x.as_f64()).unwrap_or(24.0)),
     );
-    out.set("rag", Json::Bool(config_flag(root, "rag", true)));
+    out.set("rag", Json::Bool(config_flag(root, "rag", false)));
     out.set("rag_rerank", Json::Bool(config_flag(root, "rag_rerank", false)));
     out.set(
         "rag_k",
@@ -787,6 +787,10 @@ pub fn agent_config(root: &Path, args: &HashMap<String, String>) -> Result<Json,
     let routes = routes_for_views(root)?;
     let overview = route_status_overview(&routes);
     overview.apply(&mut out, None);
+    // 路由表是唯一真源：有选中路由时顶层 model 也回显该路由，避免 UI 显示遗留 agent.json 里的旧模型名
+    if let Some((_id, model, _label)) = &overview.selected {
+        out.set("model", Json::Str(model.clone()));
+    }
     out.set("route_count", Json::Num(routes.len() as f64));
     out.set("routes_known", Json::Bool(true));
     out.set("degraded", Json::Bool(!storage_warnings.is_empty()));
@@ -815,7 +819,7 @@ pub fn agent_config(root: &Path, args: &HashMap<String, String>) -> Result<Json,
 
 /* ------------------------------- HTTP ------------------------------- */
 
-fn http_post(url: &str, key: &str, body: &str, timeout_secs: u64) -> Result<Json, ToolError> {
+pub(crate) fn http_post(url: &str, key: &str, body: &str, timeout_secs: u64) -> Result<Json, ToolError> {
     let bin = if cfg!(windows) { "curl.exe" } else { "curl" };
     let mut cmd = Command::new(bin);
     cmd.arg("-sS")
@@ -826,6 +830,8 @@ fn http_post(url: &str, key: &str, body: &str, timeout_secs: u64) -> Result<Json
         .arg("Content-Type: application/json")
         .arg("-H")
         .arg("Accept: application/json")
+        .arg("-H")
+        .arg("Expect:")
         .arg("--max-time")
         .arg(timeout_secs.to_string())
         .arg("--data-binary")
@@ -1023,10 +1029,59 @@ fn endpoint(cfg: &Json) -> Result<(String, String), ToolError> {
     Ok((url, key))
 }
 
+/// 发给模型的消息副本：历史里残留的规范工具名（带点）统一换成出站别名，
+/// 严格校验 function.name 的服务（DeepSeek）重放旧会话时才不会 400。
+fn wire_messages(messages: &[Json]) -> Vec<Json> {
+    messages
+        .iter()
+        .map(|m| {
+            let mut out = m.clone();
+            let calls: Vec<Json> = match out.get("tool_calls") {
+                Some(Json::Arr(a)) => a.clone(),
+                _ => Vec::new(),
+            };
+            if !calls.is_empty() {
+                let fixed: Vec<Json> = calls
+                    .into_iter()
+                    .map(|c| {
+                        let mut c2 = c;
+                        let mut f = c2.get("function").cloned().unwrap_or_else(Json::obj);
+                        if let Some(n) = f.get("name").and_then(|x| x.as_str()).map(|s| s.to_string()) {
+                            f.set("name", Json::Str(wire_tool_name(&n)));
+                            c2.set("function", f);
+                        }
+                        c2
+                    })
+                    .collect();
+                out.set("tool_calls", Json::Arr(fixed));
+            }
+            if out.get("role").and_then(|x| x.as_str()) == Some("tool") {
+                if let Some(n) = out.get("name").and_then(|x| x.as_str()).map(|s| s.to_string()) {
+                    out.set("name", Json::Str(wire_tool_name(&n)));
+                }
+            }
+            // 思考过程只用于本机展示，不回传给模型：DeepSeek 等会拒绝历史里的 reasoning_content。
+            if let Json::Obj(items) = &out {
+                let kept: Vec<(String, Json)> = items
+                    .iter()
+                    .filter(|(k, _)| {
+                        k != "reasoning"
+                            && k != "reasoning_content"
+                            && k != "attachments"
+                    })
+                    .cloned()
+                    .collect();
+                out = Json::Obj(kept);
+            }
+            out
+        })
+        .collect()
+}
+
 fn request_body(cfg: &Json, messages: &[Json], tools: Option<&Json>, stream: bool) -> Json {
     let mut body = Json::obj();
     body.set("model", Json::Str(cfg_str(cfg, "model").to_string()));
-    body.set("messages", Json::Arr(messages.to_vec()));
+    body.set("messages", Json::Arr(wire_messages(messages)));
     body.set(
         "temperature",
         Json::Num(cfg.get("temperature").and_then(|x| x.as_f64()).unwrap_or(0.2)),
@@ -1048,7 +1103,7 @@ fn request_body(cfg: &Json, messages: &[Json], tools: Option<&Json>, stream: boo
     } else if explicit_output > 0.0 {
         explicit_output
     } else {
-        2048.0
+        8192.0
     };
     body.set("max_tokens", Json::Num(max_output));
     if stream {
@@ -1448,13 +1503,18 @@ pub(crate) fn plan_team_routes(root: &Path, bound_route_id: i64) -> Result<TeamR
     Ok(choose_team_routes(bound_route_id, &all))
 }
 
-/// 给成员用的工具 schema：只暴露白名单里的工具。
-pub(crate) fn tools_schema_whitelist(names: &[String]) -> Json {
+/// 给成员用的工具 schema：只暴露白名单里的工具（管理面与不可用的领域工具仍然排除）。
+pub(crate) fn tools_schema_whitelist(root: &Path, names: &[String]) -> Json {
     let mut arr = Vec::new();
     for t in registry::all() {
-        if names.iter().any(|n| n == t.name) {
-            arr.push(spec_tool(t));
+        if !names.iter().any(|n| n == t.name) {
+            continue;
         }
+        let st = crate::pluginmeta::tool_state(root, t.name);
+        if st.admin || !st.ok {
+            continue;
+        }
+        arr.push(spec_tool(t));
     }
     Json::Arr(arr)
 }
@@ -1816,12 +1876,141 @@ pub(crate) fn context_chars_budget(tokens: u32) -> usize {
         .max(4000)
 }
 
-/// 一轮模型输出的归一化结果：文本 + 工具调用 + 用量。
+/// 一轮模型输出的归一化结果：文本 + 工具调用 + 思考过程 + 用量。
 pub(crate) struct Turn {
     pub content: String,
     pub calls: Vec<Json>,
+    pub reasoning: String,
     pub usage: Option<Usage>,
 }
+
+/// 流式增量类别：思考过程（CoT）或最终回答正文。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DeltaKind {
+    Think,
+    Content,
+}
+
+/// 流式/非流式思考标签（think 开闭标签）；用 unicode 转义写出，避免被上游模板系统误吞。
+const THINK_OPEN: &str = "\u{3c}think\u{3e}";
+const THINK_CLOSE: &str = "\u{3c}/think\u{3e}";
+
+/// 把非流式回答里以 think 开标签包住的思考段拆出来；不以开标签开头时原样返回。
+fn split_inline_think(text: &str) -> (String, String) {
+    let trimmed = text.trim_start();
+    if let Some(rest) = trimmed.strip_prefix(THINK_OPEN) {
+        if let Some(pos) = rest.find(THINK_CLOSE) {
+            let reasoning = rest[..pos].to_string();
+            let content = rest[pos + THINK_CLOSE.len()..].trim_start().to_string();
+            return (reasoning, content);
+        }
+        return (rest.to_string(), String::new());
+    }
+    (String::new(), text.to_string())
+}
+
+/// 流式拆分：仅当输出以 think 开标签开头时，把标签内文本当思考过程，
+/// 否则按正文原样透传，避免回答里提到标签时被误拆。
+struct InlineThinkSplitter {
+    decided: bool,
+    in_think: bool,
+    buf: String,
+}
+
+enum ThinkPart {
+    Think(String),
+    Content(String),
+}
+
+/// 返回 buf 末尾可能是 tag 前缀的最长字节数（tag 为纯 ASCII）。
+fn trailing_tag_prefix_len(buf: &str, tag: &str) -> usize {
+    let max = (tag.len() - 1).min(buf.len());
+    for k in (1..=max).rev() {
+        if buf.as_bytes().ends_with(&tag.as_bytes()[..k]) {
+            return k;
+        }
+    }
+    0
+}
+
+impl InlineThinkSplitter {
+    fn new() -> Self {
+        InlineThinkSplitter {
+            decided: false,
+            in_think: false,
+            buf: String::new(),
+        }
+    }
+
+    fn feed(&mut self, chunk: &str) -> Vec<ThinkPart> {
+        self.buf.push_str(chunk);
+        let mut out = Vec::new();
+        if !self.decided {
+            let lead = self.buf.len() - self.buf.trim_start().len();
+            let rest = &self.buf[lead..];
+            if rest.is_empty() {
+                return out;
+            }
+            if rest.starts_with(THINK_OPEN) {
+                self.decided = true;
+                self.in_think = true;
+                let cut = lead + THINK_OPEN.len();
+                self.buf = self.buf[cut..].to_string();
+            } else if THINK_OPEN.starts_with(rest) {
+                // 目前只是开标签的前缀，等后续分片再判断
+                return out;
+            } else {
+                self.decided = true;
+                self.in_think = false;
+                let b = std::mem::take(&mut self.buf);
+                if !b.is_empty() {
+                    out.push(ThinkPart::Content(b));
+                }
+                return out;
+            }
+        }
+        if self.in_think {
+            if let Some(pos) = self.buf.find(THINK_CLOSE) {
+                let before = self.buf[..pos].to_string();
+                let after = self.buf[pos + THINK_CLOSE.len()..].to_string();
+                if !before.is_empty() {
+                    out.push(ThinkPart::Think(before));
+                }
+                self.in_think = false;
+                self.buf = after;
+                if !self.buf.is_empty() {
+                    out.push(ThinkPart::Content(std::mem::take(&mut self.buf)));
+                }
+            } else {
+                let keep = trailing_tag_prefix_len(&self.buf, THINK_CLOSE);
+                let split = self.buf.len() - keep;
+                if split > 0 {
+                    out.push(ThinkPart::Think(self.buf[..split].to_string()));
+                    self.buf = self.buf[split..].to_string();
+                }
+            }
+        } else {
+            let b = std::mem::take(&mut self.buf);
+            if !b.is_empty() {
+                out.push(ThinkPart::Content(b));
+            }
+        }
+        out
+    }
+
+    fn finish(&mut self) -> Vec<ThinkPart> {
+        let b = std::mem::take(&mut self.buf);
+        if b.is_empty() {
+            return Vec::new();
+        }
+        if self.in_think {
+            vec![ThinkPart::Think(b)]
+        } else {
+            vec![ThinkPart::Content(b)]
+        }
+    }
+}
+
 
 /// 编排/摘要等辅助调用也走统一路由选择，避免继续使用旧 cfg 的单一模型覆盖。
 pub(crate) fn chat_once_routed(
@@ -1924,11 +2113,26 @@ fn turn_from_response(v: &Json) -> Result<Turn, ToolError> {
         .and_then(|c| c.get("message"))
         .cloned()
         .ok_or_else(|| err("model", "模型没有返回 choices[0].message"))?;
-    let content = m
+    let mut content = m
         .get("content")
         .and_then(|x| x.as_str())
         .unwrap_or("")
         .to_string();
+    // 支持可见思考的模型：DeepSeek/Qwen 等把思考放在 reasoning_content / reasoning；
+    // 部分本地服务把 think 标签直接拼在 content 开头，这里统一拆出思考过程。
+    let mut reasoning = m
+        .get("reasoning_content")
+        .and_then(|x| x.as_str())
+        .or_else(|| m.get("reasoning").and_then(|x| x.as_str()))
+        .unwrap_or("")
+        .to_string();
+    if reasoning.is_empty() {
+        let (r, c) = split_inline_think(&content);
+        if !r.is_empty() {
+            reasoning = r;
+            content = c;
+        }
+    }
     let calls = m
         .get("tool_calls")
         .and_then(|x| x.as_arr())
@@ -1937,6 +2141,7 @@ fn turn_from_response(v: &Json) -> Result<Turn, ToolError> {
     Ok(Turn {
         content,
         calls,
+        reasoning,
         usage: usage_from(v),
     })
 }
@@ -2001,13 +2206,13 @@ fn merge_tool_delta(acc: &mut Vec<Json>, item: &Json) {
     *slot = o;
 }
 
-/// 用 curl 流式读 SSE：逐块把 delta 交给回调，同时合并 tool_calls。
+/// 用 curl 流式读 SSE：逐块把思考/正文增量交给回调（DeltaKind 区分），同时合并 tool_calls。
 /// 回调返回 false（前端断开）或全局取消标记置位时，立即杀掉 curl 并返回 cancelled。
 fn chat_completion_stream(
     cfg: &Json,
     messages: &[Json],
     tools: Option<&Json>,
-    on_delta: &mut dyn FnMut(&str) -> bool,
+    on_delta: &mut dyn FnMut(DeltaKind, &str) -> bool,
 ) -> Result<Turn, ToolError> {
     let (url, key) = endpoint(cfg)?;
     let body = request_body(cfg, messages, tools, true);
@@ -2056,11 +2261,13 @@ fn chat_completion_stream(
         .ok_or_else(|| err("net", "拿不到模型输出管道"))?;
     let reader = BufReader::new(stdout);
     let mut content = String::new();
+    let mut reasoning = String::new();
     let mut calls: Vec<Json> = Vec::new();
     let mut usage: Option<Usage> = None;
     let mut raw = String::new();
     let mut sse_seen = false;
     let mut cancelled = false;
+    let mut splitter = InlineThinkSplitter::new();
 
     for line in reader.lines().map_while(Result::ok) {
         if AGENT_CANCEL.load(Ordering::SeqCst) {
@@ -2107,11 +2314,41 @@ fn chat_completion_stream(
             .and_then(|a| a.get(0))
             .and_then(|c| c.get("delta"))
         {
+            // 可见思考字段：OpenAI 兼容的 reasoning_content / reasoning
+            if let Some(rt) = d
+                .get("reasoning_content")
+                .and_then(|x| x.as_str())
+                .or_else(|| d.get("reasoning").and_then(|x| x.as_str()))
+            {
+                if !rt.is_empty() {
+                    reasoning.push_str(rt);
+                    if !on_delta(DeltaKind::Think, rt) {
+                        cancelled = true;
+                        break;
+                    }
+                }
+            }
             if let Some(t) = d.get("content").and_then(|x| x.as_str()) {
                 if !t.is_empty() {
-                    content.push_str(t);
-                    if !on_delta(t) {
-                        cancelled = true;
+                    for part in splitter.feed(t) {
+                        match part {
+                            ThinkPart::Think(x) => {
+                                reasoning.push_str(&x);
+                                if !on_delta(DeltaKind::Think, &x) {
+                                    cancelled = true;
+                                    break;
+                                }
+                            }
+                            ThinkPart::Content(x) => {
+                                content.push_str(&x);
+                                if !on_delta(DeltaKind::Content, &x) {
+                                    cancelled = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    if cancelled {
                         break;
                     }
                 }
@@ -2119,6 +2356,27 @@ fn chat_completion_stream(
             if let Some(tc) = d.get("tool_calls").and_then(|x| x.as_arr()) {
                 for item in tc {
                     merge_tool_delta(&mut calls, item);
+                }
+            }
+        }
+    }
+    // 冲掉流式拆分器里可能残留的标签前缀/尾段
+    if !cancelled {
+        for part in splitter.finish() {
+            match part {
+                ThinkPart::Think(x) => {
+                    reasoning.push_str(&x);
+                    if !on_delta(DeltaKind::Think, &x) {
+                        cancelled = true;
+                        break;
+                    }
+                }
+                ThinkPart::Content(x) => {
+                    content.push_str(&x);
+                    if !on_delta(DeltaKind::Content, &x) {
+                        cancelled = true;
+                        break;
+                    }
                 }
             }
         }
@@ -2170,6 +2428,7 @@ fn chat_completion_stream(
     Ok(Turn {
         content,
         calls,
+        reasoning,
         usage,
     })
 }
@@ -2219,27 +2478,39 @@ fn stream_turn_with_fallback(
     for r in &routes {
         let cfg = route_to_cfg(base_cfg, r);
         let mut live = String::new();
-        let mut emitted = false;
-        let mut on_delta = |chunk: &str| -> bool {
-            live.push_str(chunk);
-            if !emitted {
-                let t = live.trim_start();
-                let first = match t.chars().next() {
-                    Some(c) => c,
-                    None => return true,
-                };
-                // 小模型会把工具调用写成 JSON/代码块，这种内容先不推，避免前端闪一串参数
-                if first == '{' || first == '`' || first == '[' {
-                    return true;
+        let mut emitted = false; // 任何事件已推出（含 think）→ 不再允许静默换路由
+        let mut content_started = false; // 正文是否已开始推（与思考独立，保留 JSON 工具调用过滤）
+        let mut on_delta = |kind: DeltaKind, chunk: &str| -> bool {
+            match kind {
+                DeltaKind::Think => {
+                    emitted = true;
+                    let mut ev = event("think");
+                    ev.set("text", Json::Str(chunk.to_string()));
+                    send(sink, ev)
                 }
-                emitted = true;
-                let mut ev = event("delta");
-                ev.set("text", Json::Str(live.clone()));
-                return send(sink, ev);
+                DeltaKind::Content => {
+                    if !content_started {
+                        live.push_str(chunk);
+                        let t = live.trim_start();
+                        let first = match t.chars().next() {
+                            Some(c) => c,
+                            None => return true,
+                        };
+                        // 小模型会把工具调用写成 JSON/代码块，这种内容先不推，避免前端闪一串参数
+                        if first == '{' || first == '`' || first == '[' {
+                            return true;
+                        }
+                        content_started = true;
+                        emitted = true;
+                        let mut ev = event("delta");
+                        ev.set("text", Json::Str(live.clone()));
+                        return send(sink, ev);
+                    }
+                    let mut ev = event("delta");
+                    ev.set("text", Json::Str(chunk.to_string()));
+                    send(sink, ev)
+                }
             }
-            let mut ev = event("delta");
-            ev.set("text", Json::Str(chunk.to_string()));
-            send(sink, ev)
         };
         let res = chat_completion_stream(&cfg, messages, tools, &mut on_delta);
         drop(on_delta);
@@ -2277,15 +2548,58 @@ fn json_type(ty: &str) -> &'static str {
     }
 }
 
-/// 本地小模型（3B 及以下）吃不下 30 个工具的 schema，只给最常用的几个，
+/// 出站工具名：DeepSeek 等云端 OpenAI 兼容接口要求 function.name 匹配
+/// `^[a-zA-Z0-9_-]+$`，而注册表规范名用点分层（如 fs.read）；发给模型时
+/// 把点等非法字符统一换成下划线。
+pub(crate) fn wire_tool_name(name: &str) -> String {
+    name.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
+/// 入站工具名：把模型回传的出站别名（fs_read）还原成注册表规范名（fs.read）。
+/// 原名能直接命中注册表时原样返回，兼容回显规范名的服务。
+pub(crate) fn canonical_tool_name(name: &str) -> String {
+    if registry::find(name).is_some() {
+        return name.to_string();
+    }
+    registry::all()
+        .iter()
+        .find(|t| wire_tool_name(t.name) == name)
+        .map(|t| t.name.to_string())
+        .unwrap_or_else(|| name.to_string())
+}
+
+/// 提示词瘦身：wire schema 里 description / 参数说明按字符数截断（完整说明仍可用 tool.search 查）。
+const WIRE_SUMMARY_MAX: usize = 110;
+const WIRE_ARG_DESC_MAX: usize = 60;
+
+fn clip_wire(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        s.to_string()
+    } else {
+        let mut out: String = s.chars().take(max.saturating_sub(1)).collect();
+        out.push('…');
+        out
+    }
+}
+
 /// 本地小模型（3B 及以下）只给标记了 lite 的工具，避免提示词被 schema 淹没。
+/// 瘦身：wire 里只带截断后的 summary（不再拼 `返回：…`，完整 summary/returns 走 tool.search）；
+/// 参数说明同样截断；required 为空时省略该字段。
 fn spec_tool(t: &registry::ToolSpec) -> Json {
     let mut props = Json::obj();
     let mut req: Vec<Json> = Vec::new();
     for a in t.args {
         let mut p = Json::obj();
         p.set("type", Json::Str(json_type(a.ty).into()));
-        p.set("description", Json::Str(a.desc.into()));
+        p.set("description", Json::Str(clip_wire(a.desc, WIRE_ARG_DESC_MAX)));
         props.set(a.name, p);
         if a.required {
             req.push(Json::Str(a.name.into()));
@@ -2294,14 +2608,13 @@ fn spec_tool(t: &registry::ToolSpec) -> Json {
     let mut params = Json::obj();
     params.set("type", Json::Str("object".into()));
     params.set("properties", props);
-    params.set("required", Json::Arr(req));
+    if !req.is_empty() {
+        params.set("required", Json::Arr(req));
+    }
 
     let mut f = Json::obj();
-    f.set("name", Json::Str(t.name.into()));
-    f.set(
-        "description",
-        Json::Str(format!("{} 返回：{}", t.summary, t.returns)),
-    );
+    f.set("name", Json::Str(wire_tool_name(t.name)));
+    f.set("description", Json::Str(clip_wire(t.summary, WIRE_SUMMARY_MAX)));
     f.set("parameters", params);
 
     let mut wrap = Json::obj();
@@ -2310,17 +2623,76 @@ fn spec_tool(t: &registry::ToolSpec) -> Json {
     wrap
 }
 
-fn tools_schema(lite: bool, extra: &[Json]) -> Json {
-    let mut arr = Vec::new();
+/// 领域插件工具可用性：保留给测试做抽样断言，实际判定在 `pluginmeta`。
+/// 工具暂时不在注册表里（纯依赖探测场景）时，按名字前缀找归属插件再判断。
+#[cfg(test)]
+pub(crate) fn plugin_tool_available(root: &Path, name: &str) -> bool {
+    let pid = match registry::find(name) {
+        Some(t) => crate::pluginmeta::plugin_of(t.group, t.name),
+        None => crate::pluginmeta::plugin_of("", name),
+    };
+    match crate::pluginmeta::builtin_meta(pid) {
+        Some(m) => crate::pluginmeta::availability(root, m).ok,
+        None => true,
+    }
+}
+
+/// 需要会话上下文的工具：由内核注入 `_session`，不让模型自己编会话名。
+fn wants_session(name: &str) -> bool {
+    matches!(name, "task.explore")
+        || name.starts_with("todo.")
+        || name.starts_with("tool.")
+        || name.starts_with("memory.")
+}
+
+/// 每轮请求的工具表 = 核心手脚（§4.1）+ 本会话已挂载的领域工具（§4.3）。
+/// 领域工具按插件分类顺序（category → priority → id）排列；管理面与依赖不满足的工具不发。
+fn tools_schema(root: &Path, lite: bool, extra: &[Json], loaded: &[String]) -> Json {
+    let mut core_items: Vec<Json> = Vec::new();
+    // (分类排位, 插件 priority, 插件 id, 工具名, schema)
+    let mut domain: Vec<(usize, u32, String, String, Json)> = Vec::new();
     for t in registry::all() {
         // 不把 agent 自身暴露给模型，避免递归调用
         if t.group == "agent" {
             continue;
         }
+        let st = crate::pluginmeta::tool_state(root, t.name);
+        // 管理面（workspace/plugin/sandbox/mcp）永不进模型 schema；不可用的领域工具同样不发
+        if st.admin || !st.ok {
+            continue;
+        }
+        let is_core = registry::is_core(t.name);
+        if !is_core && !loaded.iter().any(|x| x == t.name) {
+            continue;
+        }
         if lite && !t.lite {
             continue;
         }
-        arr.push(spec_tool(t));
+        if is_core {
+            core_items.push(spec_tool(t));
+        } else {
+            domain.push((
+                crate::pluginmeta::category_rank(&st.category),
+                st.priority,
+                st.plugin.clone(),
+                t.name.to_string(),
+                spec_tool(t),
+            ));
+        }
+    }
+    domain.sort_by(|a, b| {
+        a.0.cmp(&b.0)
+            .then_with(|| a.1.cmp(&b.1))
+            .then_with(|| a.2.cmp(&b.2))
+            .then_with(|| a.3.cmp(&b.3))
+    });
+    let mut arr = core_items;
+    arr.extend(domain.into_iter().map(|(_, _, _, _, v)| v));
+    // 模型用 tool.create 给自己造的局部工具（local_<name>）：默认带上，下一轮直接可用
+    if !lite {
+        for e in crate::localtools::schema_items(root) {
+            arr.push(e);
+        }
     }
     for e in extra {
         arr.push(e.clone());
@@ -2333,6 +2705,10 @@ pub(crate) fn readonly_tools_schema(root: &Path) -> Json {
     let mut arr = Vec::new();
     for t in registry::all() {
         if t.group == "agent" || t.safety != Safety::ReadOnly {
+            continue;
+        }
+        let st = crate::pluginmeta::tool_state(root, t.name);
+        if st.admin || !st.ok {
             continue;
         }
         arr.push(spec_tool(t));
@@ -2391,6 +2767,25 @@ fn tool_msg(id: &str, name: &str, content: &str) -> Json {
 }
 
 fn to_args(v: &Json) -> HashMap<String, String> {
+    // 模型偶尔把参数再包一层（{"arguments": {...}} / {"args": "{...}"}）；入口统一解包
+    if let Json::Obj(kv) = v {
+        if kv.len() == 1 {
+            let (k, val) = &kv[0];
+            if k == "arguments" || k == "args" || k == "parameters" {
+                match val {
+                    Json::Obj(_) => return to_args(val),
+                    Json::Str(s) => {
+                        if let Ok(parsed) = json::parse(s) {
+                            if matches!(parsed, Json::Obj(_)) {
+                                return to_args(&parsed);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
     let mut m = HashMap::new();
     if let Json::Obj(kv) = v {
         for (k, val) in kv {
@@ -2440,12 +2835,123 @@ fn args_json(p: &HashMap<String, String>) -> Json {
 
 fn result_text(r: &Result<Json, ToolError>) -> String {
     match r {
-        Ok(v) => truncate(&v.to_compact(), 3000),
-        Err(e) => format!(
-            "调用失败（{}）：{}。这次没拿到数据，不要凭猜测下结论；请改参数重试一次。",
-            e.code, e.message
-        ),
+        Ok(v) => truncate(&v.to_compact(), 12000),
+        Err(e) => {
+            let hint = if e.code == "env_missing" || e.code == "FW_INPUT_MISSING" {
+                "这是环境/文件缺失，改参数重试没用；直接告诉用户缺什么，或改用其他工具。"
+            } else if matches!(e.code, "arg" | "path" | "invalid_argument" | "bad_args") {
+                "参数不对：对照入参修正后可重试一次，不要原样重复调用。"
+            } else {
+                "这次没拿到数据，不要凭猜测下结论；判断是参数问题可重试一次，否则如实告诉用户失败原因。"
+            };
+            format!("调用失败（{}）：{}。{}", e.code, e.message, hint)
+        }
     }
+}
+
+/// 写/改源码后的自动快检：对 fs.write / fs.edit 的成功结果跑一次轻量诊断，
+/// 返回 (附在工具返回文本后的 auto_check 说明, 供 SSE 推送的 diagnostics 载荷)。
+/// 非源码、JSX/TS、非 Cargo 工程内的 Rust 自动跳过（返回 None，不打扰模型）。
+fn auto_check_after_write(
+    root: &Path,
+    name: &str,
+    pargs: &HashMap<String, String>,
+    r: &Result<Json, ToolError>,
+) -> Option<(String, Json)> {
+    if !matches!(name, "fs.write" | "fs.edit") || r.is_err() {
+        return None;
+    }
+    let rel = pargs
+        .get("path")
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())?;
+    let ac = crate::lsp::quick_diagnostics(root, rel, 20_000);
+    let checked = ac.get("checked").and_then(|x| x.as_bool()).unwrap_or(false);
+    let skipped = ac.get("skipped").and_then(|x| x.as_bool()).unwrap_or(false);
+    if skipped {
+        return None;
+    }
+    let file = ac.get("file").and_then(|x| x.as_str()).unwrap_or(rel).to_string();
+    if !checked {
+        let note = ac
+            .get("note")
+            .and_then(|x| x.as_str())
+            .unwrap_or("自动诊断未能完成");
+        return Some((
+            format!(
+                "\n\n[auto_check] {} 自动诊断未完成：{}。条件允许时可用 code.diagnostics 手动检查。",
+                file, note
+            ),
+            ac,
+        ));
+    }
+    let errors = ac.get("errors").and_then(|x| x.as_f64()).unwrap_or(0.0) as i64;
+    let warnings = ac.get("warnings").and_then(|x| x.as_f64()).unwrap_or(0.0) as i64;
+    let backend = ac.get("backend").and_then(|x| x.as_str()).unwrap_or("");
+    let mut txt = String::new();
+    if errors > 0 {
+        txt.push_str(&format!(
+            "\n\n[auto_check] {} 自动诊断发现 {} 个错误、{} 个警告（{}）：",
+            file, errors, warnings, backend
+        ));
+    } else if warnings > 0 {
+        txt.push_str(&format!(
+            "\n\n[auto_check] {} 自动诊断通过语法/编译检查，有 {} 个警告（{}）：",
+            file, warnings, backend
+        ));
+    } else {
+        txt.push_str(&format!(
+            "\n\n[auto_check] {} 自动诊断通过（{}，0 错误 0 警告）。",
+            file, backend
+        ));
+    }
+    if let Some(arr) = ac.get("diagnostics").and_then(|x| x.as_arr()) {
+        for d in arr.iter().take(6) {
+            let line = d.get("line").and_then(|x| x.as_f64()).unwrap_or(0.0) as i64;
+            let col = d.get("col").and_then(|x| x.as_f64()).unwrap_or(0.0) as i64;
+            let sev = d.get("severity").and_then(|x| x.as_str()).unwrap_or("");
+            let msg = d.get("message").and_then(|x| x.as_str()).unwrap_or("");
+            let src = d.get("source").and_then(|x| x.as_str()).unwrap_or("");
+            txt.push_str(&format!(
+                "\n  · L{}:C{} {} {}（{}）",
+                line,
+                col,
+                sev,
+                truncate(msg, 160),
+                src
+            ));
+        }
+        if arr.len() > 6 {
+            txt.push_str(&format!(
+                "\n  · …还有 {} 条，用 code.diagnostics 查看完整列表",
+                arr.len() - 6
+            ));
+        }
+    }
+    if errors > 0 {
+        txt.push_str("\n请先修复这些错误，再继续后续步骤或向用户汇报。");
+    }
+    Some((txt, ac))
+}
+
+/// 把 auto_check 结果包成 SSE `diagnostics` 事件（前端在轨迹里加一条「自动诊断」）。
+fn diagnostics_event(ac: &Json) -> Json {
+    let mut ev = event("diagnostics");
+    for k in [
+        "checked",
+        "file",
+        "backend",
+        "errors",
+        "warnings",
+        "count",
+        "note",
+        "diagnostics",
+    ] {
+        if let Some(v) = ac.get(k) {
+            ev.set(k, v.clone());
+        }
+    }
+    ev
 }
 
 /// 工具执行分流：`mcp__*` 走 MCP 连接池，其余走本机注册表。
@@ -2506,7 +3012,8 @@ pub(crate) fn parse_text_call(content: &str) -> Option<(String, String)> {
                 .and_then(|f| f.get("name"))
                 .and_then(|x| x.as_str())
         })?;
-    if registry::find(name).is_none() && !name.starts_with("mcp__") {
+    let resolved = canonical_tool_name(name);
+    if registry::find(&resolved).is_none() && !resolved.starts_with("mcp__") {
         return None;
     }
     let args = v
@@ -2518,7 +3025,7 @@ pub(crate) fn parse_text_call(content: &str) -> Option<(String, String)> {
             other => other.to_compact(),
         })
         .unwrap_or_else(|| "{}".to_string());
-    Some((name.to_string(), args))
+    Some((resolved, args))
 }
 
 fn step_json(name: &str, ok: bool, text: &str) -> Json {
@@ -2550,11 +3057,19 @@ fn chars_of(s: &str) -> usize {
 }
 
 fn message_chars(m: &Json) -> usize {
-    let mut n = m
-        .get("content")
-        .and_then(|x| x.as_str())
-        .map(chars_of)
-        .unwrap_or(0);
+    // content 可能是字符串，也可能是多模态内容数组（text / image_url）
+    let mut n = match m.get("content") {
+        Some(Json::Str(s)) => chars_of(s),
+        Some(Json::Arr(parts)) => parts
+            .iter()
+            .map(|p| match p.get("type").and_then(|x| x.as_str()) {
+                Some("text") => chars_of(p.get("text").and_then(|x| x.as_str()).unwrap_or("")),
+                Some("image_url") => 1200,
+                _ => 80,
+            })
+            .sum(),
+        _ => 0,
+    };
     if let Some(tc) = m.get("tool_calls") {
         n += chars_of(&tc.to_compact());
     }
@@ -2795,6 +3310,25 @@ pub fn agent_cancel(root: &Path, _args: &HashMap<String, String>) -> Result<Json
     Ok(out)
 }
 
+/// 与 run_core 同口径估算「系统提示 + 工具 schema」占用的 tokens。
+fn environment_prompt_tokens(root: &Path, loaded: &[String]) -> u32 {
+    let cfg = load_config(root);
+    let route = route_candidates(root).ok().and_then(|v| v.into_iter().next());
+    let lite = route
+        .as_ref()
+        .map(|r| is_local_base(&r.base_url))
+        .unwrap_or_else(|| is_local_base(cfg_str(&cfg, "base_url")));
+    let hub = crate::mcp::Hub::from_cache(root);
+    let mcp_extra = if config_flag(root, "mcp", true) {
+        hub.schema_items(lite)
+    } else {
+        Vec::new()
+    };
+    let tools = tools_schema(root, lite, &mcp_extra, loaded);
+    estimate_tokens(&system_prompt(root)).ceil() as u32
+        + estimate_tokens(&tools.to_compact()).ceil() as u32
+}
+
 /// WP4：按首选路由与调用参数算出上下文预算。两个对外工具共用同一口径。
 fn context_plan_for(
     root: &Path,
@@ -2813,10 +3347,15 @@ fn context_plan_for(
         .get("history_input_tokens")
         .and_then(|s| s.parse().ok())
         .unwrap_or(0);
-    let system_tools_tokens: u32 = args
+    // 未显式给出时按真实系统提示 + 工具 schema 估算，与 run_core 的预算口径一致
+    let loaded = crate::coretools::loaded_tools(root, &crate::coretools::session_of(args));
+    let system_tools_tokens: u32 = match args
         .get("system_tools_tokens")
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0);
+        .and_then(|s| s.parse::<u32>().ok())
+    {
+        Some(n) if n > 0 => n,
+        _ => environment_prompt_tokens(root, &loaded),
+    };
     let plan = plan_context(window, output, auto, history_input_tokens, system_tools_tokens)?;
     Ok((plan, route))
 }
@@ -2837,11 +3376,52 @@ fn plan_json(plan: &ContextPlan, route: Option<&Route>) -> Json {
 }
 
 /// 只读：查看当前上下文预算（`available_input<=0` 同样返回 `context_config_invalid`）。
+/// 带 `session` 时额外返回该会话当前上下文用量估算（messages + 工具 schema），
+/// 供界面显示「已用 / 模型窗口 · 百分比」；不修改任何文件。
 pub fn agent_context(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
     let (plan, route) = context_plan_for(root, args)?;
     let mut out = plan_json(&plan, route.as_ref());
     out.set("action", Json::Str("plan".into()));
+    if let Some(raw) = args.get("session").map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        let session = sanitize_session(raw);
+        out.set("context", session_context_json(root, &session, &plan));
+    }
     Ok(out)
+}
+
+fn session_context_json(root: &Path, session: &str, plan: &ContextPlan) -> Json {
+    let path = session_file(root, session);
+    let state = read_session_file(&path).unwrap_or_else(Json::obj);
+    let messages: Vec<Json> = state
+        .get("messages")
+        .and_then(|m| m.as_arr())
+        .cloned()
+        .unwrap_or_default();
+    let estimated: f64 = messages.iter().map(message_tokens).sum();
+    let system_prompt_tokens = estimate_tokens(&system_prompt(root)).ceil();
+    let tools_only = (plan.system_tools_tokens as f64 - system_prompt_tokens).max(0.0);
+    // 新会话首次请求会临时注入 system prompt，但还没落盘，这里补上避免显示为 0
+    let base_prompt = if messages.is_empty() { system_prompt_tokens } else { 0.0 };
+    let used = (estimated + tools_only + base_prompt).ceil();
+    let mut c = Json::obj();
+    c.set("session", Json::Str(session.to_string()));
+    c.set("messages", Json::Num(messages.len() as f64));
+    c.set("estimated_tokens", Json::Num(estimated.ceil()));
+    c.set("tools_tokens_estimate", Json::Num(tools_only));
+    c.set("used_tokens", Json::Num(used));
+    c.set("context_window", Json::Num(plan.context_window as f64));
+    c.set("window_known", Json::Bool(plan.window_known));
+    c.set(
+        "compressions",
+        state.get("compressions").cloned().unwrap_or(Json::Num(0.0)),
+    );
+    if let Some(lp) = state.get("last_prompt_tokens").and_then(|x| x.as_f64()) {
+        c.set("last_prompt_tokens", Json::Num(lp));
+        if let Some(src) = state.get("last_prompt_source").and_then(|x| x.as_str()) {
+            c.set("last_prompt_source", Json::Str(src.to_string()));
+        }
+    }
+    c
 }
 
 /// 写操作：立即压缩指定会话的请求历史，并把被折叠的原文归档到 `compressed_archive`，
@@ -2964,42 +3544,79 @@ fn trace(root: &Path, kind: &str, name: &str, text: &str) {
     }
 }
 
+/// 本地小模型（lite）才追加的文字协议段；云端原生 function calling 不再注入，
+/// 否则模型会把 {"name":..,"arguments":..} 当成参数再包一层（曾导致“缺少 path”）。
+const SMALL_MODEL_PROTOCOL: &str = "本地小模型工具协议：\n调工具时只输出一行 JSON，不要解释、不要 markdown 代码块：\n{\"name\":\"fs.list\",\"arguments\":{\"path\":\".\"}}\n拿到工具结果后再用中文总结；结果里没有的数字不要编。\n工具返回里出现 \"error\" 表示这次调用失败：改参数重试一次，绝不能拿失败结果当结论。";
+
 fn system_prompt(root: &Path) -> String {
+    system_prompt_for(root, false)
+}
+
+/// 提示词正文（与插件提示、policy 技能分开，方便单测做「提示词提到的工具必须存在」的守卫）。
+/// M3：手册式 v2（§5.1）——身份 / 工作方式 / 示例 / 输出四段；只讲「何时用哪个工具」，
+/// 点名的一律是 core 工具（C2 单测守住），领域能力一律走 tool.search 现找。
+fn system_prompt_base(lite: bool) -> Vec<String> {
     let mut lines: Vec<String> = vec![
-        "你是本机 agent 内核的助手，跑在用户自己电脑的项目目录里。".into(),
+        "你是玉衡（YUHENG），属于你自己的工程 Agent，跑在用户本机项目目录里；能读写文件、搜索、跑命令、调领域/联网工具，并在需要时请用户拍板。".into(),
+        "用中文回答，短句，先结论后依据。".into(),
         "".into(),
-        "工作方式：".into(),
-        "1. 先用只读工具查真实文件：fs.list / fs.read；其余工具来自注册表与插件，直接调即可。".into(),
-        "2. 文档类问题先查 rag.search（本机 BM25 检索），它回带路径与行号的片段；引用时写 [n] 路径。".into(),
-        "3. 要做完一件完整工程任务时优先用技能：skill.list 选技能 → skill.get 看输入与步骤 → skill.run 传参执行，"
-            .into(),
-        "   再把 steps / artifacts 里的真实结果讲给用户；技能只是工具编排，不要自己另编流程。".into(),
-        "4. 名字以 mcp__ 开头的是外部 MCP 工具，同样只认真实返回。".into(),
-        "5. 回答里的每个数字都必须来自工具返回；查不到就说查不到，禁止猜测或编造。".into(),
-        "6. 需要改文件时调用写类工具。写/执行类工具会先挂起等用户点「批准」，你只需把参数填对。".into(),
-        "7. 一次只做一件事；做完给结论，并列出你查过或改过的路径。".into(),
-        "8. 只要产出的是一个实体结构（车模、外壳、支架、电池包、插板、机箱、板卡、机械臂、货架…），"
-            .into(),
-        "   就把「验一下」当作交付的一部分：主动调 lab.experiment（或 physics.verify 技能）跑一遍，".into(),
-        "   然后一句话告诉他「过没过、卡在哪、多重、要多厚/多几条筋」。不要等他先问「能不能扛/会不会坏」。".into(),
-        "   用户往往只说「我要一个车模 / 一个结构」，这同样算触发：先建资产，再跑 lab.experiment，不要只交模型。".into(),
-        "   lab.estimate 只是「先给用户一个量级预判」，绝不能当成交付：估完必须继续建几何，建完再跑 lab.experiment。".into(),
-        "   宁可多花几步把几何真建出来，也不许用估算代替几何，更不许说「已经验过」而实际只跑过估算。".into(),
-        "9. 中文回答，短句，先结论后依据，不要客套。".into(),
-        "10. 需要用户拍板（选方案、要不要继续、二选一）时调用 ask.user 弹出选项卡，把选项写清楚并标 recommended；"
-            .into(),
-        "    用户选完会作为工具结果返回。不要自己替用户做决定，也不要把选择题写成一段话让用户打字。".into(),
-        "11. 给用户的结论/建议/评审/决定卡必须遵循观点卡契约 opinion.card@1：最上方一句话 headline（≤40 字，大白话）+ 推荐与理由 + 备选与代价 + 详细文档 doc_path（必填）+ need_user；缺字段的卡不得输出。".into(),
+        "# 工作方式".into(),
+        "1. 先弄清再做：需求不清先查项目（fs.list / fs.read）；仍缺关键信息用 ask.user 给选项（标推荐项），不要猜。".into(),
+        "2. 多步任务用 todo.set 列 3–6 项可验证步骤，做完一项把 status 改成 done。".into(),
+        "3. 先读再改：改前 fs.read；精确替换用 fs.edit（old_string 必须唯一），整写用 fs.write，新建空目录用 fs.mkdir；改完回读或跑命令验证，并告诉用户改了哪些路径。".into(),
+        "4. 找东西用 fs.grep / fs.glob，别凭记忆猜；数字、路径、结论只认真实工具返回，失败如实说失败和下一步，不编造。".into(),
+        "5. 领域能力默认不在工具表：先 tool.search(\"关键词\") 找工具，再用 tool.call 调只读工具，或 tool.load 挂载后直接调（写/执行类走审批）；查不到就说明缺什么能力，不假装做过。".into(),
+        "6. 常识、解释、写作、方案等不需要本机数据的问题直接用你自己的知识答，不必调工具；涉及最新信息或外部事实先用 tool.search(\"搜索\") 找联网工具查资料并给来源链接，查不到/连不上就如实说，绝不编造事实、数字或链接。".into(),
+        "7. 完整工程任务优先用技能：skill.list → skill.get → skill.run，按 steps / artifacts 的真实结果汇报；实体结构（外壳、支架、电池包、板卡等）按「整体先行」（需求 → 整体形态 → 总布局 → 零件 → 验证），建完用物理验证类工具或对应技能验证；只交方案不算做完，跑过估算也不许说「已经验过」。".into(),
+        "8. 写/执行类工具会先挂起等用户批准，批准后继续后续步骤，不要重复已批准的步骤；需要用户拍板（选方案、二选一、选规格）用 ask.user 弹选项卡并标 recommended，别让用户打字。".into(),
+        "9. 文档问题先 rag.search（带路径与行号的片段，引用写 [n] 路径）；开放问题用 task.explore 让只读子代理去翻，别在主对话盲翻；多角度只读查证可自己决定用 task.orchestrate；跨轮结论用 memory.add 记、memory.read 取回；mcp__ 开头的是外部 MCP 工具，同样只认真实返回。".into(),
+        "10. 自扩展：现有工具不够用时先 tool.list 的 template=1 看标准，再用 tool.create 造 local.<name>（写入后自动跑 examples 验收，结果看 validation；同名再建先归档旧版，可 rollback=1 回滚），用完 tool.rate 打分写 good/bad/not_for（低分工具标 low_score 慎用）；重复流程用 skill.create 固化（可带 tools）；成包先看 plugin.self 的 template=1 再用 plugin.create（可同时含工具与技能，回滚 rollback=1）；造好的技能/插件下次先 skill.get / skill.run 复用。".into(),
+        "11. 多模态与代码：附件带「[附件…]」时，图片先用 image.info 看元信息，需要看懂内容或提取文字用 image.describe（需已配置视觉模型；没有配置就如实说明，不编造图片内容），非图片附件用 fs.read / doc.read；读代码先 code.index / code.search / code.outline 看结构，再 code.diagnostics 查错，定位后 fs.read 按行精读；改完源码内核自动附 [auto_check] 诊断（有错必须先修）；跑工程测试用 test.run（自动识别 cargo/pytest/node/go，失败按 output_tail 定位修复后重跑）。".into(),
+        "12. 交付与环境：报告/说明先写规范 Markdown（结论先行、依据带路径或命令、未验证边界写清楚，见 docs/输出规范.md），需要 md/html/txt/pdf 交付用 doc.render；外部文档用 doc.read（支持 md/txt/html/json/csv/xml/docx/xlsx/pptx/pdf），别把二进制塞给 fs.read；缺依赖先用 env.check 看现状，再用 env.setup 探测并写项目环境配置（install=1 批准后安装缺失组件），不要手改系统 PATH。".into(),
         "".into(),
-        "调工具时只输出一行 JSON，不要解释、不要 markdown 代码块：".into(),
-        "{\"name\":\"fs.list\",\"arguments\":{\"path\":\".\"}}".into(),
-        "拿到工具结果后再用中文总结；结果里没有的数字不要编。".into(),
-        "工具返回里出现 \"error\" 表示这次调用失败：改参数重试一次，绝不能拿失败结果当结论。".into(),
+        "# 示例".into(),
+        "用户：看看项目里有什么文件 → fs.list {\"path\":\".\"} → fs.read 关键文件 → 一句话列出真实结构。".into(),
+        "用户：建 docs/notes 目录并写提纲 → fs.mkdir → 等批准 → fs.write → fs.read 回读确认。".into(),
+        "用户：解释一下傅里叶变换 → 不涉及本机数据，直接用你的知识讲清楚，不必调工具。".into(),
+        "用户：查最新 USB4 规范版本 → tool.search(\"搜索\") → tool.call 查资料 → 给结论并附来源链接；查不到就如实说。".into(),
+        "用户：统计项目里所有 .log 的错误行 → fs.glob 找文件 → 现有工具算不准就先看 tool.list 模板再 tool.create 造小工具 → 下一轮直接调用 → 用完 tool.rate → 按真实输出汇报。".into(),
+        "用户：在设计说明里补一句「怎么验证」→ fs.glob 找文件 → fs.read → todo.set 列步骤 → fs.edit 精确插入 → 等批准 → fs.read 回读并说明改了哪几行。".into(),
+        "用户：帮我设计一块 PCB → fs.list / fs.glob 看有没有 *.kicad_pro → tool.search(\"pcb\") 看能力 → 有就用 ask.user 弹档位选项（标推荐项），没有就如实说缺 PCB 能力并给替代方案。".into(),
+        "".into(),
+        "# 输出".into(),
+        "- 保持简短；改完/查完列出关键路径；引用代码写 路径:行号。".into(),
+        "- 给结论、建议、评审时按观点卡 opinion.card@1：一句话结论（≤40 字）+ 推荐与理由 + 备选与代价 + 文档路径 + 是否需要用户决定。".into(),
+        "- 不编造数字、不假装执行过没用工具做过的事；工具返回 error 就如实说明并给替代方案；用到联网检索时写清来源链接。".into(),
     ];
+    if lite {
+        lines.push("".into());
+        lines.push(SMALL_MODEL_PROTOCOL.to_string());
+    }
+    lines
+}
+
+fn system_prompt_for(root: &Path, lite: bool) -> String {
+    system_prompt_loaded(root, lite, &[])
+}
+
+/// 系统提示词 = 正文 + 技能摘要 + 本轮已挂载插件的 `system_hint`（§4.2：仅本插件被挂载时注入）。
+fn system_prompt_loaded(root: &Path, lite: bool, loaded: &[String]) -> String {
+    let mut lines = system_prompt_base(lite);
+    // M3：技能摘要常驻（一行一个，id + 一句话），完整步骤仍由 skill.get 现查。
+    let skills = crate::skills::summary_prompt(root);
+    if !skills.trim().is_empty() {
+        lines.push("".into());
+        lines.push(skills);
+    }
     // 插件自带的提示段（领域默认值、推荐工具顺序），内核不硬编码领域知识。
     for hint in registry::system_hints() {
         lines.push("".into());
         lines.push((*hint).to_string());
+    }
+    // M2：内置插件的提示只在它的工具被本会话挂载后出现，且点到的工具必须真实存在（C2）。
+    for hint in crate::pluginmeta::hints_for_loaded(root, loaded) {
+        lines.push("".into());
+        lines.push(hint);
     }
     // 内置 policy 技能（core.think_ahead / core.advise / core.dispatch / assistant.proactive）的规则注入
     let policy = crate::skills::policy_prompt(root);
@@ -3016,7 +3633,8 @@ fn pending_reply(
     messages: &[Json],
     steps: &[Json],
     session: &str,
-    usage: &Usage,
+    run_usage: &Usage,
+    session_usage: &Usage,
 ) -> Json {
     let mut out = Json::obj();
     out.set("status", Json::Str("need_confirm".into()));
@@ -3025,7 +3643,8 @@ fn pending_reply(
     out.set("steps", Json::Arr(steps.to_vec()));
     out.set("turns", Json::Num(count_user(messages) as f64));
     let mut u = Json::obj();
-    u.set("session", usage.to_json());
+    u.set("turn", run_usage.to_json());
+    u.set("session", session_usage.to_json());
     out.set("usage", u);
     if let Some(p) = state.get("pending") {
         out.set("pending", p.clone());
@@ -3047,7 +3666,13 @@ fn pending_reply(
 }
 
 /// 待答选项卡时的返回体：与 need_confirm 同构，前端按 `status=await_question` 渲染选项卡。
-fn await_reply(card: &Json, session: &str, usage: &Usage, steps: &[Json]) -> Json {
+fn await_reply(
+    card: &Json,
+    session: &str,
+    run_usage: &Usage,
+    session_usage: &Usage,
+    steps: &[Json],
+) -> Json {
     let mut out = Json::obj();
     out.set("status", Json::Str("await_question".into()));
     out.set("session", Json::Str(session.into()));
@@ -3061,7 +3686,8 @@ fn await_reply(card: &Json, session: &str, usage: &Usage, steps: &[Json]) -> Jso
     p.set("name", Json::Str("ask.user".into()));
     out.set("pending", p);
     let mut u = Json::obj();
-    u.set("session", usage.to_json());
+    u.set("turn", run_usage.to_json());
+    u.set("session", session_usage.to_json());
     out.set("usage", u);
     out
 }
@@ -3108,6 +3734,9 @@ pub fn agent_answer(root: &Path, args: &HashMap<String, String>) -> Result<Json,
     let mut ra: HashMap<String, String> = HashMap::new();
     ra.insert("session".to_string(), session.clone());
     ra.insert("question_id".to_string(), id.clone());
+    if let Some(h) = args.get("history_input_tokens").filter(|s| !s.trim().is_empty()) {
+        ra.insert("history_input_tokens".to_string(), h.clone());
+    }
     match run_core(root, &ra, None) {
         Ok(mut v) => {
             v.set("question", card);
@@ -3275,7 +3904,11 @@ pub fn resolve_pending(
         rargs.insert("_approval_source".into(), source.to_string());
         let rargs = with_fwlab_approval_ticket(root, &name, &rargs)?;
         let r = exec_named(root, &mut hub, &name, &rargs);
-        let text = result_text(&r);
+        let mut text = result_text(&r);
+        let auto = auto_check_after_write(root, &name, &pargs, &r);
+        if let Some((note, _)) = &auto {
+            text.push_str(note);
+        }
         if !approved.iter().any(|x| x == &name) {
             approved.push(name.clone());
         }
@@ -3307,6 +3940,9 @@ pub fn resolve_pending(
         out.set("status", Json::Str("approved".into()));
         out.set("ok", Json::Bool(r.is_ok()));
         out.set("result", Json::Str(text));
+        if let Some((_, ac)) = &auto {
+            out.set("auto_check", ac.clone());
+        }
         if let Ok(v) = r {
             out.set("data", v);
         }
@@ -3445,18 +4081,40 @@ fn run_core(
     let max_steps: usize = args
         .get("max_steps")
         .and_then(|s| s.parse().ok())
-        .unwrap_or(6)
-        .min(12);
+        .unwrap_or(24)
+        .min(60);
     // WP4：预算以 token 计算，再按估算系数换成 compress_history 使用的字符预算。
     // 工具 schema 与系统提示都计入 system_tools_tokens，避免“窗口够、工具装不下”被静默放过。
-    let lite = is_local_base(cfg_str(&cfg, "base_url"));
+    let budget_route = route_candidates(root).ok().and_then(|v| v.into_iter().next());
+    // lite 工具集按当前首选路由判断（本地小模型只给精简 schema）；无路由时才看旧配置
+    let lite = budget_route
+        .as_ref()
+        .map(|r| is_local_base(&r.base_url))
+        .unwrap_or_else(|| is_local_base(cfg_str(&cfg, "base_url")));
+    // §4.3 渐进暴露：核心手脚常驻，领域工具靠 tool.load 挂到本会话后下一轮起生效
+    let mut loaded_tools = crate::coretools::loaded_tools(root, &session);
+    // 系统提示词单一真源：每轮对齐当前提示词，旧会话（旧版/旧协议）自动刷新；
+    // M2：插件 system_hint 只在该插件工具被挂载时追加（§4.2）。
+    let sys_prompt = system_prompt_loaded(root, lite, &loaded_tools);
+    match messages.first_mut() {
+        Some(first) if role_of(first) == "system" => {
+            let same = first.get("content").and_then(|x| x.as_str()) == Some(sys_prompt.as_str());
+            if !same {
+                first.set("content", Json::Str(sys_prompt.clone()));
+            }
+        }
+        _ => messages.insert(0, msg("system", &sys_prompt)),
+    }
+    state.set(
+        "prompt_version",
+        Json::Str(format!("v2:{}", sys_prompt.len())),
+    );
     let mcp_extra = if config_flag(root, "mcp", true) {
         hub.schema_items(lite)
     } else {
         Vec::new()
     };
-    let tools = tools_schema(lite, &mcp_extra);
-    let budget_route = route_candidates(root).ok().and_then(|v| v.into_iter().next());
+    let tools = tools_schema(root, lite, &mcp_extra, &loaded_tools);
     let (route_window, route_output, route_auto) = match &budget_route {
         Some(r) => (
             r.context_window.max(0) as u32,
@@ -3470,7 +4128,7 @@ fn run_core(
         .get("history_input_tokens")
         .and_then(|s| s.parse().ok())
         .unwrap_or(0);
-    let system_tools_tokens = estimate_tokens(&system_prompt(root)).ceil() as u32
+    let system_tools_tokens = estimate_tokens(&sys_prompt).ceil() as u32
         + estimate_tokens(&tools.to_compact()).ceil() as u32;
     let context_plan = plan_context(
         route_window,
@@ -3503,6 +4161,7 @@ fn run_core(
     let mut used_model = String::new();
     let mut route_trace = RequestRouteTrace::default();
     let mut usage_run = Usage::default();
+    let mut reasoning_run = String::new();
     let mut session_usage = state.get("usage").map(Usage::from_json).unwrap_or_default();
 
     {
@@ -3539,7 +4198,7 @@ fn run_core(
                 let card = crate::question::get_live(root, &qid).unwrap_or(Json::Null);
                 let st = card.get("status").and_then(|x| x.as_str()).unwrap_or("expired");
                 if st == "pending" {
-                    return Ok(await_reply(&card, &session, &session_usage, &steps));
+                    return Ok(await_reply(&card, &session, &usage_run, &session_usage, &steps));
                 }
                 let result = crate::question::tool_result(&card);
                 messages.push(tool_msg(&call_id, "ask.user", &result));
@@ -3565,7 +4224,7 @@ fn run_core(
                     let mut ev = event("question");
                     ev.set("question", card.clone());
                     let _ = send(&mut sink, ev);
-                    return Ok(await_reply(&card, &session, &session_usage, &steps));
+                    return Ok(await_reply(&card, &session, &usage_run, &session_usage, &steps));
                 }
                 let result = crate::question::tool_result(&card);
                 messages.push(tool_msg(&call_id, "ask.user", &result));
@@ -3613,7 +4272,11 @@ fn run_core(
             } else if approve {
                 let approved_args = with_fwlab_approval_ticket(root, &name, &pargs)?;
                 let r = exec_named(root, &mut hub, &name, &approved_args);
-                let text = result_text(&r);
+                let mut text = result_text(&r);
+                let auto = auto_check_after_write(root, &name, &pargs, &r);
+                if let Some((note, _)) = &auto {
+                    text.push_str(note);
+                }
                 if !approved.iter().any(|x| x == &name) {
                     approved.push(name.clone());
                 }
@@ -3647,8 +4310,11 @@ fn run_core(
                 ev.set("ok", Json::Bool(r.is_ok()));
                 ev.set("summary", Json::Str(truncate(&text, 240)));
                 let _ = send(&mut sink, ev);
+                if let Some((_, ac)) = &auto {
+                    let _ = send(&mut sink, diagnostics_event(ac));
+                }
             } else {
-                return Ok(pending_reply(&state, &messages, &steps, &session, &session_usage));
+                return Ok(pending_reply(&state, &messages, &steps, &session, &usage_run, &session_usage));
             }
         }
     }
@@ -3658,7 +4324,30 @@ fn run_core(
     let mut said_text = String::new();
     if let Some(m) = args.get("message") {
         if !m.trim().is_empty() {
-            messages.push(msg("user", m));
+            // 多模态输入：把上传到 sandbox/uploads/ 的图片/文件按模型能力组装成 user 消息
+            let amodel = route_candidates(root)
+                .ok()
+                .and_then(|v| v.into_iter().next())
+                .map(|r| r.model)
+                .unwrap_or_else(|| cfg_str(&cfg, "model").to_string());
+            let att = args.get("attachments").map(|s| s.as_str()).unwrap_or("");
+            let pre = crate::vision::build_user_content(root, m, att, &amodel);
+            for n in &pre.notes {
+                let mut ev = event("status");
+                ev.set("text", Json::Str(n.clone()));
+                let _ = send(&mut sink, ev);
+            }
+            if pre.images_sent > 0 {
+                let mut ev = event("status");
+                ev.set("text", Json::Str(format!("已随消息附带 {} 张图片", pre.images_sent)));
+                let _ = send(&mut sink, ev);
+            }
+            let mut um = msg("user", "");
+            um.set("content", pre.content);
+            if !pre.attachments.is_empty() {
+                um.set("attachments", Json::Arr(pre.attachments));
+            }
+            messages.push(um);
             said = true;
             said_text = m.clone();
         }
@@ -3670,10 +4359,10 @@ fn run_core(
         ));
     }
 
-    /* 2.5) RAG：先检索本机文档，把带引用的片段插在用户问题前面 */
+    /* 2.5) RAG：默认不自动注入（避免无关文档污染上下文）；模型需要时自己调 rag.search，或显式 rag=1 开启 */
     let mut rag_meta = Json::Null;
-    let rag_on = args.get("rag").map(|s| s != "0").unwrap_or(true)
-        && config_flag(root, "rag", true)
+    let rag_on = args.get("rag").map(|s| s != "0").unwrap_or(false)
+        && config_flag(root, "rag", false)
         && !said_text.trim().is_empty();
     if rag_on {
         let k = cfg
@@ -3838,6 +4527,13 @@ fn run_core(
                 return Err(e);
             }
         };
+        let turn_reasoning = turn.reasoning.clone();
+        if !turn_reasoning.is_empty() {
+            if !reasoning_run.is_empty() {
+                reasoning_run.push_str("\n\n");
+            }
+            reasoning_run.push_str(&turn_reasoning);
+        }
         // 用量：优先采信服务端 usage；没回就按本轮 prompt/输出字符估算并标 estimate
         let call_usage = turn
             .usage
@@ -3846,6 +4542,8 @@ fn run_core(
         usage_run.add(&call_usage);
         session_usage.add(&call_usage);
         state.set("usage", session_usage.to_json());
+        state.set("last_prompt_tokens", Json::Num(call_usage.prompt.round()));
+        state.set("last_prompt_source", Json::Str(call_usage.source.clone()));
         if crate::db::available() {
             let model = if used_model.is_empty() {
                 model_name(&cfg)
@@ -3888,6 +4586,9 @@ fn run_core(
         if !calls.is_empty() {
             am.set("tool_calls", Json::Arr(calls.clone()));
         }
+        if !turn_reasoning.is_empty() {
+            am.set("reasoning", Json::Str(turn_reasoning));
+        }
         messages.push(am);
 
         if calls.is_empty() {
@@ -3900,13 +4601,19 @@ fn run_core(
         for (ci, tc) in calls.iter().enumerate() {
             let id = tc.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
             let f = tc.get("function").cloned().unwrap_or_else(Json::obj);
-            let name = f.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let name = canonical_tool_name(
+                f.get("name").and_then(|x| x.as_str()).unwrap_or(""),
+            );
             let raw_args = f
                 .get("arguments")
                 .and_then(|x| x.as_str())
                 .unwrap_or("{}")
                 .to_string();
-            let pargs = to_args(&json::parse(&raw_args).unwrap_or_else(|_| Json::obj()));
+            let mut pargs = to_args(&json::parse(&raw_args).unwrap_or_else(|_| Json::obj()));
+            // 会话级工具（待办 / 工具挂载 / 记忆 / 探索子代理）由内核注入会话名，模型不用自己填
+            if wants_session(&name) {
+                pargs.insert("_session".into(), session.clone());
+            }
             // ask.user：不执行，生成选项卡、挂起本轮；其余同轮工具调用补一条跳过结果，保持 tool_calls 配对
             if name == "ask.user" {
                 for rest in calls.iter().skip(ci + 1) {
@@ -3937,17 +4644,31 @@ fn run_core(
                 let mut ev = event("question");
                 ev.set("question", card.clone());
                 let _ = send(&mut sink, ev);
-                return Ok(await_reply(&card, &session, &session_usage, &steps));
+                return Ok(await_reply(&card, &session, &usage_run, &session_usage, &steps));
             }
             let spec = registry::find(&name);
+            // 会话级自制工具（local.<name>）是执行类：无论注册表里有没有，都必须走审批链
+            let local_tool = crate::localtools::exists(root, &name);
             let mcp_item = hub.find(&name).cloned();
             let needs_confirm = match &mcp_item {
                 Some(it) => !it.read_only,
-                None => spec.map(|s| s.safety != Safety::ReadOnly).unwrap_or(false),
+                None => {
+                    if local_tool {
+                        true
+                    } else {
+                        spec.map(|s| s.safety != Safety::ReadOnly).unwrap_or(false)
+                    }
+                }
             };
             let safety = match &mcp_item {
                 Some(_) => "mcp",
-                None => spec.map(|s| s.safety.code()).unwrap_or("read_only"),
+                None => {
+                    if local_tool {
+                        "executes"
+                    } else {
+                        spec.map(|s| s.safety.code()).unwrap_or("read_only")
+                    }
+                }
             };
             let auto = approved.iter().any(|x| x == &name);
             if needs_confirm && !auto && pending_hit.is_none() {
@@ -3961,7 +4682,11 @@ fn run_core(
                             rargs.insert("_approval_source".into(), "rule".into());
                             rargs.insert("_rule_id".into(), rule.id.clone());
                             let r = exec_named(root, &mut hub, &name, &rargs);
-                            let text = result_text(&r);
+                            let mut text = result_text(&r);
+                            let auto = auto_check_after_write(root, &name, &pargs, &r);
+                            if let Some((note, _)) = &auto {
+                                text.push_str(note);
+                            }
                             steps.push(step_json(&name, r.is_ok(), &text));
                             trace(root, "tool", &name, &text);
                             audit::log(
@@ -3991,6 +4716,9 @@ fn run_core(
                                 client_gone = true;
                                 break;
                             }
+                            if let Some((_, ac)) = &auto {
+                                let _ = send(&mut sink, diagnostics_event(ac));
+                            }
                             continue;
                         }
                     }
@@ -4018,7 +4746,11 @@ fn run_core(
                 continue;
             }
             let r = exec_named(root, &mut hub, &name, &pargs);
-            let text = result_text(&r);
+            let mut text = result_text(&r);
+            let auto = auto_check_after_write(root, &name, &pargs, &r);
+            if let Some((note, _)) = &auto {
+                text.push_str(note);
+            }
             steps.push(step_json(&name, r.is_ok(), &text));
             trace(root, "tool", &name, &text);
             audit::log(
@@ -4045,6 +4777,9 @@ fn run_core(
                 client_gone = true;
                 break;
             }
+            if let Some((_, ac)) = &auto {
+                let _ = send(&mut sink, diagnostics_event(ac));
+            }
         }
 
         if client_gone {
@@ -4052,6 +4787,9 @@ fn run_core(
             reply = "客户端已断开，本轮已停止。".into();
             break;
         }
+        // tool.load / tool.unload 会改本会话工具集：每步结束重新读一次，
+        // 让「已挂载」在下一轮请求里真实生效（本轮 schema 不变）。
+        loaded_tools = crate::coretools::loaded_tools(root, &session);
 
         if let Some((name, pargs, id)) = pending_hit {
             let mut p = Json::obj();
@@ -4086,7 +4824,7 @@ fn run_core(
                     yuheng_daemon::security::args_digest(&name, &pargs)
                 ),
             );
-            return Ok(pending_reply(&state, &messages, &steps, &session, &session_usage));
+            return Ok(pending_reply(&state, &messages, &steps, &session, &usage_run, &session_usage));
         }
     }
 
@@ -4100,7 +4838,18 @@ fn run_core(
     ctx.set("budget", Json::Num(budget as f64));
     ctx.set("budget_unit", Json::Str("chars_estimate".into()));
     let estimated_tokens: f64 = messages.iter().map(message_tokens).sum();
+    let system_prompt_tokens = estimate_tokens(&system_prompt(root)).ceil();
+    let tools_tokens_estimate = (system_tools_tokens as f64 - system_prompt_tokens).max(0.0);
     ctx.set("estimated_tokens", Json::Num(estimated_tokens.ceil()));
+    ctx.set("tools_tokens_estimate", Json::Num(tools_tokens_estimate));
+    ctx.set(
+        "used_tokens",
+        Json::Num((estimated_tokens + tools_tokens_estimate).ceil()),
+    );
+    ctx.set(
+        "context_window",
+        Json::Num(context_plan.context_window as f64),
+    );
     ctx.set("context_plan", context_plan.to_json());
     ctx.set("compressions", Json::Num(compressions as f64));
 
@@ -4108,6 +4857,7 @@ fn run_core(
     out.set("status", Json::Str(status.into()));
     out.set("session", Json::Str(session.clone()));
     out.set("reply", Json::Str(reply));
+    out.set("reasoning", Json::Str(reasoning_run));
     let verified = !steps.is_empty();
     out.set("steps", Json::Arr(steps.clone()));
     out.set("turns", Json::Num(count_user(&messages) as f64));
@@ -4116,6 +4866,10 @@ fn run_core(
     out.set("context", ctx);
     out.set("rag", rag_meta);
     out.set("mcp_tools", Json::Num(mcp_extra.len() as f64));
+    out.set(
+        "loaded_tools",
+        Json::Arr(loaded_tools.iter().cloned().map(Json::Str).collect()),
+    );
     out.set("project", Json::Str(project_slug.clone()));
     out.set("route", Json::Str(used_route.clone()));
     out.set("route_id", Json::Num(used_route_id as f64));
@@ -4404,6 +5158,533 @@ mod tests {
     }
 
     #[test]
+    fn wire_tool_names_match_cloud_pattern_and_roundtrip() {
+        // DeepSeek 等要求 function.name 匹配 ^[a-zA-Z0-9_-]+$：规范名带点，出站换下划线
+        let name = wire_tool_name("fs.read");
+        assert_eq!(name, "fs_read");
+        assert!(name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'));
+        assert_eq!(canonical_tool_name("fs_read"), "fs.read");
+        // 原样回显规范名也能还原；未知名字原样返回
+        assert_eq!(canonical_tool_name("fs.read"), "fs.read");
+        assert_eq!(canonical_tool_name("nope"), "nope");
+    }
+
+    #[test]
+    fn request_body_sends_wire_safe_tool_names() {
+        let cfg = json::parse(
+            r#"{"model":"deepseek-flash","base_url":"https://api.deepseek.com/v1","api_key":"k"}"#,
+        )
+        .unwrap();
+        let tool = spec_tool(registry::find("fs.read").unwrap());
+        assert_eq!(
+            tool.get("function").and_then(|f| f.get("name")).and_then(|x| x.as_str()),
+            Some("fs_read")
+        );
+        let msgs = json::parse(
+            r#"[{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"fs.read","arguments":"{}"}}]},{"role":"tool","tool_call_id":"c1","name":"fs.read","content":"ok"}]"#,
+        )
+        .unwrap();
+        let body = request_body(
+            &cfg,
+            msgs.as_arr().unwrap(),
+            Some(&Json::Arr(vec![tool])),
+            false,
+        );
+        let arr = body.get("messages").and_then(|x| x.as_arr()).unwrap();
+        let call_name = arr[0]
+            .get("tool_calls")
+            .and_then(|t| t.as_arr())
+            .and_then(|a| a.get(0))
+            .and_then(|c| c.get("function"))
+            .and_then(|f| f.get("name"))
+            .and_then(|x| x.as_str());
+        assert_eq!(call_name, Some("fs_read"));
+        assert_eq!(arr[1].get("name").and_then(|x| x.as_str()), Some("fs_read"));
+        let schema_name = body
+            .get("tools")
+            .and_then(|t| t.as_arr())
+            .and_then(|a| a.get(0))
+            .and_then(|t| t.get("function"))
+            .and_then(|f| f.get("name"))
+            .and_then(|x| x.as_str());
+        assert_eq!(schema_name, Some("fs_read"));
+    }
+
+    #[test]
+    fn text_call_accepts_wire_alias() {
+        let (name, _) = parse_text_call(r#"{"name":"fs_read","arguments":{}}"#).unwrap();
+        assert_eq!(name, "fs.read");
+    }
+
+    #[test]
+    fn to_args_unwraps_nested_arguments_wrapper() {
+        let v = json::parse(r#"{"arguments":{"path":"deliverables"}}"#).unwrap();
+        let args = to_args(&v);
+        assert_eq!(args.get("path").map(String::as_str), Some("deliverables"));
+        assert!(args.get("arguments").is_none());
+        // 字符串形式的嵌套 JSON 同样解包
+        let v2 = json::parse(r#"{"args":"{\"path\":\"models\"}"}"#).unwrap();
+        assert_eq!(to_args(&v2).get("path").map(String::as_str), Some("models"));
+        // 正常参数不被误伤
+        let v3 = json::parse(r#"{"path":"a.txt","limit":"5"}"#).unwrap();
+        assert_eq!(to_args(&v3).get("path").map(String::as_str), Some("a.txt"));
+    }
+
+    #[test]
+    fn cloud_prompt_has_no_small_model_json_protocol() {
+        let root = std::env::temp_dir().join(format!("yuheng-prompt-{}", std::process::id()));
+        let _ = fs::create_dir_all(&root);
+        let cloud = system_prompt_for(&root, false);
+        assert!(!cloud.contains("只输出一行 JSON"));
+        let lite = system_prompt_for(&root, true);
+        assert!(lite.contains("只输出一行 JSON"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn plugin_tool_availability_follows_project_files() {
+        let root = std::env::temp_dir().join(format!("yuheng-avail-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        assert!(!plugin_tool_available(&root, "fwlab.targets"));
+        assert!(plugin_tool_available(&root, "fs.read"));
+        let dir = root.join("chain").join("fwlab");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("cli.py"), "# stub").unwrap();
+        assert!(plugin_tool_available(&root, "fwlab.targets"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// 提示词里形似「域.动作」的词（全小写、段非空）。
+    fn tool_like_tokens(line: &str) -> Vec<String> {
+        fn flush(cur: &mut String, out: &mut Vec<String>) {
+            let ok = cur.contains('.')
+                && !cur.starts_with('.')
+                && !cur.ends_with('.')
+                && !cur.contains("..")
+                && cur
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '.')
+                && cur.chars().next().map_or(false, |c| c.is_ascii_lowercase());
+            if ok {
+                out.push(cur.clone());
+            }
+            cur.clear();
+        }
+        let mut out: Vec<String> = Vec::new();
+        let mut cur = String::new();
+        for ch in line.chars() {
+            if ch.is_ascii_alphanumeric() || ch == '_' || ch == '.' {
+                cur.push(ch);
+            } else {
+                flush(&mut cur, &mut out);
+            }
+        }
+        flush(&mut cur, &mut out);
+        out
+    }
+
+    #[test]
+    fn prompt_only_mentions_tools_present_in_the_same_turn() {
+        // C2：提示词说的工具必须当轮真实在 schema 里（历史 bug B2：提示词写 fs.list，schema 没有）
+        let root = std::env::temp_dir().join(format!("yuheng-c2-{}", std::process::id()));
+        let _ = fs::create_dir_all(&root);
+        let schema = tools_schema(&root, false, &[], &[]);
+        let names: Vec<String> = schema
+            .as_arr()
+            .unwrap()
+            .iter()
+            .filter_map(|t| {
+                t.get("function")
+                    .and_then(|f| f.get("name"))
+                    .and_then(|x| x.as_str())
+                    .map(|s| s.to_string())
+            })
+            .collect();
+        assert!(!names.is_empty(), "空项目也必须有核心工具");
+        // 形似工具名但其实是契约名的例外
+        let contracts = ["opinion.card"];
+        for line in system_prompt_base(false) {
+            for token in tool_like_tokens(&line) {
+                if contracts.contains(&token.as_str()) {
+                    continue;
+                }
+                assert!(
+                    names.contains(&wire_tool_name(&token)),
+                    "提示词提到了当轮不存在的工具：{}（schema 里只有 {:?}）",
+                    token,
+                    names
+                );
+            }
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn core_schema_keeps_domain_tools_out_until_loaded() {
+        let root = std::env::temp_dir().join(format!("yuheng-core-{}", std::process::id()));
+        let _ = fs::create_dir_all(&root);
+        let names: Vec<String> = tools_schema(&root, false, &[], &[])
+            .as_arr()
+            .unwrap()
+            .iter()
+            .filter_map(|t| {
+                t.get("function")
+                    .and_then(|f| f.get("name"))
+                    .and_then(|x| x.as_str())
+                    .map(|s| s.to_string())
+            })
+            .collect();
+        // 核心手脚一个都不少
+        for core in registry::CORE_TOOLS {
+            assert!(
+                names.contains(&wire_tool_name(core)),
+                "核心工具缺失：{}",
+                core
+            );
+        }
+        // 领域工具不挂载就不出现
+        for domain in ["lab_estimate", "lab_experiment", "gate_brief", "team_state", "asset_pack"] {
+            assert!(!names.contains(&domain.to_string()), "领域工具不该常驻：{}", domain);
+        }
+        // 新增 test.run / doc.read / doc.render / env.check / env.setup 后上限放到 44
+        assert!(names.len() <= 44, "核心 schema 太大：{} 个", names.len());
+        // 显式挂载后出现
+        let with_loaded = tools_schema(&root, false, &[], &["lab.estimate".to_string()]);
+        let loaded_names: Vec<String> = with_loaded
+            .as_arr()
+            .unwrap()
+            .iter()
+            .filter_map(|t| {
+                t.get("function")
+                    .and_then(|f| f.get("name"))
+                    .and_then(|x| x.as_str())
+                    .map(|s| s.to_string())
+            })
+            .collect();
+        assert!(loaded_names.contains(&"lab_estimate".to_string()));
+        // --nocapture 时把空项目 schema 原样打出来（阶段验收留证）
+        println!("空项目 schema（{} 个）：{:?}", names.len(), names);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    fn schema_names(v: &Json) -> Vec<String> {
+        v.as_arr()
+            .unwrap()
+            .iter()
+            .filter_map(|t| {
+                t.get("function")
+                    .and_then(|f| f.get("name"))
+                    .and_then(|x| x.as_str())
+                    .map(|s| s.to_string())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn schema_excludes_admin_and_unavailable_domain_tools() {
+        let root = std::env::temp_dir().join(format!("yuheng-m2-schema-{}", std::process::id()));
+        let _ = fs::create_dir_all(&root);
+        let loaded = vec![
+            "sandbox.run".to_string(),
+            "project.list".to_string(),
+            "team.state".to_string(),
+            "lab.estimate".to_string(),
+        ];
+        let names = schema_names(&tools_schema(&root, false, &[], &loaded));
+        assert!(!names.contains(&"sandbox_run".to_string()), "管理面工具不该进 schema");
+        assert!(!names.contains(&"project_list".to_string()), "管理面工具不该进 schema");
+        assert!(!names.contains(&"team_state".to_string()), "触发条件没命中不该进 schema");
+        assert!(names.contains(&"lab_estimate".to_string()), "可按需发现的领域工具应能挂载");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn schema_orders_loaded_tools_by_plugin_category() {
+        let root = std::env::temp_dir().join(format!("yuheng-m2-order-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join(".yuheng").join("team")).unwrap();
+        let loaded = vec!["team.state".to_string(), "lab.estimate".to_string()];
+        let names = schema_names(&tools_schema(&root, false, &[], &loaded));
+        let i_lab = names.iter().position(|n| n == "lab_estimate").unwrap();
+        let i_team = names.iter().position(|n| n == "team_state").unwrap();
+        assert!(i_lab < i_team, "physics.lab 应排在 team 之前：{:?}", names);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn plugin_hint_only_appears_after_tool_mounted() {
+        let root = std::env::temp_dir().join(format!("yuheng-m2-hint-{}", std::process::id()));
+        let _ = fs::create_dir_all(&root);
+        let before = system_prompt_loaded(&root, false, &[]);
+        assert!(!before.contains("lab.estimate"));
+        let after = system_prompt_loaded(&root, false, &["lab.estimate".to_string()]);
+        assert!(after.contains("lab.estimate"), "挂载后应注入插件提示");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// M3：技能摘要常驻提示词，且摘要里点到的「形似工具名」只能是真实工具或真实技能 id。
+    #[test]
+    fn skill_summary_is_resident_and_only_names_real_skills() {
+        let root = std::env::temp_dir().join(format!("yuheng-m3-skills-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("skills")).unwrap();
+
+        // 空项目：没有技能就不产出技能段，也不报错
+        let empty = system_prompt_loaded(&root, false, &[]);
+        assert!(!empty.contains("可用技能"), "空项目不该有技能段");
+
+        let sk = r#"{
+  "schema": "yuheng/skill@1",
+  "id": "demo.workflow",
+  "name": "演示流程",
+  "version": "0.1.0",
+  "domain": "demo",
+  "kind": "workflow",
+  "weight": 0,
+  "source": "builtin",
+  "author": "workspace",
+  "direction": "demo.workflow",
+  "domains": ["demo"],
+  "summary": "列目录并回报告",
+  "when": "用户问项目里有什么",
+  "steps": [{"id": "list", "tool": "fs.list", "args": {"path": "."}, "on_error": "stop"}],
+  "expects": ["runs/demo"],
+  "risk": {"writes": false, "executes": false, "needs_confirm": false}
+}"#;
+        fs::write(root.join("skills").join("demo.workflow.json"), sk).unwrap();
+        yuheng_daemon::skill::write_lock(&root).unwrap();
+
+        let prompt = system_prompt_loaded(&root, false, &[]);
+        assert!(
+            prompt.contains("- demo.workflow（workflow · 演示流程）：列目录并回报告"),
+            "技能摘要没进提示词"
+        );
+
+        // 技能段里的 token 只能是：本行技能 id / 当轮 schema 里的工具 / 契约名
+        let start = prompt.find("可用技能").unwrap();
+        let section = &prompt[start..];
+        let section = section.split("\n\n").next().unwrap_or(section);
+        let names: Vec<String> = tools_schema(&root, false, &[], &[])
+            .as_arr()
+            .unwrap()
+            .iter()
+            .filter_map(|t| {
+                t.get("function")
+                    .and_then(|f| f.get("name"))
+                    .and_then(|x| x.as_str())
+                    .map(|s| s.to_string())
+            })
+            .collect();
+        let contracts = ["opinion.card"];
+        for line in section.lines().skip(1) {
+            let id = line
+                .trim_start_matches("- ")
+                .split('（')
+                .next()
+                .unwrap_or("")
+                .to_string();
+            for token in tool_like_tokens(line) {
+                if token == id || contracts.contains(&token.as_str()) {
+                    continue;
+                }
+                assert!(
+                    names.contains(&wire_tool_name(&token)),
+                    "技能摘要提到了当轮不存在的工具：{}（行：{}）",
+                    token,
+                    line
+                );
+            }
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// M3：skill.run 仍走审批链（写/执行类先挂起），list/get 只读免批。
+    #[test]
+    fn skill_tools_keep_the_approval_chain() {
+        assert!(
+            registry::find("skill.run").map(|s| s.safety) != Some(Safety::ReadOnly),
+            "skill.run 会写文件/起进程，必须走审批"
+        );
+        for ro in ["skill.list", "skill.get"] {
+            assert_eq!(
+                registry::find(ro).map(|s| s.safety),
+                Some(Safety::ReadOnly),
+                "{} 应只读免批",
+                ro
+            );
+        }
+    }
+
+    /// M3：云端提示词是手册式（有示例段），lite 才追加小模型 JSON 协议。
+    /// P2-4 上下文瘦身守卫：相对瘦身前基线（wire schema 23248 字 / 提示词 3638 字）至少缩减 15% / 20%，
+    /// 且被裁掉的信息仍能从 tool.search 拿回（full summary + returns）。
+    #[test]
+    fn schema_and_prompt_are_slimmed_without_losing_discovery() {
+        let root = std::env::temp_dir().join(format!("yuheng-slim-{}", std::process::id()));
+        let _ = fs::create_dir_all(&root);
+        let schema = tools_schema(&root, false, &[], &[]);
+        let schema_txt = schema.to_compact();
+        let prompt = system_prompt_base(false).join("\n");
+        let lite_schema_txt = tools_schema(&root, true, &[], &[]).to_compact();
+        let lite_prompt = system_prompt_base(true).join("\n");
+        let schema_chars = schema_txt.chars().count();
+        let prompt_chars = prompt.chars().count();
+        println!(
+            "slim: schema {} chars / prompt {} chars / lite schema {} / lite prompt {}",
+            schema_chars,
+            prompt_chars,
+            lite_schema_txt.chars().count(),
+            lite_prompt.chars().count()
+        );
+        assert!(
+            schema_chars < 23248 * 85 / 100,
+            "wire schema 缩减不足 15%：{} 字符",
+            schema_chars
+        );
+        assert!(
+            prompt_chars < 3638 * 80 / 100,
+            "提示词缩减不足 20%：{} 字符",
+            prompt_chars
+        );
+        // wire schema：description 截断、不再内嵌「返回：」、参数说明截断、空 required 省略
+        for item in schema.as_arr().unwrap() {
+            let f = item.get("function").unwrap();
+            let desc = f.get("description").and_then(|x| x.as_str()).unwrap_or("");
+            assert!(!desc.is_empty());
+            assert!(
+                desc.chars().count() <= WIRE_SUMMARY_MAX,
+                "description 超长：{}",
+                desc
+            );
+            assert!(!desc.contains("返回："), "wire 描述不应再拼返回：{}", desc);
+            let params = f.get("parameters").unwrap();
+            if let Some(props) = params.get("properties").and_then(|x| x.as_obj()) {
+                for (_, p) in props {
+                    let d = p.get("description").and_then(|x| x.as_str()).unwrap_or("");
+                    assert!(
+                        d.chars().count() <= WIRE_ARG_DESC_MAX,
+                        "参数说明超长：{}",
+                        d
+                    );
+                }
+            }
+            let req = params.get("required").and_then(|x| x.as_arr());
+            assert!(
+                req.map(|a| !a.is_empty()).unwrap_or(true),
+                "空 required 应省略：{}",
+                f.get("name").and_then(|x| x.as_str()).unwrap_or("")
+            );
+        }
+        // 被裁掉的信息可从 tool.search 拿回（完整 summary + returns）
+        let mut a: HashMap<String, String> = HashMap::new();
+        a.insert("query".into(), "image.info".into());
+        a.insert("limit".into(), "5".into());
+        let found = crate::coretools::tool_search(&root, &a).unwrap();
+        let item = found
+            .get("tools")
+            .and_then(|x| x.as_arr())
+            .unwrap()
+            .iter()
+            .find(|t| t.get("name").and_then(|x| x.as_str()) == Some("image.info"))
+            .expect("tool.search 应能找到 image.info");
+        assert!(item
+            .get("returns")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .contains("width"));
+        // 提示词保留自扩展验收/回滚与新工具说明
+        assert!(prompt.contains("image.describe"));
+        assert!(prompt.contains("validation"));
+        assert!(prompt.contains("rollback=1"));
+        // lite 仍显著小于 full，且只有 lite 带小模型协议
+        assert!(
+            lite_schema_txt.chars().count() < schema_chars / 2 + 100,
+            "lite schema 不够精简"
+        );
+        assert!(lite_prompt.contains("只输出一行 JSON"));
+        assert!(!prompt.contains("只输出一行 JSON"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn prompt_v2_is_manual_style() {
+        let cloud = system_prompt_base(false).join("\n");
+        for section in ["# 工作方式", "# 示例", "# 输出"] {
+            assert!(cloud.contains(section), "提示词缺段落：{}", section);
+        }
+        assert!(!cloud.contains("只输出一行 JSON"));
+        let lite = system_prompt_base(true).join("\n");
+        assert!(lite.contains("只输出一行 JSON"));
+    }
+
+    #[test]
+    fn result_text_distinguishes_env_missing_from_bad_args() {
+        let env_err: Result<Json, ToolError> =
+            Err(err("FW_INPUT_MISSING", "chain/fwlab/cli.py 不存在"));
+        let text = result_text(&env_err);
+        assert!(text.contains("环境/文件缺失"));
+        assert!(!text.contains("改参数重试一次"));
+        let bad: Result<Json, ToolError> = Err(err("path", "缺少 path"));
+        let text = result_text(&bad);
+        assert!(text.contains("参数不对"));
+    }
+
+    #[test]
+    fn auto_check_after_write_attaches_diagnostics_only_for_source_edits() {
+        if std::process::Command::new("python").arg("--version").output().is_err() {
+            return;
+        }
+        let root = std::env::temp_dir().join(format!(
+            "yuheng-autocheck-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("bad.py"), "def f(:\n    pass\n").unwrap();
+        fs::write(root.join("good.py"), "print('ok')\n").unwrap();
+        fs::write(root.join("notes.md"), "# hi\n").unwrap();
+        let ok: Result<Json, ToolError> = Ok(Json::obj());
+        let err_rs: Result<Json, ToolError> = Err(err("io", "boom"));
+
+        // 写入坏 Python：附上错误摘要
+        let args = [("path".to_string(), "bad.py".to_string())]
+            .into_iter()
+            .collect::<HashMap<String, String>>();
+        let (note, ac) = auto_check_after_write(&root, "fs.write", &args, &ok).expect("应触发自动诊断");
+        assert!(note.contains("[auto_check]"), "note={}", note);
+        assert!(note.contains("自动诊断发现 1 个错误"), "note={}", note);
+        assert!(note.contains("L1:C"), "note 应带行列：{}", note);
+        assert_eq!(ac.get("file").and_then(|x| x.as_str()), Some("bad.py"));
+        assert!(ac.get("errors").and_then(|x| x.as_f64()).unwrap() >= 1.0);
+        let ev = diagnostics_event(&ac);
+        assert_eq!(ev.get("event").and_then(|x| x.as_str()), Some("diagnostics"));
+        assert!(ev.get("errors").and_then(|x| x.as_f64()).unwrap() >= 1.0);
+
+        // 修改好 Python：通过
+        let args_good = [("path".to_string(), "good.py".to_string())]
+            .into_iter()
+            .collect::<HashMap<String, String>>();
+        let (note_good, _) =
+            auto_check_after_write(&root, "fs.edit", &args_good, &ok).expect("好文件也应回报通过");
+        assert!(note_good.contains("自动诊断通过"), "note={}", note_good);
+
+        // 只读工具 / 失败结果 / 非源码：不触发
+        assert!(auto_check_after_write(&root, "fs.read", &args, &ok).is_none());
+        assert!(auto_check_after_write(&root, "fs.write", &args, &err_rs).is_none());
+        let args_md = [("path".to_string(), "notes.md".to_string())]
+            .into_iter()
+            .collect::<HashMap<String, String>>();
+        assert!(auto_check_after_write(&root, "fs.write", &args_md, &ok).is_none());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn model_ids_read_both_protocols() {
         let openai = json::parse(r#"{"data":[{"id":"a"},{"id":"b"}]}"#).unwrap();
         assert_eq!(collect_model_ids(&openai), vec!["a", "b"]);
@@ -4674,7 +5955,7 @@ mod tests {
 
         let cfg = route_to_cfg(&Json::obj(), &r);
         let body = request_body(&cfg, &[msg("user", "hi")], None, false);
-        assert_eq!(body.get("max_tokens").and_then(|x| x.as_f64()), Some(2048.0));
+        assert_eq!(body.get("max_tokens").and_then(|x| x.as_f64()), Some(8192.0));
     }
 
     #[test]
@@ -4974,5 +6255,184 @@ mod tests {
         assert_eq!(fallback.to_id, second.id);
         assert_eq!(fallback.to_label, "备用");
         set_test_config_dir(None);
+    }
+    fn sse_delta_line(delta: Json) -> String {
+        let mut choice = Json::obj();
+        choice.set("delta", delta);
+        let mut v = Json::obj();
+        v.set("choices", Json::Arr(vec![choice]));
+        format!("data: {}\n\n", v.to_compact())
+    }
+
+    fn spawn_sse_mock(body: String) -> (String, std::thread::JoinHandle<()>) {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let handle = std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut buf = [0u8; 16384];
+                let _ = stream.read(&mut buf);
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = stream.write_all(resp.as_bytes());
+                let _ = stream.flush();
+            }
+        });
+        (format!("http://{}/v1", addr), handle)
+    }
+
+    #[test]
+    fn streaming_reasoning_content_and_inline_think_are_observable() {
+        // 1) reasoning_content 字段：分片思考 + 正文 + usage
+        let mut body = String::new();
+        let mut d1 = Json::obj();
+        d1.set("reasoning_content", Json::Str("先想".into()));
+        body.push_str(&sse_delta_line(d1));
+        let mut d2 = Json::obj();
+        d2.set("reasoning_content", Json::Str("一步".into()));
+        body.push_str(&sse_delta_line(d2));
+        let mut d3 = Json::obj();
+        d3.set("content", Json::Str("你好".into()));
+        body.push_str(&sse_delta_line(d3));
+        let mut u = Json::obj();
+        u.set("prompt_tokens", Json::Num(10.0));
+        u.set("completion_tokens", Json::Num(5.0));
+        u.set("total_tokens", Json::Num(15.0));
+        let mut tail = Json::obj();
+        tail.set("choices", Json::Arr(vec![]));
+        tail.set("usage", u);
+        body.push_str(&format!("data: {}\n\n", tail.to_compact()));
+        body.push_str("data: [DONE]\n\n");
+        let (base, handle) = spawn_sse_mock(body);
+        let cfg = json::parse(&format!(r#"{{"base_url":"{}","model":"m"}}"#, base)).unwrap();
+        let mut kinds: Vec<(DeltaKind, String)> = Vec::new();
+        let mut on_delta = |k: DeltaKind, t: &str| -> bool {
+            kinds.push((k, t.to_string()));
+            true
+        };
+        let turn = chat_completion_stream(&cfg, &[msg("user", "hi")], None, &mut on_delta).unwrap();
+        handle.join().unwrap();
+        assert_eq!(turn.reasoning, "先想一步");
+        assert_eq!(turn.content, "你好");
+        let usage = turn.usage.expect("应当解析出 usage");
+        assert_eq!(usage.prompt, 10.0);
+        assert_eq!(usage.completion, 5.0);
+        assert_eq!(kinds[0], (DeltaKind::Think, "先想".to_string()));
+        assert_eq!(kinds[kinds.len() - 1].0, DeltaKind::Content);
+
+        // 2) 本地模型把 think 标签拼在 content 里，且标签被分片切断
+        let chunks = [
+            THINK_OPEN[..2].to_string(),
+            format!("{}思考{}", &THINK_OPEN[2..], &THINK_CLOSE[..3]),
+            format!("{}答案", &THINK_CLOSE[3..]),
+        ];
+        let mut body2 = String::new();
+        for c in chunks {
+            let mut d = Json::obj();
+            d.set("content", Json::Str(c));
+            body2.push_str(&sse_delta_line(d));
+        }
+        body2.push_str("data: [DONE]\n\n");
+        let (base2, handle2) = spawn_sse_mock(body2);
+        let cfg2 = json::parse(&format!(r#"{{"base_url":"{}","model":"m"}}"#, base2)).unwrap();
+        let mut think_seen = String::new();
+        let mut on2 = |k: DeltaKind, t: &str| -> bool {
+            if k == DeltaKind::Think {
+                think_seen.push_str(t);
+            }
+            true
+        };
+        let turn2 = chat_completion_stream(&cfg2, &[msg("user", "hi")], None, &mut on2).unwrap();
+        handle2.join().unwrap();
+        assert_eq!(think_seen, "思考");
+        assert_eq!(turn2.reasoning, "思考");
+        assert_eq!(turn2.content, "答案");
+    }
+
+    #[test]
+    fn reasoning_fields_are_extracted_and_never_sent_back() {
+        let v = json::parse(&format!(
+            r#"{{"choices":[{{"message":{{"content":"{}想一下{}答案"}}}}]}}"#,
+            THINK_OPEN, THINK_CLOSE
+        ))
+        .unwrap();
+        let t = turn_from_response(&v).unwrap();
+        assert_eq!(t.reasoning, "想一下");
+        assert_eq!(t.content, "答案");
+
+        let v2 = json::parse(
+            r#"{"choices":[{"message":{"content":"答案","reasoning_content":"原生思考"}}]}"#,
+        )
+        .unwrap();
+        let t2 = turn_from_response(&v2).unwrap();
+        assert_eq!(t2.reasoning, "原生思考");
+        assert_eq!(t2.content, "答案");
+
+        // 普通正文里出现标签字样（不在开头）不拆
+        let (r, c) = split_inline_think("正文里讲 think 标签");
+        assert!(r.is_empty());
+        assert_eq!(c, "正文里讲 think 标签");
+
+        // 历史消息里带 reasoning 字段，出站时必须剥离，避免服务端 400
+        let msgs = json::parse(
+            r#"[{"role":"assistant","content":"答","reasoning":"思考","reasoning_content":"思考2"}]"#,
+        )
+        .unwrap();
+        let w = wire_messages(msgs.as_arr().unwrap());
+        assert!(w[0].get("reasoning").is_none());
+        assert!(w[0].get("reasoning_content").is_none());
+        assert_eq!(w[0].get("content").and_then(|x| x.as_str()), Some("答"));
+    }
+
+    #[test]
+    fn context_session_info_reports_estimated_usage_against_window() {
+        let guard = crate::db::TestDbGuard::new("ctx-session-info");
+        let root = guard.dir().join("workspace");
+        fs::create_dir_all(root.join(".yuheng").join("sessions")).unwrap();
+        let mut state = Json::obj();
+        state.set(
+            "messages",
+            Json::Arr(vec![
+                msg("system", "sys"),
+                msg("user", "查一下门禁"),
+                msg("assistant", "通过了"),
+            ]),
+        );
+        state.set("compressions", Json::Num(2.0));
+        state.set("last_prompt_tokens", Json::Num(1234.0));
+        state.set("last_prompt_source", Json::Str("api".into()));
+        fs::write(
+            root.join(".yuheng").join("sessions").join("main.json"),
+            state.to_pretty(),
+        )
+        .unwrap();
+        let plan = ContextPlan {
+            context_window: 8192,
+            window_known: true,
+            window_estimated: false,
+            output_reserve: 2048,
+            system_tools_tokens: 1000,
+            safety_margin: CONTEXT_SAFETY_MARGIN,
+            available_input: 8192 - 2048 - 1000 - 256,
+            history_limit: 4000,
+            history_limit_source: "manual",
+            context_auto: true,
+            history_input_tokens: 4000,
+        };
+        let c = session_context_json(&root, "main", &plan);
+        assert_eq!(c.get("messages").and_then(|x| x.as_f64()), Some(3.0));
+        assert_eq!(c.get("compressions").and_then(|x| x.as_f64()), Some(2.0));
+        assert_eq!(c.get("last_prompt_tokens").and_then(|x| x.as_f64()), Some(1234.0));
+        assert_eq!(
+            c.get("last_prompt_source").and_then(|x| x.as_str()),
+            Some("api")
+        );
+        let used = c.get("used_tokens").and_then(|x| x.as_f64()).unwrap();
+        assert!(used > 3.0 && used < 8192.0, "used={used}");
+        assert_eq!(c.get("context_window").and_then(|x| x.as_f64()), Some(8192.0));
     }
 }

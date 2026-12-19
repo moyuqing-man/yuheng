@@ -11,26 +11,41 @@
 mod agent;
 mod approvals;
 mod assistant;
+mod codeindex;
 mod connector;
+mod coretools;
 mod db;
 mod depfetch;
+mod doc;
 mod doctor;
+mod envsetup;
+mod evalbench;
+mod fsops;
 mod fwapproval;
 mod local_model;
+mod localtools;
+mod lsp;
 mod mcp;
 mod mobile;
 mod orchestra;
+mod pcbgen;
 mod plugin;
+mod pluginmeta;
 mod plugins;
 mod question;
 mod rag;
 mod registry;
+mod selfplugin;
 mod server;
+mod shellrun;
 mod skills;
 mod store;
 mod team;
+mod testrun;
 mod tools;
+mod vision;
 mod voice;
+mod websearch;
 mod workspace;
 
 pub use yuheng_daemon::{audit, error, fsutil, json, legacy, py, sandbox, spec};
@@ -275,27 +290,134 @@ fn run() -> i32 {
                 .unwrap_or(0.0) as i32
         }
         "plugins" => {
-            if as_json {
-                println!("{}", registry::plugins_json().to_compact());
-            } else if registry::plugins().is_empty() {
-                println!("没有加载到插件（期望 exe 同目录或 plugins/ 下的 yuheng-*.exe）");
-            } else {
-                println!("{:<12} {:<10} {:<8} {}", "PLUGIN", "VERSION", "TOOLS", "EXE");
-                for p in registry::plugins() {
-                    println!(
-                        "{:<12} {:<10} {:<8} {}",
-                        p.name,
-                        p.version,
-                        p.tool_count,
-                        p.exe.display()
-                    );
+            let sub = pos.first().map(|s| s.as_str()).unwrap_or("");
+            match sub {
+                // M2：插件索引（内置按分类顺序，第三方排最后）
+                "list" => {
+                    let rows = pluginmeta::index(&root);
+                    if as_json {
+                        println!(
+                            "{}",
+                            Json::Arr(rows.iter().map(|v| v.to_json()).collect()).to_compact()
+                        );
+                    } else {
+                        println!(
+                            "{:<24} {:<22} {:<6} {:<6} {:<6} {:<5} {}",
+                            "PLUGIN", "CATEGORY", "PRIO", "TOOLS", "OK", "AUTO", "NAME"
+                        );
+                        for v in &rows {
+                            println!(
+                                "{:<24} {:<22} {:<6} {:<6} {:<6} {:<5} {}",
+                                v.id,
+                                v.category,
+                                v.priority,
+                                v.tools.len(),
+                                if v.ok { "yes" } else { "no" },
+                                if v.auto { "yes" } else { "no" },
+                                v.name
+                            );
+                            if !v.ok && !v.reason.is_empty() {
+                                println!("{:<24} 不可用：{}", "", v.reason);
+                            }
+                        }
+                        println!("\n共 {} 个插件（内置 {}）", rows.len(), rows.iter().filter(|v| v.builtin).count());
+                    }
+                    0
+                }
+                // M2：导出 manifest v2（带当前项目的可用性），可直接交给插件打包工具
+                "manifest" => {
+                    let only = flags.get("id").cloned().unwrap_or_default();
+                    let mut arr: Vec<Json> = Vec::new();
+                    for meta in pluginmeta::BUILTIN_PLUGINS {
+                        if !only.is_empty() && meta.id != only {
+                            continue;
+                        }
+                        let av = pluginmeta::availability(&root, meta);
+                        let mut o = pluginmeta::manifest_json(meta);
+                        o.set("available", Json::Bool(av.ok));
+                        o.set("auto", Json::Bool(av.auto));
+                        if !av.reason.is_empty() {
+                            o.set("unavailable_reason", Json::Str(av.reason));
+                        }
+                        if let Some(r) = pluginmeta::damaged_reason(meta.id) {
+                            o.set("damaged_reason", Json::Str(r));
+                        }
+                        arr.push(o);
+                    }
+                    if arr.is_empty() {
+                        eprintln!("没有这个内置插件：{}（yuheng plugins list 查看）", only);
+                        return 2;
+                    }
+                    let out = if arr.len() == 1 { arr.pop().unwrap() } else { Json::Arr(arr) };
+                    println!("{}", if as_json { out.to_compact() } else { out.to_pretty() });
+                    0
+                }
+                // M2：内置插件锁（id/version/sha256/排序位）；--write 重新生成
+                "lock" => {
+                    let path = match flags.get("path") {
+                        Some(p) => std::path::PathBuf::from(p),
+                        None => pluginmeta::lock_candidates()
+                            .into_iter()
+                            .next()
+                            .unwrap_or_else(|| root.join("plugins.lock.json")),
+                    };
+                    if flags.contains_key("write") {
+                        match pluginmeta::write_lock(&path) {
+                            Ok(v) => {
+                                println!("{}", if as_json { v.to_compact() } else { v.to_pretty() });
+                                0
+                            }
+                            Err(e) => {
+                                eprintln!("{}", e);
+                                1
+                            }
+                        }
+                    } else {
+                        let mut v = pluginmeta::lock_json(&pluginmeta::build_lock());
+                        let bad: Vec<Json> = pluginmeta::disk_lock_verify()
+                            .unwrap_or_default()
+                            .into_iter()
+                            .map(|(id, reason)| {
+                                let mut o = Json::obj();
+                                o.set("id", Json::Str(id));
+                                o.set("reason", Json::Str(reason));
+                                o
+                            })
+                            .collect();
+                        v.set("verify", Json::Arr(bad));
+                        v.set("path", Json::Str(path.display().to_string()));
+                        match pluginmeta::disk_lock_path() {
+                            Some(p) => v.set("loaded_from", Json::Str(p.display().to_string())),
+                            None => v.set("loaded_from", Json::Null),
+                        };
+                        println!("{}", if as_json { v.to_compact() } else { v.to_pretty() });
+                        0
+                    }
+                }
+                _ => {
+                    if as_json {
+                        println!("{}", registry::plugins_json().to_compact());
+                    } else if registry::plugins().is_empty() {
+                        println!("没有加载到插件（期望 exe 同目录或 plugins/ 下的 yuheng-*.exe）");
+                    } else {
+                        println!("{:<12} {:<10} {:<8} {}", "PLUGIN", "VERSION", "TOOLS", "EXE");
+                        for p in registry::plugins() {
+                            println!(
+                                "{:<12} {:<10} {:<8} {}",
+                                p.name,
+                                p.version,
+                                p.tool_count,
+                                p.exe.display()
+                            );
+                        }
+                    }
+                    0
                 }
             }
-            0
         }
         "tools" => {
             if as_json {
-                println!("{}", registry::tools_json().to_compact());
+                println!("{}", registry::tools_json(&root).to_compact());
             } else {
                 println!(
                     "{:<20} {:<8} {:<10} {:<10} {}",
@@ -349,18 +471,22 @@ fn run() -> i32 {
                     return 2;
                 }
             };
+            // 自制工具 local.<name> 不在静态注册表里：按「执行类」处理，同样要 --yes
+            let local_tool = crate::localtools::exists(&root, name);
             let spec = match registry::find(name) {
-                Some(s) => s,
+                Some(s) => Some(s),
+                None if local_tool => None,
                 None => {
                     eprintln!("未知工具: {}（yuheng tools 查看）", name);
                     return 2;
                 }
             };
-            if spec.safety != Safety::ReadOnly && !flags.contains_key("yes") {
+            let safety = spec.map(|s| s.safety).unwrap_or(Safety::Executes);
+            if safety != Safety::ReadOnly && !flags.contains_key("yes") {
                 eprintln!(
                     "「{}」属于 {} 工具，确认执行请加 --yes",
                     name,
-                    spec.safety.code()
+                    safety.code()
                 );
                 return 2;
             }

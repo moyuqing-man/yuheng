@@ -1,5 +1,43 @@
 # 更新记录
 
+## 0.4.0
+
+> 平台化收口：从「能演示」升级为「属于自己的工程 Agent」——核心手脚常驻、领域工具按需发现、自扩展可验收可回滚、文档/代码/多模态/环境/评测闭环，提示词与 wire schema 同步瘦身。
+
+### 新增
+- **核心手脚与领域工具延迟发现（M1/M2）**：常驻 core schema 固定为 44 个工具；新增 `fs.edit / fs.grep / fs.glob / fs.mv / fs.rm / fs.mkdir`、`shell.run`（`background=1` + `shell.status` 轮询，默认断网、超时杀进程树）、`todo.set/get`、`memory.add/read`、`ask.user` 选项卡；领域工具默认不进 schema，改用 `tool.search → tool.load/unload → 直接调用` 或 `tool.call`（写/执行类不可经 `tool.call` 绕过审批，单会话最多挂载 12 个）。插件元数据升级为 manifest v2（分类排序、依赖/触发探测、挂载后才注入插件提示），新增内置插件锁 `yuheng-daemon/plugins.lock.json`（`yuheng plugins lock --write` 重算）。
+- **代码导航与测试闭环**：`code.index / code.search / code.outline`（符号索引落 `.yuheng/index/code-index.json`）；`code.diagnostics`（Rust 优先 rust-analyzer、Python 优先 pylsp，LSP 不可用自动兜底 `cargo check` / `python ast` / `node --check`）；`test.run`（自动识别 cargo / pytest / unittest / node / go，返回 passed/failed/skipped、failed_tests 与 output_tail）；写类工具改完源码后内核自动快检，把 `[auto_check]` 与 SSE `diagnostics` 事件附在结果里。
+- **文档读写与输出规范**：`doc.read` 支持 md/txt/html/json/csv/xml/docx/xlsx/pptx（内置 ZIP+DEFLATE 解包）与 PDF 文本抽取；`doc.render` 把 Markdown 渲染为 md / html / txt / pdf（PDF 用标准中文 CID 字体 STSong-Light，不嵌入字体、体积小）；新增 `docs/输出规范.md`（机器标识 `yuheng/doc-spec@1`）。
+- **多模态**：`image.info`（零依赖读 PNG/JPEG/GIF/WEBP/BMP 头）；`image.describe`（OCR / 视觉描述代理：`mode=auto/describe/ocr`，优先 `YUHENG_VISION_BASE_URL/API_KEY/MODEL`，否则自动选已启用的视觉模型路由，走 OpenAI 兼容 `POST {base}/chat/completions`；无视觉配置返回 `code=config` 并给配置指引）。聊天附件对视觉模型组装 `image_url` data URL，纯文本模型得到明确说明与 `image.describe` 指引。
+- **自动环境配置**：`env.check`（探测 python/pytest/pylsp/node/cargo/rustc/rust-analyzer/go，给出代码诊断与测试就绪度及可安装动作）与 `env.setup`（写 `.yuheng/env.json`，`install=1` 时安装缺失组件：rust-analyzer 走 rustup，pytest / python-lsp-server 装进项目 `.venv`）；代码诊断 / 测试自动使用解析到的可执行文件，`doctor` 增加代码环境检查。
+- **自扩展体系（造工具 / 技能 / 插件）**：
+  - `tool.create / tool.list / tool.rate`：入库标准强校验（description/when/not_for/outputs/params/examples 必填）；写入后自动按 `examples` 逐条试跑并把结果写进清单 `validation`；同名再建先归档旧清单+脚本到 `.yuheng/tools/.history/<name>/<ts>/` 并递增 `revision`，`tool.create name=<name> rollback=1|prev|<ts>` 可回滚（回滚前状态也先归档，再 `rollback=1` 即撤回）；均分 <2.5 且评价 ≥2 次标 `low_score`，在 `tool.list`、wire 工具描述与运行结果里给「慎用」提示。
+  - `skill.create`：按标准强校验（id/name/summary/when/not_for/steps/expects），自动从 `${占位符}` 推断 inputs、按步骤工具声明风险并跑审计；新增 `docs/技能入库规范.md`。
+  - `plugin.create / plugin.self`：把工具+技能打成自制插件（`.yuheng/selfplugins/<id>.json`），清单记录 `revision` 与 `definitions`，覆盖前归档旧清单，`plugin.create id=<id> rollback=1|prev|<ts>` 按归档定义重新入库并恢复清单；新增 `docs/插件入库规范.md`。
+  - 新增 `docs/工具入库规范.md`，三个规范均可通过 `template=1` 取到机器可读标准与模板。
+- **本地评测 / 回放基准**：`eval.run`（不调用大模型）：内置 8 条用例在隔离临时目录执行（图片元信息、HTML 渲染、PDF 中文往返、代码大纲/索引、路径越界守卫、环境就绪、可选 Python 诊断）；支持自定义套件 `[{id,title?,tool,args,expect{ok,contains,not_contains,error_code,keys,equals}}]`；写报告 `.yuheng/eval/last-report.json` 并与上次对比输出 `previous / delta_pass_rate / trend`。文档见 `docs/评测基准.md`，示例见 `tests/eval/sample-suite.json`。
+- **联网检索（web 插件）**：`web.search / web.fetch`——系统自带 curl 走 HTTPS，自带必应 / DuckDuckGo 结果页解析与 HTML 转正文；抓取前拦截本机与内网地址（含重定向），只查东西、不登录、不写入外部服务。
+- **PCB 原生链路（hardware.pcb）**：`pcb.lib / pcb.sch / pcb.route / pcb.dfm / pcb.pack`（器件库 → 原理图/网表/BOM/ERC → 布局 + 两层 A* 布线 Gerber/钻孔 → DFM → 制造包 zip+sha256），配套内置技能 `skills/pcb.design.json`。
+- **对话体验**：可见思考（CoT）折叠块、每轮 token 用量（本轮输入/输出/调用次数与计费口径）、上下文用量百分比与上下文上限滑杆、立即压缩、`agent.context` 支持 `session` 估算已用 token；模型中心与引导页同步更新。
+
+### 变更
+- 系统提示词改为手册式 v2（身份 / 工作方式 / 示例 / 输出），点名的工具必须在当轮 core schema 内（C2 单测守卫）；本地小模型仍走 lite 工具集与文字 JSON 协议。
+- **上下文与 schema 瘦身**：wire 工具描述不再拼接 `返回：…`，summary 截断 110 字、参数说明截断 60 字、空 `required` 省略；完整 summary / returns 改由 `tool.search` 返回。实测空项目 wire schema 23248 → 18765 字符（−19.3%），主提示词 3638 → 2735 字符（−24.8%）。
+- `lite` 工具集按当前首选路由 `base_url` 判断（修正云端路由误发 lite schema 的问题）；出站历史消息剥离 `reasoning*` 字段，避免服务商拒绝。
+- 工具实现拆分为独立模块：`coretools / fsops / shellrun / codeindex / lsp / testrun / doc / envsetup / vision / localtools / selfplugin / pluginmeta / evalbench / pcbgen / websearch`。
+
+### 测试与验收
+- `cargo test`：lib 118 + bin 413 + drone 6 = **537 passed / 0 failed**；`node --test ui/app/*.test.mjs` **11/11**。
+- 临时项目 CLI 验收 54 项全过：工具自动验收/失败提示/回滚与撤回、低分 `low_score` 提示、插件归档与回滚、mock 视觉端点（校验 `data:image/png;base64`、OCR 提示词、Bearer 头）+ 无配置 `[config]` + 越界 `[path]`、`eval.run` 内置 8/8 与自定义 2/2、报告对比、`tool.search` 可发现 `eval.run` / `image.describe`。
+- daemon `/health`：`tool_count=238`（常驻核心 44 个）。
+
+### 已知边界
+- `image.describe` 依赖视觉端点（环境变量或已启用的视觉模型路由），没有配置时只报 `config` 不伪造结果；`eval.run` 的自定义套件在项目根真实执行写类工具，写出的文件会保留；工具/插件归档各保留最近 10 份历史。
+- PDF 文本抽取为尽力而为（扫描件 / 特殊字体可能缺字或乱序）；`doc.render` 的 PDF 使用标准中文字体名，阅读器需自备中文字体。
+- CLI 全局参数解析会把任意位置的 `--version` 当版本旗标（给工具传 `version` 参数请走 HTTP/界面）。
+
+---
+
 ## Unreleased · 玉衡 YUHENG（S1 基座与发布）
 
 ### 变更

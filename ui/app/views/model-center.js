@@ -437,9 +437,16 @@ export function mountModelCenter({ api, toast, confirmGate, onModelChanged }) {
     $('mcCompressBtn').addEventListener('click', async () => {
       const msg = $('mcBudgetMsg');
       const session = ($('mcSession').value || 'main').trim() || 'main';
+      const ok = await confirmGate({
+        title: '立即压缩会话历史',
+        desc: `会把会话「${session}」较早的消息折叠成摘要（原文归档到 compressed_archive，可恢复）。`,
+        detail: `POST /agent/context/compress · session=${session}`,
+        okText: '压缩',
+      });
+      if (!ok) return;
       msg.textContent = '正在压缩…';
       try {
-        const d = await api.control('/agent/context/compress', { session });
+        const d = await api.post('/agent/context/compress', { session });
         if (d && d.compressed) {
           const n = (d.before_messages || 0) - (d.after_messages || 0);
           msg.textContent = `已压缩 ${n} 条旧消息，原文已归档可恢复`;

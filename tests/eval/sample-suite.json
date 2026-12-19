@@ -1,0 +1,19 @@
+{
+  "schema": "yuheng/eval-suite@1",
+  "cases": [
+    {
+      "id": "read_ok",
+      "title": "读文件成功",
+      "tool": "fs.read",
+      "args": { "path": "README.md" },
+      "expect": { "ok": true, "contains": "玉衡", "keys": ["content", "size"] }
+    },
+    {
+      "id": "guard",
+      "title": "越界被拒",
+      "tool": "fs.read",
+      "args": { "path": "../secret.txt" },
+      "expect": { "ok": false, "error_code": "path" }
+    }
+  ]
+}

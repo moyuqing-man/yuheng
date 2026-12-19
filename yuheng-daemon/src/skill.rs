@@ -1669,8 +1669,14 @@ pub struct Loaded {
     pub audit_map: HashMap<String, Audit>,
 }
 
+/// 技能 id 归一：大小写与 `-`/`_` 差异不算不同名（文件名常用连字符、内部 id 常用下划线）。
+pub fn norm_skill_id(id: &str) -> String {
+    id.trim().to_ascii_lowercase().replace('-', "_")
+}
+
 impl Loaded {
-    /// 按 id 找技能；支持别名（如 `opinion.card` → `core.advise`）。
+    /// 按 id 找技能；支持别名（如 `opinion.card` → `core.advise`），
+    /// 并兼容文件名与内部 id 的连接符差异（`design.whole-first` 与 `design.whole_first` 视为同一个）。
     pub fn resolve(&self, id: &str) -> Option<&Skill> {
         let id = id.trim();
         if let Some(s) = self.skills.iter().find(|s| s.id == id) {
@@ -1682,9 +1688,28 @@ impl Loaded {
             }
         }
         // 兜底：别名直接写在技能自身 aliases 里
+        if let Some(s) = self.skills.iter().find(|s| s.aliases.iter().any(|a| a == id)) {
+            return Some(s);
+        }
+        // 连接符/大小写归一后再比一次（M0 遗留问题 1）
+        let want = norm_skill_id(id);
         self.skills
             .iter()
-            .find(|s| s.aliases.iter().any(|a| a == id))
+            .find(|s| norm_skill_id(&s.id) == want)
+            .or_else(|| {
+                self.skills.iter().find(|s| {
+                    s.aliases.iter().any(|a| norm_skill_id(a) == want)
+                })
+            })
+            .or_else(|| {
+                self.aliases.iter().find_map(|(k, v)| {
+                    if norm_skill_id(k) == want {
+                        self.skills.iter().find(|s| &s.id == v)
+                    } else {
+                        None
+                    }
+                })
+            })
     }
 
     pub fn audit_for(&self, id: &str) -> Option<&Audit> {
@@ -2244,6 +2269,12 @@ mod tests {
             ToolInfo::new("fwlab.prepare", true, false),
             ToolInfo::new("fwlab.run", true, true),
             ToolInfo::ro("fwlab.report"),
+            // M5：PCB 设计技能依赖 pcb-design 插件提供的 5 个工具（lib/dfm 只读，sch/route/pack 写盘）。
+            ToolInfo::ro("pcb.lib"),
+            ToolInfo::new("pcb.sch", true, false),
+            ToolInfo::new("pcb.route", true, false),
+            ToolInfo::ro("pcb.dfm"),
+            ToolInfo::new("pcb.pack", true, false),
         ]
     }
 
@@ -2300,6 +2331,27 @@ mod tests {
                 archive_ids: &[],
             },
         )
+    }
+
+    #[test]
+    fn resolve_accepts_hyphen_alias_of_underscore_id() {
+        // M0 遗留问题 1：文件名 design.whole-first.json 与内部 id design.whole_first 不一致
+        let mut sk = base_skill("design.whole_first");
+        sk.aliases = vec!["whole-first".into()];
+        let loaded = Loaded {
+            skills: vec![sk],
+            broken: Vec::new(),
+            disabled: Vec::new(),
+            candidates: Vec::new(),
+            need_merge: Vec::new(),
+            aliases: HashMap::new(),
+            policy: Policy::default(),
+            audit_map: HashMap::new(),
+        };
+        assert!(loaded.resolve("design.whole_first").is_some());
+        assert!(loaded.resolve("design.whole-first").is_some());
+        assert!(loaded.resolve("DESIGN.WHOLE-FIRST").is_some());
+        assert!(loaded.resolve("nope").is_none());
     }
 
     #[test]

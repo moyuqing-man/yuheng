@@ -1,0 +1,72 @@
+{
+  "schema": "yuheng/plugins-lock@1",
+  "generated_by": "yuheng-daemon 0.4.0",
+  "plugins": [
+    {
+      "id": "core",
+      "version": "1.0.0",
+      "sha256": "66dd3604e347ed19a41fb7af2309aa10a7f36656cf987a23aca7ec543b733607",
+      "order": 0
+    },
+    {
+      "id": "hardware.pcb",
+      "version": "0.2.0",
+      "sha256": "8d7940c7fdafcaf32abc98d9572589f97c11ba42de99c8921de406332cc49ae6",
+      "order": 1
+    },
+    {
+      "id": "hardware.firmware",
+      "version": "0.1.0",
+      "sha256": "92227a41a2c0ed59b903cf7b4e5dbf494750e15c51a4be01b5ae5a34686c4ac5",
+      "order": 2
+    },
+    {
+      "id": "hardware.productchain",
+      "version": "0.1.0",
+      "sha256": "4ced662f3b1744964b192a89b7774d56e293dd6a018b1e4127777617016b2a76",
+      "order": 3
+    },
+    {
+      "id": "physics.lab",
+      "version": "0.1.0",
+      "sha256": "cf10f8c7c59fd087ec879bb1f8c4703334dd724e1b34b661f8b27c947dfa6c4a",
+      "order": 4
+    },
+    {
+      "id": "team",
+      "version": "0.1.0",
+      "sha256": "02901964daabf60876f50d2c47008c83484b915f00f0a1bf976488333fc7f2e1",
+      "order": 5
+    },
+    {
+      "id": "assistant",
+      "version": "0.1.0",
+      "sha256": "95e35de7ed645ab649bf5e2a4ff56f51fea48d75bdf7b3b7faeb22fc11d6884c",
+      "order": 6
+    },
+    {
+      "id": "mobile",
+      "version": "0.1.0",
+      "sha256": "fd6d44b0a21fa8550d73a3b4458dde42e9e9fb7021c01da96933829810fec399",
+      "order": 7
+    },
+    {
+      "id": "voice",
+      "version": "0.1.0",
+      "sha256": "5120068f384293e43515264c3b10507389d8b612f20b6035d38082e7f10ed2aa",
+      "order": 8
+    },
+    {
+      "id": "web",
+      "version": "0.1.0",
+      "sha256": "be88644c4a4ba7667416374f94fdde073be033ddd4c1982da902f334009a818a",
+      "order": 9
+    },
+    {
+      "id": "admin",
+      "version": "1.0.0",
+      "sha256": "3b60349bb4048552b0ed3db82cf39de5fd8de77516ffa33f0fc707ed42f4fdeb",
+      "order": 10
+    }
+  ]
+}

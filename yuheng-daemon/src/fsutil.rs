@@ -35,7 +35,8 @@ pub fn safe_path(root: &Path, rel: &str) -> Result<PathBuf, ToolError> {
     Ok(canon)
 }
 
-/// 写文件用的路径检查：目标可以不存在，但上级目录必须存在且在项目根内。
+/// 写文件/建目录用的路径检查：目标及其上级都可以不存在（fs.write 会自动建父目录），
+/// 但最近的已存在祖先必须在项目根内，防止借符号链接跳出根目录。
 pub fn safe_new_path(root: &Path, rel: &str) -> Result<PathBuf, ToolError> {
     let raw = Path::new(rel);
     if raw.is_absolute() {
@@ -55,18 +56,30 @@ pub fn safe_new_path(root: &Path, rel: &str) -> Result<PathBuf, ToolError> {
         }
     }
     let joined = root.join(raw);
-    if let Some(parent) = joined.parent() {
-        let pc = parent
-            .canonicalize()
-            .map_err(|e| perr(format!("上级目录不存在: {} ({})", parent.display(), e)))?;
-        let rc = root
-            .canonicalize()
-            .map_err(|e| perr(format!("项目根不可访问: {}", e)))?;
-        if !pc.starts_with(&rc) {
-            return Err(perr("拒绝写入项目根之外的路径"));
+    let rc = root
+        .canonicalize()
+        .map_err(|e| perr(format!("项目根不可访问: {}", e)))?;
+    // 从目标向上找第一个已存在的祖先（跳过空路径），canonicalize 后核对是否仍在根内
+    let mut probe: Option<&Path> = joined.parent();
+    let mut found: Option<PathBuf> = None;
+    while let Some(p) = probe {
+        if p.as_os_str().is_empty() {
+            break;
         }
+        if p.exists() {
+            let pc = p
+                .canonicalize()
+                .map_err(|e| perr(format!("上级目录不可访问: {} ({})", p.display(), e)))?;
+            found = Some(pc);
+            break;
+        }
+        probe = p.parent();
     }
-    Ok(joined)
+    match found {
+        Some(pc) if pc.starts_with(&rc) => Ok(joined),
+        Some(_) => Err(perr("拒绝写入项目根之外的路径")),
+        None => Err(perr("项目根不可访问")),
+    }
 }
 
 /// 写前备份：把已存在的目标复制到 `runs/agent/backup/<毫秒>_<tag>_<路径>`。
@@ -416,6 +429,19 @@ mod tests {
         let err = restore_backup(&root, &e.id, "ui:2").unwrap_err();
         assert_eq!(err.code, "corrupt");
         assert_eq!(fs::read_to_string(&target).unwrap(), "changed");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn new_path_allows_missing_parents_but_blocks_escape() {
+        let root = tmp_root("newpath");
+        // 多级尚不存在的目录：目标路径可用（fs.write 随后自动建父目录）
+        let p = safe_new_path(&root, "docs/notes/a.md").unwrap();
+        assert_eq!(p, root.join("docs").join("notes").join("a.md"));
+        // 越界一律拒绝
+        assert!(safe_new_path(&root, "../escape.txt").is_err());
+        assert!(safe_new_path(&root, "docs/../../escape.txt").is_err());
+        assert!(safe_new_path(&root, "C:/Windows/x.txt").is_err());
         let _ = fs::remove_dir_all(&root);
     }
 }

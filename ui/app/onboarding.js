@@ -7,7 +7,7 @@ export const ONBOARDING_STEPS = [
   {
     id: 'welcome',
     title: '欢迎使用玉衡 YUHENG',
-    body: '数据默认留在本机；模型可选本地或云端；写文件/执行命令需要你批准。你可以先随便看看，之后在「设置」里重新打开本引导。',
+    body: '玉衡不属于任何组织或平台，它属于你自己：数据默认留在本机，模型可选本地或云端，写文件/执行命令需要你批准，不知道的事才联网去查。你可以先随便看看，之后在「设置」里重新打开本引导。',
     primary: '先随便看看',
   },
   {
@@ -76,7 +76,7 @@ export function initOnboarding({ switchView, onOpenModelCenter, toast }) {
     judge.hidden = true;
     judge.innerHTML = `
       <div class="onboarding-card onboarding-card--judge" role="dialog" aria-modal="true" aria-labelledby="judgeTitle">
-        <div class="onboarding-card__step">评委 3 分钟路径</div>
+        <div class="onboarding-card__step">3 分钟上手路径</div>
         <h3 id="judgeTitle">从真实数据开始，不自动执行写操作</h3>
         <div id="judgeList" class="judge-list"></div>
         <div class="onboarding-card__ops">

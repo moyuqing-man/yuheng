@@ -691,7 +691,7 @@ pub fn run_agent(
     let id_card = card(c, project, agent_id)?;
     let can_write = b(&id_card, "can_write");
     let whitelist = tool_whitelist(can_write);
-    let schema = crate::agent::tools_schema_whitelist(&whitelist);
+    let schema = crate::agent::tools_schema_whitelist(root, &whitelist);
     let mut sys = s(&id_card, "system_prompt");
     if !extra_system.trim().is_empty() {
         sys.push_str("\n\n【本次场景】\n");
@@ -768,7 +768,7 @@ pub fn run_agent(
                 .unwrap_or("")
                 .to_string();
             let f = tc.get("function").cloned().unwrap_or_else(Json::obj);
-            let name = s(&f, "name");
+            let name = crate::agent::canonical_tool_name(&s(&f, "name"));
             let raw = {
                 let v = f.get("arguments").map(|x| match x {
                     Json::Str(t) => t.clone(),

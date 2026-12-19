@@ -1,7 +1,8 @@
-# 玉衡 YUHENG · 个人自部署私有化工程 Agent 平台
+# 玉衡 YUHENG · 属于你自己的工程 Agent
 
-> 装在自己电脑上、数据留在本机的工程 Agent：把需求与资料编译成**可制造、可验证、可改版**的工程资产；
-> 个人助手派活，工程 Agent 执行，所有门禁结论都能回到真实报告文件。
+> 属于你自己的工程 Agent——不隶属于任何组织或平台，装在自己电脑上、数据留在本机：
+> 把需求与资料编译成**可制造、可验证、可改版**的工程资产；
+> 个人助手派活，工程 Agent 执行，所有门禁结论都能回到真实报告文件；不知道的事才联网去查。
 >
 > 英文名 **YUHENG**，内部标识 `yuheng`。样件名 `Gauss-9`、`Luma`、`bike-hook` 等保留为演示样件，不再充当产品名；已移除的无人机样件不再作为默认演示数据。
 >
@@ -272,7 +273,7 @@ cookie jar 等同于本机会话凭证，应放在临时目录并在用完后删
 ## 6. 当前状态
 
 实时统计见 [docs/STATUS.md](docs/STATUS.md)（由 `python tools/gen_status.py` 从真实文件生成）。
-当前内核版本 `0.3.0`；CI 见 `.github/workflows/ci.yml`（品牌/权重守卫、Python 编译、前端语法、`cargo test --locked`、`cargo clippy`、release 构建、启动冒烟）。
+当前内核版本 `0.4.0`；CI 见 `.github/workflows/ci.yml`（品牌/权重守卫、Python 编译、前端语法、`cargo test --locked`、`cargo clippy`、release 构建、启动冒烟）。
 
 ## 7. 品牌迁移（玉衡 YUHENG）
 

@@ -626,6 +626,95 @@ pub fn report(root: &Path, port: u16, redact: bool) -> Json {
         }
     }
 
+    /* 6.5) 代码环境（env.check）：python / node / cargo / rust-analyzer / pylsp 与自动配置入口 */
+    {
+        let env = crate::envsetup::check(root);
+        let ok_of = |k: &str| {
+            env.get("tools")
+                .and_then(|t| t.get(k))
+                .and_then(|x| x.get("found"))
+                .and_then(|x| x.as_bool())
+                .unwrap_or(false)
+        };
+        let py = ok_of("python");
+        let node = ok_of("node");
+        let cargo = ok_of("cargo");
+        let ra = ok_of("rust_analyzer");
+        let pylsp = ok_of("pylsp");
+        let mut parts: Vec<&str> = Vec::new();
+        if py {
+            parts.push("python");
+        }
+        if node {
+            parts.push("node");
+        }
+        if cargo {
+            parts.push("cargo");
+        }
+        if ra {
+            parts.push("rust-analyzer");
+        }
+        if pylsp {
+            parts.push("pylsp");
+        }
+        let missing: Vec<&str> = [
+            ("python", py),
+            ("node", node),
+            ("cargo", cargo),
+            ("rust-analyzer", ra),
+            ("pylsp", pylsp),
+        ]
+        .iter()
+        .filter(|(_, ok)| !*ok)
+        .map(|(n, _)| *n)
+        .collect();
+        if missing.is_empty() {
+            push_check(
+                &mut checks,
+                obj_check(
+                    "code_env",
+                    "代码环境",
+                    "ok",
+                    &format!("已就绪：{}", parts.join(" / ")),
+                    "代码诊断、测试与文档工具可直接使用；解析结果可用 env.setup 固化到项目环境配置",
+                    None,
+                ),
+            );
+        } else if py || node || cargo {
+            push_check(
+                &mut checks,
+                obj_check(
+                    "code_env",
+                    "代码环境",
+                    "warn",
+                    &format!("可用：{}；缺：{}", parts.join(" / "), missing.join(" / ")),
+                    "缺的项会按兜底降级（如 rust-analyzer 缺失退回 cargo check）；可运行 env.setup 自动探测并安装到项目环境",
+                    Some((
+                        "env_setup",
+                        "自动配置代码环境",
+                        "yuheng tool env.setup --install 1 --yes，或在对话里让 Agent 调 env.setup；只写项目配置与 .venv / rustup 组件，不改系统 PATH",
+                    )),
+                ),
+            );
+        } else {
+            push_check(
+                &mut checks,
+                obj_check(
+                    "code_env",
+                    "代码环境",
+                    "warn",
+                    "未检测到 python / node / cargo 等代码工具链",
+                    "文档渲染/阅读与只读浏览不依赖它们；代码诊断、测试与脚本链路需要至少一个运行时",
+                    Some((
+                        "env_setup",
+                        "查看 / 自动配置代码环境",
+                        "yuheng tool env.setup --yes 查看探测结果并按提示安装工具链",
+                    )),
+                ),
+            );
+        }
+    }
+
     /* 7) 端口占用 */
     if port_open(port) {
         push_check(

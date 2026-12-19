@@ -13,6 +13,7 @@ function memStorage(init = {}) {
 
 // 1) 四步引导：欢迎/边界、连接模型、认识工作区、第一个任务
 assert.strictEqual(ONBOARDING_STEPS.length, 4);
+assert.ok(ONBOARDING_STEPS[0].body.includes('属于你自己'));
 assert.ok(ONBOARDING_STEPS[0].body.includes('数据默认留在本机'));
 assert.ok(ONBOARDING_STEPS[0].body.includes('写文件/执行命令需要你批准'));
 assert.ok(ONBOARDING_STEPS[1].body.includes('模型中心'));

@@ -177,6 +177,19 @@
 .model-chip.is-readonly{border-color:rgba(255,168,39,.4);color:var(--amber)}
 .cmd-btn span{color:var(--text-3);font-size:12px}
 .cmd-btn kbd{margin-left:4px}
+.ctx-chip{
+  display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;border-radius:var(--r-sm);
+  border:1px solid var(--line);background:rgba(255,255,255,.025);color:var(--text-2);font-size:12px;
+  transition:border-color var(--d-2),background var(--d-2),color var(--d-2);
+}
+.ctx-chip:hover{border-color:var(--line-3);color:var(--text);background:rgba(255,255,255,.045)}
+.ctx-chip>span:first-of-type{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ctx-chip__bar{width:34px;height:4px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;flex:none}
+.ctx-chip__bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent-2),var(--accent));transition:width .35s var(--e-arrive)}
+.ctx-chip.is-warn{border-color:rgba(255,168,39,.45);color:var(--amber)}
+.ctx-chip.is-warn .ctx-chip__bar i{background:var(--amber)}
+.ctx-chip.is-danger{border-color:rgba(255,59,48,.55);color:var(--accent)}
+.ctx-chip.is-danger .ctx-chip__bar i{background:var(--accent)}
 
 .icon-btn{
   position:relative;display:grid;place-items:center;width:32px;height:32px;border-radius:var(--r-sm);
@@ -193,4 +206,78 @@
 .stage{position:relative;flex:1;min-height:0}
 .view{position:absolute;inset:0;overflow:hidden}
 .view.is-entering{animation:viewIn var(--d-2) var(--e-arrive) both}
+
+/* =========================================================
+   M6 · 4 组导航 / 侧栏折叠 / 顶栏瘦身 / 右手抽屉
+   ========================================================= */
+.app{transition:grid-template-columns .18s var(--e-std)}
+.app.is-railed{grid-template-columns:56px minmax(0,1fr)}
+
+.rail__head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.rail__head .brand{flex:1;min-width:0}
+.rail__toggle{color:var(--text-3);flex:none}
+.rail__toggle .ico{transform:rotate(180deg);transition:transform var(--d-2) var(--e-std)}
+.app.is-railed .rail__toggle .ico{transform:rotate(0)}
+
+.nav__sub{display:flex;flex-direction:column;gap:2px;margin:0 0 4px;padding-left:30px}
+.nav__subitem{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:var(--r-xs);color:var(--text-3);font-size:12.5px;text-align:left}
+.nav__subitem:hover{color:var(--text);background:rgba(255,255,255,.03)}
+.nav__subitem.is-active{color:var(--accent);background:rgba(255,59,48,.07)}
+.nav__subitem .nav__badge{margin-left:auto}
+
+/* 折叠态：56px 图标轨道（文字、子导航、列表全部收起，靠 title 出提示） */
+.app.is-railed .brand__text,
+.app.is-railed .new-chat span,
+.app.is-railed .new-chat kbd,
+.app.is-railed .nav__item span,
+.app.is-railed .nav__sub,
+.app.is-railed .rail__scroll,
+.app.is-railed .user__meta,
+.app.is-railed .rail__head .brand{display:none}
+.app.is-railed .rail{padding:14px 8px 10px;align-items:center}
+.app.is-railed .rail__head{justify-content:center}
+.app.is-railed .new-chat{width:40px;padding:0;justify-content:center;margin:0 auto}
+.app.is-railed .nav{width:100%;align-items:center;margin-top:10px}
+.app.is-railed .nav__item{width:40px;justify-content:center;padding:0}
+.app.is-railed .nav__item.is-active::before{left:-8px}
+.app.is-railed .rail__foot{width:100%;display:flex;justify-content:center}
+.app.is-railed .user{justify-content:center;padding:0}
+
+/* 顶栏瘦身：模式/上下文/手机配对收进设置与输入框，状态详情走 hover */
+#modeChip,#ctxChip,#btnMobile{display:none!important}
+#wsChip b{display:none}
+#liveMeta{display:none}
+.status{cursor:default}
+
+/* 右手检查面板：默认收起；Ctrl+J / 顶栏按钮展开成右侧抽屉（不推挤布局） */
+.app:not(.show-inspector) .inspector{display:none}
+.app.show-inspector .inspector{
+  position:fixed;inset:0 0 0 auto;z-index:80;display:block;
+  width:min(380px,92vw);padding:14px;overflow:auto;
+  background:var(--ink-900);border-left:1px solid var(--line);
+  box-shadow:-24px 0 48px rgba(0,0,0,.5);
+}
+
+@media (max-width:640px){
+  /* M6：窄屏侧栏变底部 Tab 栏，检查面板变浮层抽屉 */
+  .app,.app.is-railed{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto}
+  .topbar{grid-column:1;grid-row:1}
+  .stage{grid-column:1;grid-row:2}
+  .rail{grid-column:1;grid-row:3;flex-direction:row;align-items:center;gap:8px;
+    border-right:0;border-top:1px solid var(--line);padding:6px 8px;overflow-x:auto;overflow-y:hidden}
+  .rail__head,.rail__scroll{display:none}
+  .new-chat{width:44px;height:40px;flex:none;justify-content:center;padding:0;margin:0}
+  .new-chat span,.new-chat kbd{display:none}
+  .nav,.app.is-railed .nav{flex-direction:row;gap:4px;margin:0;flex:1;justify-content:space-around;align-items:center;width:auto}
+  .nav__item,.app.is-railed .nav__item{flex-direction:column;gap:2px;height:46px;width:58px;padding:2px 0;justify-content:center;font-size:10.5px}
+  .app.is-railed .nav__item span{display:inline}
+  .nav__item .ico{width:17px;height:17px}
+  .nav__sub{display:none!important}
+  .rail__foot,.app.is-railed .rail__foot{margin:0;padding:0;border:0;width:auto}
+  .rail__foot .quota{display:none}
+  .user,.app.is-railed .user{width:40px;justify-content:center;padding:0}
+  .user__meta{display:none}
+  .user__avatar{width:28px;height:28px}
+  .app.show-inspector .inspector{width:92vw;padding:12px}
+}
 

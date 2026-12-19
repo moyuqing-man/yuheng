@@ -1,6 +1,6 @@
 {
   "schema": "yuheng/skills.lock@1",
-  "generated_at": "20261217",
+  "generated_at": "20261219",
   "aliases": {
     "opinion.card": "core.advise"
   },
@@ -112,6 +112,16 @@
       "version": "0.1.0",
       "path": "skills/guard.plan.json",
       "sha256": "f08864e03117395d77ae50ca3bc508fa74841be330edc1fefdcdc31d814d73c8",
+      "weight": 0,
+      "source": "builtin",
+      "builtin": true,
+      "aliases": []
+    },
+    {
+      "id": "pcb.design",
+      "version": "0.1.0",
+      "path": "skills/pcb.design.json",
+      "sha256": "d054cca96ce37a5792d22de0b83987694b0ecaf5f9e73c2404812661c8df5fbf",
       "weight": 0,
       "source": "builtin",
       "builtin": true,

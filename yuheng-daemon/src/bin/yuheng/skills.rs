@@ -32,15 +32,20 @@ fn now_ts() -> f64 {
         .unwrap_or(0.0)
 }
 
-fn known_tools() -> Vec<ToolInfo> {
-    crate::registry::all()
+fn known_tools(root: &Path) -> Vec<ToolInfo> {
+    let mut out: Vec<ToolInfo> = crate::registry::all()
         .iter()
         .map(|t| match t.safety {
             crate::registry::Safety::ReadOnly => ToolInfo::ro(t.name),
             crate::registry::Safety::WritesFs => ToolInfo::new(t.name, true, false),
             crate::registry::Safety::Executes => ToolInfo::new(t.name, true, true),
         })
-        .collect()
+        .collect();
+    // 会话级自制工具（local.<name>）也算已知工具：自造技能可以直接编排它们
+    for n in crate::localtools::names(root) {
+        out.push(ToolInfo::new(&format!("local.{}", n), false, true));
+    }
+    out
 }
 
 fn known_names(infos: &[ToolInfo]) -> Vec<String> {
@@ -223,8 +228,23 @@ fn resolve_or_err(
 /// 列出技能：按 domain 分组（兼容旧结构）+ by_group（内置/外部/草稿）+ 待审查队列 +
 /// 合法性徽标（legal/weight/builtin/level）+ 合并候选 need_merge + 策略 + lock 状态。
 pub fn skill_list(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
+    if flag(args, "template") {
+        let mut o = Json::obj();
+        o.set("schema", Json::Str(skill::SCHEMA.into()));
+        o.set(
+            "standard",
+            Json::Arr(SKILL_STANDARD.iter().map(|s| Json::Str((*s).into())).collect()),
+        );
+        o.set("template", skill_template_json());
+        o.set("doc", Json::Str(SKILL_DOC.into()));
+        o.set(
+            "note",
+            Json::Str("照着 template 填 skill.create；缺必填项、步骤没写 desc、未声明占位符都会被拒绝；tools 数组可把工具和技能一起入库。".into()),
+        );
+        return Ok(o);
+    }
     let domain = args.get("domain").map(|s| s.trim()).unwrap_or("");
-    let infos = known_tools();
+    let infos = known_tools(root);
     let known = known_names(&infos);
     let mut loaded = skill::load_all(root, &infos);
     if !domain.is_empty() {
@@ -331,7 +351,7 @@ pub fn skill_get(root: &Path, args: &HashMap<String, String>) -> Result<Json, To
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
         .ok_or_else(|| err("usage", "缺少 id"))?;
-    let infos = known_tools();
+    let infos = known_tools(root);
     let known = known_names(&infos);
     let loaded = skill::load_all(root, &infos);
     let sk = resolve_or_err(&loaded, id)?;
@@ -367,7 +387,7 @@ pub fn skill_run(root: &Path, args: &HashMap<String, String>) -> Result<Json, To
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
         .ok_or_else(|| err("usage", "缺少 id"))?;
-    let infos = known_tools();
+    let infos = known_tools(root);
     let known = known_names(&infos);
     let loaded = skill::load_all(root, &infos);
     let sk = resolve_or_err(&loaded, id)?;
@@ -552,7 +572,7 @@ pub fn skill_dryrun(root: &Path, args: &HashMap<String, String>) -> Result<Json,
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
         .ok_or_else(|| err("usage", "缺少 id"))?;
-    let infos = known_tools();
+    let infos = known_tools(root);
     let known = known_names(&infos);
     let loaded = skill::load_all(root, &infos);
     let sk = resolve_or_err(&loaded, id)?;
@@ -726,7 +746,7 @@ pub fn skill_dryrun(root: &Path, args: &HashMap<String, String>) -> Result<Json,
 /// 合法性审计：不带 id 审计全部；带 id 返回单条（含非法原因）。
 pub fn skill_audit(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
     let id = args.get("id").map(|s| s.trim()).unwrap_or("");
-    let infos = known_tools();
+    let infos = known_tools(root);
     let known = known_names(&infos);
     let loaded = skill::load_all(root, &infos);
 
@@ -854,7 +874,7 @@ pub fn skill_merge(root: &Path, args: &HashMap<String, String>) -> Result<Json, 
         return Err(err("usage", "ids 至少需要 2 个技能 id"));
     }
 
-    let infos = known_tools();
+    let infos = known_tools(root);
     let known = known_names(&infos);
     let loaded = skill::load_all(root, &infos);
     let mut parents: Vec<Skill> = Vec::new();
@@ -1115,7 +1135,7 @@ pub fn skill_import(root: &Path, args: &HashMap<String, String>) -> Result<Json,
     }
 
     // 语义 + 八条合法性审计（按草稿区路径 skills/_draft/<id>.json 审）
-    let infos = known_tools();
+    let infos = known_tools(root);
     let loaded = skill::load_all(root, &infos);
     let mut problems: Vec<String> = Vec::new();
     match Skill::parse(&v) {
@@ -1196,7 +1216,7 @@ pub fn skill_export(root: &Path, args: &HashMap<String, String>) -> Result<Json,
     if id.is_empty() {
         return Err(err("usage", "缺少 id"));
     }
-    let infos = known_tools();
+    let infos = known_tools(root);
     let loaded = skill::load_all(root, &infos);
     let sk = resolve_or_err(&loaded, id)?;
     let raw = fs::read_to_string(root.join(&sk.path)).unwrap_or_default();
@@ -1217,7 +1237,7 @@ pub fn skill_review(root: &Path, args: &HashMap<String, String>) -> Result<Json,
         .map(|x| x.trim().to_ascii_lowercase())
         .unwrap_or_default();
     let id = args.get("id").map(|x| x.trim().to_string()).unwrap_or_default();
-    let infos = known_tools();
+    let infos = known_tools(root);
     let known = known_names(&infos);
     if action.is_empty() {
         let loaded = skill::load_all(root, &infos);
@@ -1355,10 +1375,44 @@ pub fn skill_delete_draft(root: &Path, args: &HashMap<String, String>) -> Result
     ))
 }
 
+/// 技能摘要（常驻系统提示词）：一行一个技能，只给 id + 类型 + 一句话。
+/// 完整输入契约与步骤留在 `skill.get`，避免把技能全文塞进提示词（§5.1「技能摘要常驻」）。
+pub fn summary_prompt(root: &Path) -> String {
+    let infos = known_tools(root);
+    let loaded = skill::load_all(root, &infos);
+    // workflow 在前（可执行），policy 在后（只约定行为）；同组按 id 稳定排序
+    let mut items: Vec<&Skill> = loaded.skills.iter().collect();
+    items.sort_by(|a, b| a.is_policy().cmp(&b.is_policy()).then_with(|| a.id.cmp(&b.id)));
+    let mut lines: Vec<String> = Vec::new();
+    for sk in items {
+        let text = if sk.summary.trim().is_empty() {
+            sk.when.trim().to_string()
+        } else {
+            sk.summary.trim().to_string()
+        };
+        let text = text.replace('\n', " ").replace('\r', " ");
+        lines.push(format!(
+            "- {}（{} · {}）：{}",
+            sk.id,
+            sk.kind,
+            sk.name,
+            cut(&text, 64)
+        ));
+    }
+    if lines.is_empty() {
+        return String::new();
+    }
+    format!(
+        "可用技能 {} 个（先 skill.get 看输入与步骤，再用 skill.run 执行；policy 技能只约定行为、没有工具步骤）：\n{}",
+        lines.len(),
+        lines.join("\n")
+    )
+}
+
 /// 把适用于对话/助手/团队的 policy 技能规则拼成提示段（供 agent system prompt 注入）。
 /// 这样 `core.think_ahead` / `core.advise` / `core.dispatch` / `assistant.proactive` 的约定对模型生效。
 pub fn policy_prompt(root: &Path) -> String {
-    let infos = known_tools();
+    let infos = known_tools(root);
     let loaded = skill::load_all(root, &infos);
     let mut out = String::new();
     for sk in &loaded.skills {
@@ -1395,6 +1449,448 @@ pub fn policy_prompt(root: &Path) -> String {
         }
     }
     out
+}
+
+/* ------------------------------ 自造技能（skill.create） ------------------------------ */
+
+pub const SKILL_DOC: &str = "docs/技能入库规范.md";
+
+/// 技能入库标准（`skill.list --template=1` 原样返回给模型）。
+pub const SKILL_STANDARD: &[&str] = &[
+    "1. id 形如 domain.verb（小写字母/数字/下划线，至少一个点，≤80），如 log.analyze；不能与内置/草稿技能重名。",
+    "2. 必填：name、summary（一句话，≤120 字，进系统提示的技能摘要）、when（什么时候该用）、not_for（什么时候不该用/哪里不适用）。",
+    "3. steps 至少 1 步：每步写明 tool（注册表工具或已登记的 local.<name>）和 desc（这一步做什么）；参数用 ${输入名} 引用输入；不能调 skill.run（防套娃）；不能内嵌脚本（脚本请用 tools 一起入库成 local 工具）。",
+    "4. expects 至少 1 条期望产物路径（验收判据，相对项目根，不含 ..）。",
+    "5. 输入：inputs 可显式给出 [{\"name\",\"type\",\"required\",\"default\",\"desc\"}]；留空则从 ${占位符} 自动推断（必填 string）。",
+    "6. 技能可包含工具：可选 tools 数组（每项符合 tool.create 入库标准）先入库，steps 再引用；risk 按步骤工具自动声明，八条审计通过才落盘。",
+    "7. 落盘 .yuheng/skills/<id>.json（外部技能，weight 60，pending_review，可立即 skill.get / skill.run，可在技能页审查/删除）；同名外部技能允许覆盖。",
+];
+
+fn skill_template_json() -> Json {
+    let mut t = Json::obj();
+    t.set("id", Json::Str("log.analyze".into()));
+    t.set("name", Json::Str("日志分析".into()));
+    t.set("summary", Json::Str("统计日志目录里文件与错误行".into()));
+    t.set("when", Json::Str("用户要快速看日志概况时".into()));
+    t.set("not_for", Json::Str("需要按业务字段做复杂聚合、或超大日志流式处理".into()));
+    t.set("domain", Json::Str("generic".into()));
+    let mut st = Json::obj();
+    st.set("id", Json::Str("s1".into()));
+    st.set("tool", Json::Str("local.count_lines".into()));
+    let mut sa = Json::obj();
+    sa.set("path", Json::Str("${file}".into()));
+    st.set("args", sa);
+    st.set("desc", Json::Str("统计目标文件行数".into()));
+    t.set("steps", Json::Arr(vec![st]));
+    t.set("expects", Json::Arr(vec![Json::Str("out/report.md".into())]));
+    t.set("hint", Json::Str("先把 file 传成相对项目根的路径；跑完核对 expects 产物是否存在。".into()));
+    t.set("tools", Json::Arr(vec![template_json_for_skill()]));
+    t
+}
+
+fn template_json_for_skill() -> Json {
+    let mut tpl = Json::obj();
+    tpl.set("name", Json::Str("count_lines".into()));
+    tpl.set("title", Json::Str("统计文件行数".into()));
+    tpl.set("version", Json::Str("1.0.0".into()));
+    tpl.set("category", Json::Str("text".into()));
+    tpl.set("description", Json::Str("统计文本文件行数".into()));
+    tpl.set("when", Json::Str("需要知道文本文件行数时".into()));
+    tpl.set("not_for", Json::Str("二进制文件或需要按字段统计的任务".into()));
+    tpl.set("interpreter", Json::Str("python".into()));
+    let mut p = Json::obj();
+    p.set("name", Json::Str("path".into()));
+    p.set("type", Json::Str("string".into()));
+    p.set("required", Json::Bool(true));
+    p.set("desc", Json::Str("要统计的文件（相对项目根）".into()));
+    tpl.set("params", Json::Arr(vec![p]));
+    tpl.set("outputs", Json::Str("stdout 一行 lines=<行数>".into()));
+    let mut ex = Json::obj();
+    let mut ea = Json::obj();
+    ea.set("path", Json::Str("README.md".into()));
+    ex.set("args", ea);
+    ex.set("expect", Json::Str("lines=".into()));
+    tpl.set("examples", Json::Arr(vec![ex]));
+    tpl.set("code", Json::Str("import os,json\na=json.loads(os.environ.get('YUHENG_ARGS','{}'))\nprint('lines=' + str(sum(1 for _ in open(a['path'], encoding='utf-8', errors='ignore'))))".into()));
+    tpl
+}
+
+fn json_obj_to_args(v: &Json) -> HashMap<String, String> {
+    let mut m: HashMap<String, String> = HashMap::new();
+    if let Json::Obj(kv) = v {
+        for (k, val) in kv {
+            match val {
+                Json::Str(s) => {
+                    m.insert(k.clone(), s.clone());
+                }
+                Json::Null => {}
+                other => {
+                    m.insert(k.clone(), other.to_compact());
+                }
+            }
+        }
+    }
+    m
+}
+
+fn scan_placeholders(tpl: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut rest = tpl;
+    while let Some(a) = rest.find("${") {
+        let after = &rest[a + 2..];
+        match after.find('}') {
+            Some(b) => {
+                let name = &after[..b];
+                if !name.is_empty() && !out.iter().any(|x| x == name) {
+                    out.push(name.to_string());
+                }
+                rest = &after[b + 1..];
+            }
+            None => break,
+        }
+    }
+    out
+}
+
+fn split_list_arg(raw: &str) -> Vec<String> {
+    let t = raw.trim();
+    if t.is_empty() {
+        return Vec::new();
+    }
+    if t.starts_with('[') {
+        if let Ok(v) = json::parse(t) {
+            if let Some(arr) = v.as_arr() {
+                return arr
+                    .iter()
+                    .filter_map(|x| match x {
+                        Json::Str(s) => Some(s.trim().to_string()),
+                        _ => None,
+                    })
+                    .filter(|s| !s.is_empty())
+                    .collect();
+            }
+        }
+    }
+    t.split(|c: char| c == ',' || c == '，' || c == '\n' || c == ';' || c == '；')
+        .map(|x| x.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+/// `skill.create`：把重复流程沉淀成外部技能（`.yuheng/skills/<id>.json`），
+/// 步骤可调用注册表工具或已登记的 `local.<name>`；自动推断输入、自动声明 risk、走八条审计。
+pub fn skill_create(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
+    let id = args.get("id").map(|s| s.trim().to_string()).unwrap_or_default();
+    if id.is_empty() {
+        return Err(err("usage", "缺少 id（形如 domain.verb，如 log.analyze）"));
+    }
+    let need = |key: &str| -> Result<String, ToolError> {
+        args.get(key)
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_string())
+            .ok_or_else(|| err("usage", format!("缺少 {}（skill.create 必填）", key)))
+    };
+    let name = need("name")?;
+    let summary = need("summary")?;
+    let when = need("when")?;
+    let not_for = need("not_for")?;
+    if summary.chars().count() > 120 {
+        return Err(err("usage", "summary 过长（≤120 字，会进系统提示的技能摘要）"));
+    }
+    if when.chars().count() > 200 || not_for.chars().count() > 200 {
+        return Err(err("usage", "when / not_for 各 ≤200 字"));
+    }
+    let steps_raw = need("steps")?;
+    let expects = split_list_arg(&need("expects")?);
+    if expects.is_empty() {
+        return Err(err("usage", "expects 至少给一个期望产物路径（验收判据）"));
+    }
+    let domain = args
+        .get("domain")
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("generic")
+        .to_string();
+    let hint = args.get("hint").map(|s| s.trim().to_string()).unwrap_or_default();
+    let inputs_raw = args.get("inputs").map(|s| s.trim()).unwrap_or("");
+
+    // 技能可包含工具：tools 数组先按工具入库标准入库，steps 随后就能引用它们
+    let mut bundled_tools: Vec<String> = Vec::new();
+    let tools_raw = args.get("tools").map(|s| s.trim()).unwrap_or("");
+    if !tools_raw.is_empty() {
+        let tv = json::parse(tools_raw)
+            .map_err(|e| err("usage", format!("tools JSON 解析失败：{}", e)))?;
+        let tarr = tv
+            .as_arr()
+            .ok_or_else(|| err("usage", "tools 需为 JSON 数组（每项同 tool.create 入库标准）"))?;
+        for (i, item) in tarr.iter().enumerate() {
+            if !matches!(item, Json::Obj(_)) {
+                return Err(err("usage", format!("tools[{}] 必须是 JSON 对象", i)));
+            }
+            let map = json_obj_to_args(item);
+            match crate::localtools::tool_create(root, &map) {
+                Ok(o) => {
+                    if let Some(n) = o.get("name").and_then(|x| x.as_str()) {
+                        bundled_tools.push(n.to_string());
+                    }
+                }
+                Err(e) => {
+                    return Err(err(
+                        "usage",
+                        format!("tools[{}] 入库失败（按 tool.create 标准）：{}", i, e.message),
+                    ))
+                }
+            }
+        }
+    }
+
+    let steps_v = json::parse(&steps_raw)
+        .map_err(|e| err("usage", format!("steps JSON 解析失败：{}", e)))?;
+    let steps_arr = steps_v
+        .as_arr()
+        .ok_or_else(|| err("usage", "steps 需为 JSON 数组"))?;
+    if steps_arr.is_empty() {
+        return Err(err("usage", "steps 不能为空"));
+    }
+    // 含 tools 时在工具入库之后再取已知工具表
+    let infos = known_tools(root);
+    let mut steps: Vec<Json> = Vec::new();
+    let mut tools_used: Vec<String> = Vec::new();
+    let mut writes_tool = false;
+    let mut exec_tool = false;
+    let mut placeholders_found: Vec<String> = Vec::new();
+    for (i, item) in steps_arr.iter().enumerate() {
+        let tool = s(item, "tool").trim().to_string();
+        if tool.is_empty() {
+            return Err(err("usage", format!("steps[{}] 缺少 tool", i)));
+        }
+        let step_desc = s(item, "desc").trim().to_string();
+        if step_desc.is_empty() {
+            return Err(err(
+                "usage",
+                format!("steps[{}]（{}）缺少 desc：技能入库标准要求每一步写清做什么", i, tool),
+            ));
+        }
+        if tool == "skill.run" {
+            return Err(err("usage", "步骤不能调用 skill.run（防套娃/自调用）"));
+        }
+        match infos.iter().find(|t| t.name == tool) {
+            Some(t) => {
+                if t.writes {
+                    writes_tool = true;
+                }
+                if t.executes {
+                    exec_tool = true;
+                }
+            }
+            None => {
+                return Err(err(
+                    "usage",
+                    format!(
+                        "steps[{}] 的工具 {} 不在注册表（也不是已登记的 local.<name>）：先 tool.create 造工具或检查名字",
+                        i, tool
+                    ),
+                ))
+            }
+        }
+        tools_used.push(tool.clone());
+        let mut st = Json::obj();
+        let sid = s(item, "id");
+        st.set(
+            "id",
+            Json::Str(if sid.trim().is_empty() {
+                format!("s{}", i + 1)
+            } else {
+                sid.trim().to_string()
+            }),
+        );
+        st.set("tool", Json::Str(tool));
+        let mut st_args = Json::obj();
+        if let Some(Json::Obj(kv)) = item.get("args") {
+            for (k, val) in kv {
+                let txt = match val {
+                    Json::Str(x) => x.clone(),
+                    Json::Null => String::new(),
+                    other => other.to_compact(),
+                };
+                for ph in scan_placeholders(&txt) {
+                    if !placeholders_found.contains(&ph) {
+                        placeholders_found.push(ph);
+                    }
+                }
+                st_args.set(k, Json::Str(txt));
+            }
+        }
+        st.set("args", st_args);
+        st.set("desc", Json::Str(step_desc));
+        let oe = s(item, "on_error");
+        if !oe.trim().is_empty() {
+            st.set(
+                "on_error",
+                Json::Str(if oe.trim() == "continue" { "continue".into() } else { "stop".into() }),
+            );
+        }
+        steps.push(st);
+    }
+
+    let mut inputs: Vec<Json> = Vec::new();
+    if !inputs_raw.is_empty() {
+        let iv = json::parse(inputs_raw)
+            .map_err(|e| err("usage", format!("inputs JSON 解析失败：{}", e)))?;
+        let arr = iv
+            .as_arr()
+            .ok_or_else(|| err("usage", "inputs 需为 JSON 数组"))?;
+        for it in arr {
+            let mut o = Json::obj();
+            for k in ["name", "type", "required", "default", "desc"] {
+                if let Some(v) = it.get(k) {
+                    o.set(k, v.clone());
+                }
+            }
+            inputs.push(o);
+        }
+    } else {
+        for ph in &placeholders_found {
+            let mut o = Json::obj();
+            o.set("name", Json::Str(ph.clone()));
+            o.set("type", Json::Str("string".into()));
+            o.set("required", Json::Bool(true));
+            o.set("default", Json::Str(String::new()));
+            o.set("desc", Json::Str(format!("自动推断的输入 {}", ph)));
+            inputs.push(o);
+        }
+    }
+
+    let mut v = Json::obj();
+    v.set("schema", Json::Str(skill::SCHEMA.into()));
+    v.set("id", Json::Str(id.clone()));
+    v.set("name", Json::Str(name));
+    v.set("version", Json::Str("0.1.0".into()));
+    v.set("domain", Json::Str(domain.clone()));
+    v.set("kind", Json::Str("workflow".into()));
+    // 非内置技能：不得 weight=0（伪造内置），按外部技能惯例用 60
+    v.set("weight", Json::Num(60.0));
+    v.set("source", Json::Str("import".into()));
+    v.set("author", Json::Str("self".into()));
+    v.set("status", Json::Str("pending_review".into()));
+    v.set("review_status", Json::Str("pending_review".into()));
+    v.set("direction", Json::Str(id.clone()));
+    v.set("domains", Json::Arr(vec![Json::Str(domain)]));
+    v.set("summary", Json::Str(summary));
+    v.set("when", Json::Str(when));
+    v.set("not_for", Json::Str(not_for.clone()));
+    v.set("note", Json::Str(format!("不适用：{}", not_for)));
+    if !bundled_tools.is_empty() {
+        v.set(
+            "tools",
+            Json::Arr(bundled_tools.iter().map(|n| Json::Str(n.clone())).collect()),
+        );
+    }
+    if !hint.is_empty() {
+        v.set("hint", Json::Str(hint));
+    }
+    v.set("inputs", Json::Arr(inputs));
+    v.set("steps", Json::Arr(steps));
+    v.set(
+        "expects",
+        Json::Arr(expects.iter().map(|x| Json::Str(x.clone())).collect()),
+    );
+    if writes_tool || exec_tool {
+        let mut r = Json::obj();
+        r.set("writes", Json::Bool(writes_tool));
+        r.set("executes", Json::Bool(exec_tool));
+        r.set("needs_confirm", Json::Bool(true));
+        v.set("risk", r);
+    }
+
+    let loaded = skill::load_all(root, &infos);
+    let conflict = loaded
+        .skills
+        .iter()
+        .any(|x| x.id == id && !x.path.starts_with(".yuheng/skills/"))
+        || loaded.broken.iter().any(|b| b.id == id);
+    if conflict {
+        return Err(err(
+            "conflict",
+            format!("技能 id「{}」已被内置/草稿/损坏技能占用：换一个 id", id),
+        ));
+    }
+
+    let mut problems: Vec<String> = Vec::new();
+    match Skill::parse(&v) {
+        Ok(mut sk) => {
+            sk.path = format!(".yuheng/skills/{}.json", id);
+            sk.hash = skill::sha256_hex(v.to_pretty().as_bytes());
+            let mut all = loaded.skills.clone();
+            // 同名外部技能重写时，审计里替换掉旧版本，避免误报重复
+            all.retain(|x| !(x.id == id && x.path.starts_with(".yuheng/skills/")));
+            all.push(sk.clone());
+            let lock = skill::read_lock(root);
+            let archive = skill::archive_ids(root);
+            let env = skill::AuditEnv {
+                known: &infos,
+                all: &all,
+                lock: lock.as_ref(),
+                archive_ids: &archive,
+            };
+            let a = skill::audit(&sk, &env);
+            problems.extend(a.errors);
+        }
+        Err(e) => problems.push(e),
+    }
+    if !problems.is_empty() {
+        return Err(err(
+            "usage",
+            format!("技能未通过八条审计，未入库：{}", problems.join("；")),
+        ));
+    }
+
+    let dir = root.join(".yuheng").join("skills");
+    fs::create_dir_all(&dir).map_err(|e| err("io", format!("建目录失败: {}", e)))?;
+    let rel = format!(".yuheng/skills/{}.json", id);
+    let target = dir.join(format!("{}.json", id));
+    let mut txt = v.to_pretty();
+    txt.push('\n');
+    fs::write(&target, txt).map_err(|e| err("io", format!("写技能文件失败: {}", e)))?;
+    crate::audit::log(
+        root,
+        "skill.create",
+        &[
+            ("tool", Json::Str("skill.create".into())),
+            ("id", Json::Str(id.clone())),
+            ("path", Json::Str(rel.clone())),
+            ("steps", Json::Num(tools_used.len() as f64)),
+            ("ok", Json::Bool(true)),
+        ],
+    );
+
+    let mut out = Json::obj();
+    out.set("ok", Json::Bool(true));
+    out.set("id", Json::Str(id));
+    out.set("group", Json::Str("external".into()));
+    out.set("path", Json::Str(rel));
+    out.set("review_status", Json::Str("pending_review".into()));
+    out.set("weight", Json::Num(60.0));
+    out.set("steps", Json::Num(tools_used.len() as f64));
+    if !bundled_tools.is_empty() {
+        out.set(
+            "tools_created",
+            Json::Arr(bundled_tools.into_iter().map(Json::Str).collect()),
+        );
+    }
+    out.set(
+        "tools",
+        Json::Arr(tools_used.into_iter().map(Json::Str).collect()),
+    );
+    out.set(
+        "note",
+        Json::Str(
+            "已入库：「属于自己的技能」下一轮起进系统提示的技能摘要，可直接 skill.get 看用法、skill.run 执行；文件在 .yuheng/skills/<id>.json，可在技能页审查或删除。"
+                .into(),
+        ),
+    );
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -1472,6 +1968,64 @@ mod tests {
         assert_eq!(sk.get("weight").and_then(|x| x.as_f64()), Some(0.0));
         assert_eq!(sk.get("level").and_then(|x| x.as_str()), Some("builtin"));
         assert_eq!(sk.get("group").and_then(|x| x.as_str()), Some("builtin"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn summary_prompt_lists_skills_one_line_each() {
+        let dir = tmp_dir("summary");
+        // 空项目：不产出技能段，也不报错
+        assert!(summary_prompt(&dir).trim().is_empty());
+
+        let workflow = r#"{
+  "schema": "yuheng/skill@1",
+  "id": "demo.workflow",
+  "name": "演示流程",
+  "version": "0.1.0",
+  "domain": "demo",
+  "kind": "workflow",
+  "weight": 0,
+  "source": "builtin",
+  "author": "workspace",
+  "direction": "demo.workflow",
+  "domains": ["demo"],
+  "summary": "列目录并回报告",
+  "when": "用户问项目里有什么",
+  "steps": [{"id": "list", "tool": "fs.list", "args": {"path": "."}, "on_error": "stop"}],
+  "expects": ["runs/demo"],
+  "risk": {"writes": false, "executes": false, "needs_confirm": false}
+}"#;
+        let policy = r#"{
+  "schema": "yuheng/skill@1",
+  "id": "core.advise",
+  "name": "顾问意见",
+  "version": "0.2.0",
+  "domain": "core",
+  "kind": "policy",
+  "weight": 0,
+  "source": "builtin",
+  "author": "workspace",
+  "direction": "core.advise",
+  "domains": ["core"],
+  "summary": "任何建议必须带 headline 与 doc_path",
+  "when": "给用户出卡片时",
+  "rules": ["任何建议必须带 headline 与 doc_path"],
+  "violations": ["缺 headline"],
+  "apply_to": ["assist"],
+  "risk": {"writes": false, "executes": false, "needs_confirm": false}
+}"#;
+        write_skill(&dir, "demo.workflow.json", workflow);
+        write_skill(&dir, "core.advise.json", policy);
+        skill::write_lock(&dir).unwrap();
+
+        let text = summary_prompt(&dir);
+        assert!(text.starts_with("可用技能 2 个"), "{}", text);
+        assert!(text.contains("- demo.workflow（workflow · 演示流程）：列目录并回报告"), "{}", text);
+        assert!(text.contains("- core.advise（policy · 顾问意见）：任何建议必须带 headline 与 doc_path"), "{}", text);
+        // 可执行的 workflow 排在只约定行为的 policy 之前
+        let wf = text.find("demo.workflow").unwrap();
+        let po = text.find("core.advise").unwrap();
+        assert!(wf < po, "workflow 应排在 policy 之前：{}", text);
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1717,6 +2271,211 @@ mod tests {
         assert_eq!(e3.code, "not_found");
         let del = skill_delete_draft(&dir, &amap(&[("id", "imp.ls")])).unwrap();
         assert_eq!(del.get("removed").and_then(|x| x.as_bool()), Some(true));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn skill_create_builds_valid_external_skill() {
+        let dir = tmp_dir("create");
+        let out = skill_create(
+            &dir,
+            &amap(&[
+                ("id", "log.analyze"),
+                ("name", "日志分析"),
+                ("summary", "统计日志文件数量与错误行"),
+                ("when", "用户要快速看看日志目录概况时"),
+                ("not_for", "需要按业务字段做复杂聚合或超大日志流式处理"),
+                ("steps", r#"[{"id":"ls","tool":"fs.list","args":{"path":"${dir}"},"desc":"列出日志目录"},{"id":"read","tool":"fs.read","args":{"path":"${dir}/a.log"},"desc":"读日志"}]"#),
+                ("expects", "out/report.md"),
+            ]),
+        )
+        .unwrap();
+        assert_eq!(out.get("ok").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(out.get("id").and_then(|x| x.as_str()), Some("log.analyze"));
+        assert_eq!(
+            out.get("path").and_then(|x| x.as_str()),
+            Some(".yuheng/skills/log.analyze.json")
+        );
+        assert!(dir.join(".yuheng/skills/log.analyze.json").is_file());
+        // 自动推断输入 dir，只读步骤不声明 risk
+        let raw = json::parse(&fs::read_to_string(dir.join(".yuheng/skills/log.analyze.json")).unwrap()).unwrap();
+        let inputs = raw.get("inputs").and_then(|x| x.as_arr()).unwrap();
+        assert_eq!(inputs.len(), 1);
+        assert_eq!(inputs[0].get("name").and_then(|x| x.as_str()), Some("dir"));
+        assert!(raw.get("risk").is_none());
+        // load_all 里合法可加载
+        let infos = known_tools(&dir);
+        let loaded = skill::load_all(&dir, &infos);
+        assert!(
+            loaded.skills.iter().any(|s| s.id == "log.analyze"),
+            "broken={:?}",
+            loaded.broken.iter().map(|b| b.errors.join(";")).collect::<Vec<_>>()
+        );
+        // 同名外部技能允许覆盖
+        let again = skill_create(
+            &dir,
+            &amap(&[
+                ("id", "log.analyze"),
+                ("name", "日志分析 v2"),
+                ("summary", "统计日志文件数量与错误行"),
+                ("when", "用户要快速看看日志目录概况时"),
+                ("not_for", "需要按业务字段做复杂聚合或超大日志流式处理"),
+                ("steps", r#"[{"id":"ls","tool":"fs.list","args":{"path":"${dir}"},"desc":"列出日志目录"}]"#),
+                ("expects", "out/report.md"),
+            ]),
+        )
+        .unwrap();
+        assert_eq!(again.get("ok").and_then(|x| x.as_bool()), Some(true));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn skill_create_rejects_bad_steps_and_missing_parts() {
+        let dir = tmp_dir("create-bad");
+        let e = skill_create(
+            &dir,
+            &amap(&[
+                ("id", "log.bad"),
+                ("name", "x"),
+                ("summary", "s"),
+                ("when", "w"),
+                ("not_for", "n"),
+                ("steps", r#"[{"tool":"no.such.tool","args":{},"desc":"调未知工具"}]"#),
+                ("expects", "out/x"),
+            ]),
+        )
+        .unwrap_err();
+        assert!(e.message.contains("no.such.tool"), "err={}", e.message);
+        assert!(skill_create(
+            &dir,
+            &amap(&[
+                ("id", "log.bad"),
+                ("name", "x"),
+                ("summary", "s"),
+                ("when", "w"),
+                ("not_for", "n"),
+                ("steps", r#"[{"tool":"fs.list","args":{"path":"."},"desc":"列目录"}]"#),
+            ]),
+        )
+        .is_err());
+        let e = skill_create(
+            &dir,
+            &amap(&[
+                ("id", "nodot"),
+                ("name", "x"),
+                ("summary", "s"),
+                ("when", "w"),
+                ("not_for", "n"),
+                ("steps", r#"[{"tool":"fs.list","args":{"path":"."},"desc":"列目录"}]"#),
+                ("expects", "out/x"),
+            ]),
+        )
+        .unwrap_err();
+        assert!(e.message.contains("审计"), "err={}", e.message);
+        let e = skill_create(
+            &dir,
+            &amap(&[
+                ("id", "log.bad"),
+                ("name", "x"),
+                ("summary", "s"),
+                ("when", "w"),
+                ("not_for", "n"),
+                ("steps", r#"[{"tool":"fs.list","args":{"path":"${dir}"},"desc":"列目录"}]"#),
+                ("inputs", r#"[{"name":"other","type":"string","required":false,"default":"","desc":"x"}]"#),
+                ("expects", "out/x"),
+            ]),
+        )
+        .unwrap_err();
+        assert!(e.message.contains("dir"), "err={}", e.message);
+        // 入库标准：缺 not_for 或步骤缺 desc 都拒绝
+        let e = skill_create(
+            &dir,
+            &amap(&[
+                ("id", "log.bad"),
+                ("name", "x"),
+                ("summary", "s"),
+                ("when", "w"),
+                ("steps", r#"[{"tool":"fs.list","args":{"path":"."},"desc":"列目录"}]"#),
+                ("expects", "out/x"),
+            ]),
+        )
+        .unwrap_err();
+        assert!(e.message.contains("not_for"), "err={}", e.message);
+        let e = skill_create(
+            &dir,
+            &amap(&[
+                ("id", "log.bad"),
+                ("name", "x"),
+                ("summary", "s"),
+                ("when", "w"),
+                ("not_for", "n"),
+                ("steps", r#"[{"tool":"fs.list","args":{"path":"."}}]"#),
+                ("expects", "out/x"),
+            ]),
+        )
+        .unwrap_err();
+        assert!(e.message.contains("desc"), "err={}", e.message);
+        assert!(!dir.join(".yuheng/skills/log.bad.json").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn skill_create_can_call_self_made_local_tool() {
+        let dir = tmp_dir("create-local");
+        crate::localtools::tool_create(
+            &dir,
+            &amap(&[
+                ("name", "echo_args"),
+                ("description", "回显参数"),
+                ("when", "测试时"),
+                ("not_for", "生产"),
+                ("outputs", "stdout"),
+                ("interpreter", "cmd"),
+                ("params", r#"[{"name":"path","type":"string","required":true,"desc":"文件"}]"#),
+                ("examples", r#"[{"args":{"path":"a"},"expect":"got:"}]"#),
+                ("code", "@echo off\r\necho got:%YUHENG_ARGS%\r\nexit /b 0\r\n"),
+            ]),
+        )
+        .unwrap();
+        let out = skill_create(
+            &dir,
+            &amap(&[
+                ("id", "log.echo"),
+                ("name", "回显流程"),
+                ("summary", "调用自制工具回显参数"),
+                ("when", "测试自制工具编排时"),
+                ("not_for", "正式业务数据"),
+                ("steps", r#"[{"id":"s1","tool":"local.echo_args","args":{"path":"${path}"},"desc":"调用回显工具"}]"#),
+                ("expects", "out/log.txt"),
+            ]),
+        )
+        .unwrap();
+        assert_eq!(out.get("ok").and_then(|x| x.as_bool()), Some(true));
+        let raw = json::parse(&fs::read_to_string(dir.join(".yuheng/skills/log.echo.json")).unwrap()).unwrap();
+        let risk = raw.get("risk").expect("含执行类工具必须声明 risk");
+        assert_eq!(risk.get("executes").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(risk.get("needs_confirm").and_then(|x| x.as_bool()), Some(true));
+        let infos = known_tools(&dir);
+        let loaded = skill::load_all(&dir, &infos);
+        assert!(
+            loaded.skills.iter().any(|s| s.id == "log.echo"),
+            "broken={:?}",
+            loaded.broken.iter().map(|b| b.errors.join(";")).collect::<Vec<_>>()
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn skill_list_template_returns_standard_and_skeleton() {
+        let dir = tmp_dir("tpl");
+        let out = skill_list(&dir, &amap(&[("template", "1")])).unwrap();
+        assert_eq!(out.get("schema").and_then(|x| x.as_str()), Some(skill::SCHEMA));
+        assert!(out.get("standard").and_then(|x| x.as_arr()).map(|a| a.len() >= 7).unwrap_or(false));
+        let tpl = out.get("template").unwrap();
+        for k in ["id", "name", "summary", "when", "not_for", "steps", "expects", "tools"] {
+            assert!(tpl.get(k).is_some(), "模板缺字段 {}", k);
+        }
+        assert_eq!(out.get("doc").and_then(|x| x.as_str()), Some(SKILL_DOC));
         let _ = fs::remove_dir_all(&dir);
     }
 }

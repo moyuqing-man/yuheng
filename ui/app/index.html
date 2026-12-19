@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>玉衡 YUHENG · 工程 Agent 平台</title>
+<title>玉衡 YUHENG · 属于你自己的工程 Agent</title>
 <link rel="icon" href="/m/icon.svg" type="image/svg+xml">
 
 <!-- three.js r160 本地离线（ESM + addons，MIT）；app.js 用动态 import 加载，缺失时自动降级为 2D 投影 -->
@@ -17,9 +17,9 @@
 </script>
 
 <link rel="stylesheet" href="/ui/app/styles/tokens.css">
-<link rel="stylesheet" href="/ui/app/styles/base.css">
-<link rel="stylesheet" href="/ui/app/styles/components.css">
-<link rel="stylesheet" href="/ui/app/styles/views.css">
+<link rel="stylesheet" href="/ui/app/styles/base.css?v=m10">
+<link rel="stylesheet" href="/ui/app/styles/components.css?v=m10">
+<link rel="stylesheet" href="/ui/app/styles/views.css?v=m10">
 <link rel="stylesheet" href="/ui/app/styles/model-center.css">
 <link rel="stylesheet" href="/ui/app/styles/onboarding.css">
 <link rel="stylesheet" href="/ui/app/firmware.css">
@@ -75,83 +75,65 @@
 
   <!-- ============================ 左栏 ============================ -->
   <aside class="rail" aria-label="主导航">
-    <a class="brand" href="#" aria-label="玉衡控制台">
-      <span class="brand__mark">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"></circle><circle cx="12" cy="12" r="8.6" class="brand__ring"></circle></svg>
-      </span>
-      <span class="brand__text">
-        <b>玉衡</b>
-        <em>YUHENG 控制台</em>
-      </span>
-    </a>
+    <div class="rail__head">
+      <a class="brand" href="#" aria-label="玉衡控制台">
+        <span class="brand__mark">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"></circle><circle cx="12" cy="12" r="8.6" class="brand__ring"></circle></svg>
+        </span>
+        <span class="brand__text">
+          <b>玉衡</b>
+          <em>控制台</em>
+        </span>
+      </a>
+      <button class="icon-btn icon-btn--xs rail__toggle" type="button" id="railToggle" title="折叠侧栏（Ctrl+B）" aria-label="折叠侧栏">
+        <svg class="ico"><use href="#i-chevron"></use></svg>
+      </button>
+    </div>
 
-    <button class="new-chat" id="newChat" type="button">
+    <button class="new-chat" id="newChat" type="button" title="新建对话（N）">
       <svg class="ico" aria-hidden="true"><use href="#i-plus"></use></svg>
       <span>新建对话</span>
       <kbd>N</kbd>
     </button>
 
     <nav class="nav" aria-label="视图切换">
-      <button class="nav__item" type="button" data-nav="chat">
+      <button class="nav__item is-active" type="button" data-nav="chat" title="对话">
         <svg class="ico" aria-hidden="true"><use href="#i-chat"></use></svg>
         <span>对话</span>
         <span class="nav__badge" id="navChatBadge" hidden>0</span>
       </button>
-      <button class="nav__item" type="button" data-nav="assistant">
-        <svg class="ico" aria-hidden="true"><use href="#i-cpu"></use></svg>
-        <span>助手</span>
-        <span class="nav__badge" id="navAssistBadge" hidden>0</span>
-      </button>
-      <button class="nav__item" type="button" data-nav="team">
-        <svg class="ico" aria-hidden="true"><use href="#i-user"></use></svg>
-        <span>团队</span>
-      </button>
-      <button class="nav__item is-active" type="button" data-nav="bench">
+      <button class="nav__item" type="button" data-nav="bench" title="验证">
         <svg class="ico" aria-hidden="true"><use href="#i-code"></use></svg>
-        <span>验证台</span>
+        <span>验证</span>
       </button>
-      <button class="nav__item" type="button" data-nav="firmware">
-        <svg class="ico" aria-hidden="true"><use href="#i-cpu"></use></svg>
-        <span>固件实验台</span>
-      </button>
-      <button class="nav__item" type="button" data-nav="assets">
-        <svg class="ico" aria-hidden="true"><use href="#i-db"></use></svg>
-        <span>资产库</span>
-      </button>
-      <button class="nav__item" type="button" data-nav="skill">
-        <svg class="ico" aria-hidden="true"><use href="#i-zap"></use></svg>
-        <span>技能</span>
-      </button>
-      <button class="nav__item" type="button" data-nav="plugins">
-        <svg class="ico" aria-hidden="true"><use href="#i-grid"></use></svg>
-        <span>插件</span>
-      </button>
-      <button class="nav__item" type="button" data-nav="code">
-        <svg class="ico" aria-hidden="true"><use href="#i-terminal"></use></svg>
-        <span>源码</span>
-      </button>
-      <button class="nav__item" type="button" data-nav="flow">
-        <svg class="ico" aria-hidden="true"><use href="#i-branch"></use></svg>
-        <span>编排</span>
-      </button>
-      <button class="nav__item" type="button" data-nav="runs">
+      <div class="nav__sub" data-sub="bench" hidden>
+        <button class="nav__subitem is-active" type="button" data-nav="bench">整机</button>
+        <button class="nav__subitem" type="button" data-nav="firmware">固件</button>
+        <button class="nav__subitem" type="button" data-nav="assets">资产</button>
+      </div>
+      <button class="nav__item" type="button" data-nav="runs" title="运行">
         <svg class="ico" aria-hidden="true"><use href="#i-activity"></use></svg>
-        <span>运行观测</span>
+        <span>运行</span>
         <span class="nav__live" id="navLive" hidden title="链路运行中"></span>
       </button>
-      <button class="nav__item" type="button" data-nav="approvals">
-        <svg class="ico" aria-hidden="true"><use href="#i-check"></use></svg>
-        <span>审批中心</span>
-        <span class="nav__badge" id="navApprBadge" hidden>0</span>
+      <div class="nav__sub" data-sub="runs" hidden>
+        <button class="nav__subitem is-active" type="button" data-nav="runs">运行日志</button>
+        <button class="nav__subitem" type="button" data-nav="flow">编排</button>
+        <button class="nav__subitem" type="button" data-nav="approvals">审批<span class="nav__badge" id="navApprBadge" hidden>0</span></button>
+      </div>
+      <button class="nav__item" type="button" data-nav="skill" title="扩展">
+        <svg class="ico" aria-hidden="true"><use href="#i-grid"></use></svg>
+        <span>扩展</span>
       </button>
-      <button class="nav__item" type="button" data-nav="health">
-        <svg class="ico" aria-hidden="true"><use href="#i-cpu"></use></svg>
-        <span>健康自检</span>
-      </button>
+      <div class="nav__sub" data-sub="skill" hidden>
+        <button class="nav__subitem is-active" type="button" data-nav="skill">技能</button>
+        <button class="nav__subitem" type="button" data-nav="plugins">插件</button>
+        <button class="nav__subitem" type="button" data-nav="code">源码</button>
+      </div>
     </nav>
 
     <div class="rail__scroll">
-      <section class="rail__section">
+      <section class="rail__section" hidden aria-hidden="true">
         <header class="rail__label">
           <span>工作区</span>
           <button type="button" class="icon-btn icon-btn--xs" id="btnNewProject" title="新建工作区"><svg class="ico"><use href="#i-plus"></use></svg></button>
@@ -165,18 +147,19 @@
     </div>
 
     <footer class="rail__foot">
-      <div class="quota">
+      <div class="quota" hidden>
         <div class="quota__row">
           <span class="mono-label" id="footLabel">服务</span>
           <span class="mono-num" id="footValue">—</span>
         </div>
         <div class="quota__bar"><i id="footBar" style="--p:0%"></i></div>
       </div>
-      <button class="user" type="button" id="btnSettings">
+      <button class="user" type="button" id="btnSettings" title="设置：工作区切换 / 诊断 / 偏好">
         <span class="user__avatar">图</span>
         <span class="user__meta">
           <b id="projName">未连接</b>
-          <em id="projRoot">—</em>
+          <em id="projRoot" hidden>—</em>
+          <em id="footVersion">玉衡 v0.4.0</em>
         </span>
         <svg class="ico ico--sm"><use href="#i-sliders"></use></svg>
       </button>
@@ -206,9 +189,9 @@
     <header class="topbar">
       <div class="topbar__left">
         <div class="crumb">
-          <span class="crumb__root">工作区</span>
+          <span class="crumb__root" id="crumbRoot">项目</span>
           <span class="crumb__sep">/</span>
-          <span class="crumb__now" id="crumbNow">验证台</span>
+          <span class="crumb__now" id="crumbNow">对话</span>
         </div>
         <button class="ws-chip" type="button" id="wsChip" title="切换工作区">
           <svg class="ico ico--sm"><use href="#i-layers"></use></svg>
@@ -217,7 +200,7 @@
         </button>
         <div class="status">
           <span class="status__dot" id="liveDot"></span>
-          <span class="status__text" id="liveText">连接中</span>
+          <span class="status__text" id="liveText">在线</span>
           <span class="status__sep"></span>
           <span class="mono-label" id="liveMeta">—</span>
         </div>
@@ -231,10 +214,18 @@
           <span>读取模型配置…</span>
           <svg class="ico ico--xs"><use href="#i-chevron"></use></svg>
         </button>
+        <button class="ctx-chip" type="button" id="ctxChip" title="上下文用量（点击查看并调整上限）">
+          <svg class="ico ico--sm"><use href="#i-layers"></use></svg>
+          <span id="ctxChipText">上下文 —</span>
+          <span class="ctx-chip__bar"><i id="ctxChipBar" style="width:0%"></i></span>
+        </button>
         <button class="cmd-btn" type="button" id="cmdBtn">
           <svg class="ico ico--sm"><use href="#i-search"></use></svg>
           <span>搜索或跳转</span>
           <kbd>⌘K</kbd>
+        </button>
+        <button class="icon-btn" type="button" id="btnInspector" aria-label="检查面板" title="检查面板（Ctrl+J）">
+          <svg class="ico"><use href="#i-layers"></use></svg>
         </button>
         <button class="icon-btn" type="button" id="btnMobile" aria-label="手机端 /m 配对" title="手机端 /m 配对">
           <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"></rect><path d="M10.5 18.5h3"></path></svg>
@@ -402,6 +393,10 @@
                     <p id="chatSub">会话 main · 模型未配置</p>
                   </div>
                   <div class="thread__tools">
+                    <button class="ghost-btn" type="button" data-jump="assistant" id="chatAssistBtn" title="建议（助手视图）">
+                      <svg class="ico ico--sm"><use href="#i-cpu"></use></svg>建议
+                      <span class="nav__badge" id="navAssistBadge" hidden>0</span>
+                    </button>
                     <button class="ghost-btn" type="button" id="btnRefreshChat">
                       <svg class="ico ico--sm"><use href="#i-refresh"></use></svg>刷新
                     </button>
@@ -412,13 +407,12 @@
                 </div>
 
                 <div class="empty" id="chatEmpty">
-                  <b>还没有对话</b>
-                  <p>输入指令后，daemon 会用真实工具（门禁 / 链路 / 仿真 / 文件）作答；写与执行类工具会先挂起，等你批准后才真正执行。</p>
+                  <b>说说你想做什么</b>
+                  <p>属于你自己的工程 Agent：项目在本机跑、文件不出这台机器，写文件和执行命令前会先征求你同意；不知道的事它会去联网查。</p>
                   <div class="empty__chips">
-                    <button class="cap-chip" type="button" data-ask="用 gate.brief 查一下当前交付包哪几道门禁没过，并逐条说明原因。">查门禁</button>
-                    <button class="cap-chip" type="button" data-ask="列出 docs/sim 下的仿真报告，逐份说明结论与是否实测。">看仿真</button>
-                    <button class="cap-chip" type="button" data-ask="说明当前项目的目录结构，重点看 deliverables 与 output。">扫目录</button>
-                    <button class="cap-chip" type="button" data-ask="把验证台里的公开案例复算残差读出来，按残差排序。">读验证台</button>
+                    <button class="cap-chip" type="button" data-ask="设计一块 5V 充放电板，出原理图、Gerber、DFM 报告和制造包。">设计一块 5V 充放电板</button>
+                    <button class="cap-chip" type="button" data-ask="看看项目现在缺什么，按重要性列出下一步。">看看项目现在缺什么</button>
+                    <button class="cap-chip" type="button" data-ask="帮我改个文件：先说你要改哪个文件、改成什么样。">帮我改个文件</button>
                   </div>
                 </div>
               </div>
@@ -439,7 +433,8 @@
                     <button class="cap-chip" id="btnKB" type="button"><svg class="ico ico--xs"><use href="#i-db"></use></svg>知识库</button>
                     <button class="cap-chip" id="btnSandbox" type="button"><svg class="ico ico--xs"><use href="#i-terminal"></use></svg>沙箱</button>
                     <button class="cap-chip" id="btnTools" type="button"><svg class="ico ico--xs"><use href="#i-layers"></use></svg>工具</button>
-                    <select class="msel" id="askMode" title="发送方式">
+                    <select class="msel" id="askMode" title="发送方式：默认自动，由模型自己判断单轮回答还是拆解/编排">
+                      <option value="auto" selected>自动判断</option>
                       <option value="run">单轮工具</option>
                       <option value="plan">先拆解</option>
                       <option value="orchestrate">主从编排</option>
@@ -447,7 +442,7 @@
                   </div>
                   <div class="composer__right">
                     <button class="ghost-btn ghost-btn--sm" id="modelPickerBtn" type="button">选择模型</button>
-                    <span class="mono-label" id="composerCap">— tokens</span>
+                    <span class="mono-label" id="composerCap">上下文 —</span>
                     <button class="ghost-btn ghost-btn--sm" id="stopBtn" type="button" hidden>停止</button>
                     <button class="send" id="sendBtn" type="button" aria-label="发送">
                       <svg class="ico"><use href="#i-arrow-up"></use></svg>
@@ -479,6 +474,33 @@
               </div>
 
               <div class="tabpane" data-pane="ctx">
+                <div class="ctx-group" id="ctxBudgetPanel">
+                  <header class="rail__label"><span>上下文用量</span><em class="mono-label" id="ctxBudgetSource">—</em></header>
+                  <div class="ctx-meter">
+                    <div class="ctx-meter__top"><b id="ctxMeterText">—</b><span class="mono-label" id="ctxMeterPct">—</span></div>
+                    <div class="ctx-meter__bar"><i id="ctxMeterBar" style="width:0%"></i></div>
+                    <div class="mono-label ctx-meter__note" id="ctxMeterNote"></div>
+                  </div>
+                  <div class="ctx-limit">
+                    <div class="ctx-limit__head">
+                      <span class="mono-label">上下文上限</span>
+                      <span class="mono-label mono-dim" id="ctxLimitRangeLabel">—</span>
+                    </div>
+                    <div class="ctx-limit__ctrl">
+                      <button class="ghost-btn btn--sm ctx-step" type="button" id="ctxMinus" aria-label="减少上下文上限">−</button>
+                      <input type="range" id="ctxRange" min="512" max="8192" step="128" value="0" aria-label="上下文上限 tokens">
+                      <button class="ghost-btn btn--sm ctx-step" type="button" id="ctxPlus" aria-label="增加上下文上限">＋</button>
+                    </div>
+                    <div class="ctx-limit__val">
+                      <span id="ctxLimitText">—</span>
+                      <span class="ctx-limit__btns">
+                        <button class="ghost-btn btn--sm" type="button" id="ctxAutoBtn">自动</button>
+                        <button class="ghost-btn btn--sm" type="button" id="ctxCompressBtn">立即压缩</button>
+                      </span>
+                    </div>
+                    <div class="mono-label ctx-limit__note" id="ctxLimitNote">拖动滑杆或点 −/＋ 调整本会话历史上限，最大为模型窗口。</div>
+                  </div>
+                </div>
                 <div class="ctx-group">
                   <header class="rail__label"><span>知识库</span><em class="mono-label" id="ragLabel">—</em></header>
                   <ul class="kv" id="ragStat"><li><span>索引</span><b>读取中…</b></li></ul>
@@ -1347,6 +1369,10 @@
         <label class="mono-label">当前项目</label>
         <span id="msProject" class="mono-label" style="color:var(--text-2);word-break:break-all">—</span>
       </div>
+      <div class="tz-row" style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <label class="mono-label">诊断</label>
+        <button class="ghost-btn ghost-btn--sm" type="button" data-jump="health" data-close-modal>打开健康自检</button>
+      </div>
       <div class="tz-row" style="margin-top:14px;display:flex;flex-direction:column;gap:8px">
         <div style="display:flex;align-items:center;justify-content:space-between">
           <label class="mono-label">模型路由（按优先级降级）</label>
@@ -1510,6 +1536,6 @@
 <div class="tz-toast" id="toast"></div>
 
 <script src="/ui/app/firmware.js"></script>
-<script type="module" src="/ui/app/main.js"></script>
+<script type="module" src="/ui/app/main.js?v=m10"></script>
 </body>
 </html>

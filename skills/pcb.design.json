@@ -1,0 +1,53 @@
+{
+  "schema": "yuheng/skill@1",
+  "id": "pcb.design",
+  "name": "PCB 设计（充放电板）",
+  "version": "0.1.0",
+  "domain": "pcb",
+  "weight": 0,
+  "kind": "workflow",
+  "source": "builtin",
+  "author": "workspace",
+  "direction": "pcb.design",
+  "domains": ["pcb"],
+  "risk": { "writes": true, "executes": false, "needs_confirm": true },
+  "summary": "一句话规格 → 原理图/网表/BOM/ERC → 布局布线/Gerber/钻孔 → DFM → 制造包（zip+sha256）。当前只做 TP4056 单节锂电线性充电板；升压/降压等超出范围的规格会被明确拒绝。",
+  "when": "用户说要做一块 PCB、充电板、电路板、原理图、Gerber 或要打样制造包时。",
+  "inputs": [
+    { "name": "spec", "type": "string", "required": true, "default": "", "desc": "一句话规格，如「TP4056 充放电板，USB-C 5V 输入 1A 充电 3.7V 锂电」" },
+    { "name": "out", "type": "string", "required": false, "default": "pcb", "desc": "输出目录（相对项目根，默认 pcb）" }
+  ],
+  "steps": [
+    {
+      "id": "sch",
+      "tool": "pcb.sch",
+      "args": { "spec": "${spec}", "out": "${out}" },
+      "on_error": "stop",
+      "desc": "出原理图/网表/BOM/ERC，产物落 ${out}/"
+    },
+    {
+      "id": "route",
+      "tool": "pcb.route",
+      "args": { "out": "${out}" },
+      "on_error": "stop",
+      "desc": "布局 + 两层 A* 布线，出 board.json 与 Gerber/钻孔；布不通会失败"
+    },
+    {
+      "id": "dfm",
+      "tool": "pcb.dfm",
+      "args": { "out": "${out}" },
+      "on_error": "stop",
+      "desc": "制造规则检查（只读，不写盘）"
+    },
+    {
+      "id": "pack",
+      "tool": "pcb.pack",
+      "args": { "out": "${out}" },
+      "on_error": "stop",
+      "desc": "复算 DFM 后打 fab-package.zip + manifest.json"
+    }
+  ],
+  "expects": ["pcb/fab-package.zip"],
+  "gates": [],
+  "hint": "先看 pcb.sch 返回的 erc 与 warnings：规格被截断/电流被限流都在 warnings 里，要如实告诉用户。pcb.route 报「布线未全通」时不要继续打包，把失败网络和原因转述给用户。最后报告 DFM 的最小线宽/间距/板边距与制造包路径。"
+}

@@ -21,6 +21,7 @@ runs/
 work/
 sandbox/
 .yuheng/
+.yuheng-project.json
 /.trae/attachments/
 /.trae/*/attachments/
 /.trae-html-share-packages/
@@ -81,3 +82,5 @@ playwright-report/
 docs/superpowers/
 docs/archive/assets/
 docs/archive/ui-restore/
+# 本地研究实验（含生成的 exe/pdb/数据）只留本地，不进仓库
+/labs/e*/

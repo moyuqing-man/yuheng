@@ -519,3 +519,35 @@
 }
 
 
+
+
+/* ---------------- think / usage / context budget ---------------- */
+.think summary b{font-size:11.5px;font-weight:500;color:var(--text-2)}
+.think.is-live summary b,.think.is-live summary em{color:var(--accent)}
+.think__body p{white-space:pre-wrap;word-break:break-word;max-height:320px;overflow-y:auto;scrollbar-width:thin}
+.msg__usage{
+  margin:-8px 0 12px;font-family:var(--font-mono);font-size:10px;letter-spacing:.02em;
+  color:var(--text-3);line-height:1.6;font-variant-numeric:tabular-nums;
+}
+.ctx-meter{
+  padding:10px 10px 9px;border:1px solid var(--line);border-radius:var(--r-md);
+  background:rgba(255,255,255,.02);margin-top:8px;
+}
+.ctx-meter__top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:7px}
+.ctx-meter__top b{font-size:11.5px;font-weight:500;color:var(--text);font-variant-numeric:tabular-nums}
+.ctx-meter__bar{height:4px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden}
+.ctx-meter__bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent-2),var(--accent));transition:width .4s var(--e-arrive)}
+.ctx-meter__bar.is-warn i{background:var(--amber)}
+.ctx-meter__bar.is-danger i{background:var(--accent)}
+.ctx-meter__note{margin-top:7px;line-height:1.55;letter-spacing:.04em;text-transform:none}
+.ctx-limit{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.ctx-limit__head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+.ctx-limit__ctrl{display:flex;align-items:center;gap:6px}
+.ctx-limit .ctx-step{width:26px;height:26px;padding:0;justify-content:center;font-size:14px;line-height:1;flex:none}
+.ctx-limit__ctrl input[type="range"]{flex:1;min-width:0;accent-color:var(--accent);height:22px;cursor:pointer}
+.ctx-limit__ctrl input[type="range"]:disabled{opacity:.4;cursor:not-allowed}
+.ctx-limit__val{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:11.5px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.ctx-limit__btns{display:flex;gap:5px;flex:none}
+.ctx-limit__note{margin-top:7px;line-height:1.55;letter-spacing:.04em;text-transform:none}
+.ctx-limit .ghost-btn[disabled]{opacity:.45;cursor:not-allowed}
+.ctx-limit #ctxAutoBtn.is-on{border-color:rgba(255,59,48,.4);color:var(--accent);background:rgba(255,59,48,.08)}

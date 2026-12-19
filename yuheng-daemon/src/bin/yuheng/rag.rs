@@ -574,7 +574,15 @@ pub fn hits(
     filter: &str,
     rerank: bool,
 ) -> Result<(Vec<Json>, String), ToolError> {
-    let index = ensure(root, false)?;
+    // 索引只是派生缓存：schema 变了（升级后）就自动重建一次，别让用户卡在「索引版本不匹配」
+    let index = match ensure(root, false) {
+        Ok(ix) => ix,
+        Err(e) if e.code == "schema" => {
+            build(root, true)?;
+            ensure(root, false)?
+        }
+        Err(e) => return Err(e),
+    };
     let rows = index.search(query, k.max(1).min(20), filter);
     let mut out: Vec<Json> = Vec::new();
     for (rank, (id, score)) in rows.iter().enumerate() {
@@ -776,6 +784,29 @@ mod tests {
         let idx = Index::from_chunks(chunks, 1.0);
         let rows = idx.search("门禁 ERC", 3, "");
         assert_eq!(idx.chunks[rows[0].0].path, "docs/gates.md");
+    }
+
+    #[test]
+    fn stale_index_schema_rebuilds_on_first_search() {
+        // M0 遗留问题 2：升级后索引版本对不上，检索直接报 schema 错
+        let root = std::env::temp_dir().join(format!("yuheng-rag-schema-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("docs")).unwrap();
+        fs::write(root.join("docs").join("gates.md"), "门禁 G10 检查 PCB 的 ERC 与 DRC\n").unwrap();
+        build(&root, true).unwrap();
+        let idx = root.join(INDEX_REL);
+        let text = fs::read_to_string(&idx).unwrap();
+        let broken = text.replacen(
+            &format!("\"schema\": \"{}\"", SCHEMA),
+            "\"schema\": \"yuheng/rag@0\"",
+            1,
+        );
+        assert_ne!(broken, text, "索引里应有 schema 字段");
+        fs::write(&idx, broken).unwrap();
+        let (rows, _mode) =
+            hits(&root, "门禁 ERC", 3, "", false).expect("schema 旧了应自动重建，而不是报错");
+        assert!(!rows.is_empty(), "重建后应能检索到原文");
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

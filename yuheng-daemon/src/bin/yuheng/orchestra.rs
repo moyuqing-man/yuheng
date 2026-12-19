@@ -152,6 +152,7 @@ struct WorkerOut {
 }
 
 /// 子 agent：一轮只读工具循环，返回结构化结论。
+#[allow(clippy::too_many_arguments)]
 fn run_worker(
     root: &Path,
     hub: &mut Hub,
@@ -160,9 +161,28 @@ fn run_worker(
     goal: &str,
     context: &str,
     max_steps: usize,
+    exclude: &[&str],
 ) -> WorkerOut {
     let cfg = crate::agent::load_config(root);
-    let schema = crate::agent::readonly_tools_schema(root);
+    let mut schema = crate::agent::readonly_tools_schema(root);
+    if !exclude.is_empty() {
+        if let Json::Arr(items) = schema {
+            let kept: Vec<Json> = items
+                .into_iter()
+                .filter(|t| {
+                    let name = t
+                        .get("function")
+                        .and_then(|f| f.get("name"))
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("");
+                    !exclude
+                        .iter()
+                        .any(|e| crate::agent::wire_tool_name(e) == name)
+                })
+                .collect();
+            schema = Json::Arr(kept);
+        }
+    }
     let mut messages = vec![
         msg("system", &worker_system(role)),
         msg(
@@ -221,7 +241,9 @@ fn run_worker(
         for tc in &calls {
             let cid = tc.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
             let f = tc.get("function").cloned().unwrap_or_else(Json::obj);
-            let name = f.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let name = crate::agent::canonical_tool_name(
+                f.get("name").and_then(|x| x.as_str()).unwrap_or(""),
+            );
             let raw = f
                 .get("arguments")
                 .and_then(|x| x.as_str())
@@ -262,6 +284,82 @@ fn run_worker(
     }
     trace.apply_json(&mut o);
     WorkerOut { json: o, steps: steps.len() }
+}
+
+/// 只读探索子代理（M1 `task.explore`）：在隔离上下文里翻文件/检索，回摘要与证据路径。
+///
+/// 与编排的区别：只有一个子 agent、只读、结果直接回主对话，不写盘、不派活。
+pub fn task_explore(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
+    let question = args
+        .get("question")
+        .or_else(|| args.get("message"))
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| err("bad_args", "缺少 question（要查清什么）"))?;
+    let max_steps: usize = args
+        .get("max_steps")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(4)
+        .clamp(1, 8);
+    let mut hub = crate::mcp::Hub::from_cache(root);
+    // 子代理不能再开子代理：把 task.explore 从它的工具表里摘掉
+    let out = run_worker(
+        root,
+        &mut hub,
+        "E1",
+        "research",
+        &question,
+        "",
+        max_steps,
+        &["task.explore"],
+    );
+    let out = out.json;
+    let summary = out
+        .get("summary")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .to_string();
+    let steps = out
+        .get("steps")
+        .and_then(|x| x.as_arr())
+        .cloned()
+        .unwrap_or_default();
+    let mut evidence: Vec<String> = Vec::new();
+    for st in &steps {
+        if let Some(text) = st.get("summary").and_then(|x| x.as_str()) {
+            for tok in text.split(|c: char| {
+                c.is_whitespace() || matches!(c, '，' | '。' | '；' | ',' | ';' | '"' | '\'' | '(' | ')' | '：' | ':')
+            }) {
+                let t = tok.trim_matches(|c: char| c == '\\' || c == '[' || c == ']');
+                if t.len() > 2 && (t.contains('/') || t.contains('\\')) && !evidence.iter().any(|e| e == t) {
+                    evidence.push(t.to_string());
+                }
+                if evidence.len() >= 12 {
+                    break;
+                }
+            }
+        }
+    }
+    let mut o = Json::obj();
+    o.set("question", Json::Str(question));
+    o.set("summary", Json::Str(summary));
+    o.set(
+        "verified",
+        out.get("verified").cloned().unwrap_or(Json::Bool(false)),
+    );
+    o.set(
+        "status",
+        out.get("status").cloned().unwrap_or(Json::Str("done".into())),
+    );
+    o.set(
+        "evidence",
+        Json::Arr(evidence.into_iter().map(Json::Str).collect()),
+    );
+    o.set("steps", Json::Arr(steps));
+    if let Some(route) = out.get("route") {
+        o.set("route", route.clone());
+    }
+    Ok(o)
 }
 
 fn mk_step(name: &str, ok: bool, text: &str) -> Json {
@@ -320,6 +418,20 @@ fn tasks_of(v: &Json, max_tasks: usize) -> Vec<Json> {
 }
 
 /* ------------------------------ 对外工具 ------------------------------ */
+
+/// 可被主循环按需调用的多角色只读编排（`task.orchestrate`）：与 `agent.orchestrate`
+/// 同一套「主管拆任务 → 只读子代理查证 → 主管汇总」，只是入参名为 goal。
+pub fn task_orchestrate(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
+    let mut a = args.clone();
+    let goal = a
+        .get("goal")
+        .cloned()
+        .or_else(|| a.get("message").cloned())
+        .unwrap_or_default();
+    a.insert("message".into(), goal);
+    a.remove("goal");
+    agent_orchestrate(root, &a)
+}
 
 /// 只出计划，不跑子 agent（便宜，适合先给用户看）。
 pub fn agent_plan(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
@@ -436,7 +548,7 @@ pub fn agent_orchestrate(root: &Path, args: &HashMap<String, String>) -> Result<
         let id = t.get("id").and_then(|x| x.as_str()).unwrap_or("T?");
         let role = t.get("role").and_then(|x| x.as_str()).unwrap_or("research");
         let wgoal = t.get("goal").and_then(|x| x.as_str()).unwrap_or("");
-        let w = run_worker(root, &mut hub, id, role, wgoal, &trunc(&context, 1600), worker_steps);
+        let w = run_worker(root, &mut hub, id, role, wgoal, &trunc(&context, 1600), worker_steps, &[]);
         all_steps += w.steps;
         route_trace.merge_json(&w.json, 2);
         workers.push(w.json);
@@ -483,13 +595,14 @@ pub fn agent_orchestrate(root: &Path, args: &HashMap<String, String>) -> Result<
             let mut actions: Vec<Json> = Vec::new();
             if let Some(arr) = v.get("proposed_actions").and_then(|x| x.as_arr()) {
                 for a in arr.iter().take(6) {
-                    let name = a.get("tool").and_then(|x| x.as_str()).unwrap_or("");
-                    let spec = registry::find(name);
+                    let name =
+                        crate::agent::canonical_tool_name(a.get("tool").and_then(|x| x.as_str()).unwrap_or(""));
+                    let spec = registry::find(&name);
                     if spec.is_none() || spec.map(|s| s.safety == crate::registry::Safety::ReadOnly).unwrap_or(true) {
                         continue;
                     }
                     let mut o = Json::obj();
-                    o.set("tool", Json::Str(name.into()));
+                    o.set("tool", Json::Str(name.clone()));
                     o.set(
                         "args",
                         a.get("args").cloned().unwrap_or_else(Json::obj),

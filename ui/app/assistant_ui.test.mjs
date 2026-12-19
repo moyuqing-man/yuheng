@@ -9,8 +9,9 @@ const src = fs.readFileSync(path.join(__dirname, 'main.js'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 
 // 1) 助手视图 / 模式徽标 / 顶部路线条 / 团队真实通道与任务页签 结构存在
+// M6：助手并入对话，入口从一级导航改为对话页右上角「建议」（data-jump）
 for (const needle of [
-  'data-nav="assistant"',
+  'data-jump="assistant"',
   'data-view-panel="assistant"',
   'id="modeChip"',
   'id="modeChipLabel"',
