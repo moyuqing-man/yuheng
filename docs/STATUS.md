@@ -1,36 +1,36 @@
 <!-- 本文件由 tools/gen_status.py 自动生成，请勿手改；重生成：python tools/gen_status.py -->
 # 玉衡 YUHENG · 仓库状态
 
-> 生成时间：2026-12-18 17:26:06　｜　生成命令：`python tools/gen_status.py`
+> 生成时间：2026-12-19 23:00:35　｜　生成命令：`python tools/gen_status.py`
 
 ## 版本与提交
 
 | 项 | 值 |
 |---|---|
-| 内核版本 | `0.3.0`（`yuheng-daemon/Cargo.toml`） |
+| 内核版本 | `0.4.0`（`yuheng-daemon/Cargo.toml`） |
 | 分支 | `main` |
-| 最近提交 | `3635d9a` |
-| 提交时间 | 2026-12-18T03:58:25+08:00 |
-| 已跟踪文件 | 555 个 |
+| 最近提交 | `585a5c6` |
+| 提交时间 | 2026-12-19T23:00:29+08:00 |
+| 已跟踪文件 | 580 个 |
 
 ## 代码规模
 
 | 层 | 文件数 | 行数 |
 |---|---|---|
-| Rust 内核与插件（`yuheng-daemon/src`） | 88 | 87035 |
+| Rust 内核与插件（`yuheng-daemon/src`） | 103 | 108010 |
 | Python（`chain/` + `tools/` + `engine/skills/product-chain/scripts`） | 161 | 66201 |
-| 前端（`ui/app/main.js` + core/templates/styles + `index.html`） | 16 | 12730 |
+| 前端（`ui/app/main.js` + core/templates/styles + `index.html`） | 16 | 12919 |
 
 ## 测试
 
-- Rust 源码中 `#[test]` 用例：**414** 个（`cargo test --locked` 运行）
+- Rust 源码中 `#[test]` 用例：**537** 个（`cargo test --locked` 运行）
 - 品牌防回流：`python tools/check_brand.py --tracked`
 - 权重/内核体积守卫：`python tools/check_weights.py`
 - 启动冒烟：`python tools/smoke_serve.py`
 
 ## 技能
 
-- 正式技能 `skills/*.json`：**12** 个（`assistant.proactive.json`、`core.advise.json`、`core.dispatch.json`、`core.think_ahead.json`、`design.whole-first.json`、`doc.plain.json`、`firmware.verify.json`、`generic.build.json`、`generic.intake.json`、`generic.verify.json`、`guard.plan.json`、`physics.verify.json`）
+- 正式技能 `skills/*.json`：**13** 个（`assistant.proactive.json`、`core.advise.json`、`core.dispatch.json`、`core.think_ahead.json`、`design.whole-first.json`、`doc.plain.json`、`firmware.verify.json`、`generic.build.json`、`generic.intake.json`、`generic.verify.json`、`guard.plan.json`、`pcb.design.json`、`physics.verify.json`）
 - 草稿 `skills/_draft/*.json`：0 个
 
 ## 演示数据（fixtures/demo）
