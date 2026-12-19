@@ -117,7 +117,16 @@ struct Handler;
     unsafe { BCryptGenRandom(std::ptr::null_mut(), buf.as_mut_ptr(), buf.len() as u32, 0x2) == 0 }
 }
 
-#[cfg(not(windows))]
+#[cfg(unix)]
+fn os_random(buf: &mut [u8]) -> bool {
+    use std::io::Read;
+    match std::fs::File::open("/dev/urandom") {
+        Ok(mut f) => f.read_exact(buf).is_ok(),
+        Err(_) => false,
+    }
+}
+
+#[cfg(not(any(windows, unix)))]
 fn os_random(_buf: &mut [u8]) -> bool {
     false
 }

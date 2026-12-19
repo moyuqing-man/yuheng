@@ -83,4 +83,6 @@ docs/superpowers/
 docs/archive/assets/
 docs/archive/ui-restore/
 # 本地研究实验（含生成的 exe/pdb/数据）只留本地，不进仓库
-/labs/e*/
+/labs/
+# 本地 IDE 配置只留本机
+/.trae/

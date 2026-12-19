@@ -25,6 +25,7 @@
 - **上下文与 schema 瘦身**：wire 工具描述不再拼接 `返回：…`，summary 截断 110 字、参数说明截断 60 字、空 `required` 省略；完整 summary / returns 改由 `tool.search` 返回。实测空项目 wire schema 23248 → 18765 字符（−19.3%），主提示词 3638 → 2735 字符（−24.8%）。
 - `lite` 工具集按当前首选路由 `base_url` 判断（修正云端路由误发 lite schema 的问题）；出站历史消息剥离 `reasoning*` 字段，避免服务商拒绝。
 - 工具实现拆分为独立模块：`coretools / fsops / shellrun / codeindex / lsp / testrun / doc / envsetup / vision / localtools / selfplugin / pluginmeta / evalbench / pcbgen / websearch`。
+- **Linux 兼容与公网沙箱**：内核支持 Linux 构建运行——`db.rs` 在 Unix 动态加载 `libsqlite3.so.0`（Windows 仍加载 `winsqlite3.dll`）、插件发现兼容无 `.exe` 后缀的 `yuheng-*` 可执行文件、`/dev/urandom` 作为 Unix 随机源；新增 `YUHENG_MOBILE_PORT=off` 可关闭独立局域网监听（只经反向代理走主端口，便于公网部署）。
 
 ### 测试与验收
 - `cargo test`：lib 118 + bin 413 + drone 6 = **537 passed / 0 failed**；`node --test ui/app/*.test.mjs` **11/11**。

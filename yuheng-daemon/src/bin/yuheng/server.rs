@@ -67,11 +67,16 @@ pub fn serve(root: PathBuf, port: u16, ui_root: Option<PathBuf>) -> Result<(), S
         });
     }
     // 手机端 /m（PC-39）：独立局域网端口，只暴露 /m 页面与 /m/api/*（无云中继；主端口仍只听 127.0.0.1）
-    {
+    // 设 YUHENG_MOBILE_PORT=0/off 可关闭独立局域网监听（公网部署时只经反向代理走主端口）
+    let mobile_port_raw = std::env::var("YUHENG_MOBILE_PORT").ok();
+    let mobile_lan_off = matches!(
+        mobile_port_raw.as_deref().map(|s| s.trim().to_ascii_lowercase()).as_deref(),
+        Some("0") | Some("off") | Some("none")
+    );
+    if !mobile_lan_off {
         let mr = root.clone();
         let msr = server_root.clone();
-        let mport: u16 = std::env::var("YUHENG_MOBILE_PORT")
-            .ok()
+        let mport: u16 = mobile_port_raw
             .and_then(|s| s.parse().ok())
             .unwrap_or_else(|| port.saturating_add(1).max(1024));
         thread::spawn(move || {

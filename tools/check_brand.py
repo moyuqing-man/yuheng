@@ -6,7 +6,7 @@
   python tools/check_brand.py --tracked  # 只看已跟踪文件（CI 用）
 
 白名单（历史冻结文档 / 迁移 shim / 本脚本）：
-  docs/总策划案_v1.md、docs/archive/、workspace/、yuheng-daemon/src/legacy.rs、tools/check_brand.py
+  docs/总策划案_v1.md、workspace/、yuheng-daemon/src/legacy.rs、tools/check_brand.py
 退出码：0 = 0 命中；1 = 有命中。
 """
 from __future__ import annotations
@@ -21,7 +21,6 @@ PATTERN = re.compile(r"tuzhu|\u56fe\u94f8|\u56fe\u6ce8|\u7269\u5e8f", re.IGNOREC
 
 WHITELIST_PREFIXES = (
     "docs/\u603b\u7b56\u5212\u6848_v1.md",
-    "docs/archive/",
     "workspace/",
     "yuheng-daemon/src/legacy.rs",
     "tools/check_brand.py",

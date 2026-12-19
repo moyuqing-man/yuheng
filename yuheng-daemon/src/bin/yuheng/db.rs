@@ -56,12 +56,32 @@ struct Api {
 unsafe impl Send for Api {}
 unsafe impl Sync for Api {}
 
+#[cfg(windows)]
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn LoadLibraryA(name: *const c_char) -> *mut c_void;
     fn GetProcAddress(module: *mut c_void, name: *const c_char) -> *mut c_void;
 }
 
+#[cfg(unix)]
+#[link(name = "dl")]
+unsafe extern "C" {
+    fn dlopen(filename: *const c_char, flag: c_int) -> *mut c_void;
+    fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
+}
+
+#[cfg(windows)]
+unsafe fn load_sqlite() -> *mut c_void {
+    LoadLibraryA(b"winsqlite3.dll\0".as_ptr() as *const c_char)
+}
+
+#[cfg(unix)]
+unsafe fn load_sqlite() -> *mut c_void {
+    // RTLD_NOW = 2；Linux 发行版通常自带 libsqlite3.so.0（sqlite-libs）
+    dlopen(b"libsqlite3.so.0\0".as_ptr() as *const c_char, 2)
+}
+
+#[cfg(windows)]
 unsafe fn sym(module: *mut c_void, name: &[u8]) -> Result<*mut c_void, String> {
     let p = GetProcAddress(module, name.as_ptr() as *const c_char);
     if p.is_null() {
@@ -73,12 +93,28 @@ unsafe fn sym(module: *mut c_void, name: &[u8]) -> Result<*mut c_void, String> {
     Ok(p)
 }
 
+#[cfg(unix)]
+unsafe fn sym(module: *mut c_void, name: &[u8]) -> Result<*mut c_void, String> {
+    let p = dlsym(module, name.as_ptr() as *const c_char);
+    if p.is_null() {
+        return Err(format!(
+            "libsqlite3.so 缺少符号 {}",
+            String::from_utf8_lossy(&name[..name.len() - 1])
+        ));
+    }
+    Ok(p)
+}
+
 fn api() -> Result<&'static Api, String> {
     static API: OnceLock<Result<Api, String>> = OnceLock::new();
     let r = API.get_or_init(|| unsafe {
-        let module = LoadLibraryA(b"winsqlite3.dll\0".as_ptr() as *const c_char);
+        let module = load_sqlite();
         if module.is_null() {
-            return Err("系统没有 winsqlite3.dll（需要 Windows 10 1803 以上）".to_string());
+            return Err(if cfg!(windows) {
+                "系统没有 winsqlite3.dll（需要 Windows 10 1803 以上）".to_string()
+            } else {
+                "系统没有 libsqlite3.so.0（请安装 sqlite-libs）".to_string()
+            });
         }
         Ok(Api {
             open_v2: std::mem::transmute(sym(module, b"sqlite3_open_v2\0")?),

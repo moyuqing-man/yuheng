@@ -280,7 +280,7 @@ cookie jar 等同于本机会话凭证，应放在临时目录并在用完后删
 - 产品与内部标识统一为 `玉衡 / YUHENG / yuheng`：`yuheng.exe`、`yuheng-drone.exe`、`yuheng-daemon`、`%LOCALAPPDATA%\yuheng`、`.yuheng/`、`yuheng.db`、`YUHENG_*`、`yuheng/skill@1`、`x-yuheng-*`、发布包 `Yuheng-<ver>-win64.zip`。
 - **读端兼容 1 个版本**：旧环境变量、旧技能/插件协议、旧回调头、旧资产 `meshes.js` 全局名仍可读；**写端只写新值**。
 - **首启迁移**：发现旧用户目录 / 旧状态目录 / 旧项目标记 / 旧数据库名时复制到新位置，旧数据不删。
-- 旧字面量集中在 `yuheng-daemon/src/legacy.rs`；`python tools/check_brand.py --tracked` 防止旧名回流（白名单：`docs/总策划案_v1.md`、`docs/archive/` 历史归档、迁移 shim）。
+- 旧字面量集中在 `yuheng-daemon/src/legacy.rs`；`python tools/check_brand.py --tracked` 防止旧名回流（白名单：`docs/总策划案_v1.md` 冻结文档、迁移 shim）。
 
 ## 8. 明确边界与声明
 

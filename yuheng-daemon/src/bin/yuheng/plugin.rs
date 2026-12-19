@@ -144,18 +144,25 @@ pub fn discover(root: &Path) -> Vec<PathBuf> {
                     .flatten()
                     .map(|e| e.path())
                     .filter(|p| {
-                        p.extension()
-                            .map(|x| x.to_string_lossy().eq_ignore_ascii_case("exe"))
-                            .unwrap_or(false)
-                    })
-                    .filter(|p| {
-                        p.file_stem()
+                        let stem_ok = p
+                            .file_name()
                             .map(|s| {
                                 let n = s.to_string_lossy();
                                 n.starts_with("yuheng-")
                                     || n.starts_with(yuheng_daemon::legacy::LEGACY_PLUGIN_PREFIX)
                             })
-                            .unwrap_or(false)
+                            .unwrap_or(false);
+                        if !stem_ok {
+                            return false;
+                        }
+                        if cfg!(windows) {
+                            p.extension()
+                                .map(|x| x.to_string_lossy().eq_ignore_ascii_case("exe"))
+                                .unwrap_or(false)
+                        } else {
+                            // Unix 上没有 .exe 后缀：同目录下 `yuheng-*` 的普通文件即插件
+                            p.is_file()
+                        }
                     })
                     .collect();
                 list.sort();
