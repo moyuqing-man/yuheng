@@ -63,6 +63,7 @@ const A_FS_WRITE: &[ArgSpec] = &[
     ArgSpec { name: "path", ty: "string", required: true, default: "", desc: "相对项目根的路径，禁止 .. 越界" },
     ArgSpec { name: "content", ty: "string", required: true, default: "", desc: "完整文件内容（UTF-8）" },
     ArgSpec { name: "reader", ty: "string", required: false, default: "", desc: "调用者 agent_id；写 .yuheng/team/dm 时用于可见性守卫" },
+    ArgSpec { name: "allow_scope", ty: "bool", required: false, default: "false", desc: "1 = 明确越界写入 docs/tools/sandbox 或新顶层目录（默认拒绝，需审批）" },
 ];
 
 const A_LIST: &[ArgSpec] = &[
@@ -111,7 +112,8 @@ const A_FS_RM: &[ArgSpec] = &[
 ];
 
 const A_FS_MKDIR: &[ArgSpec] = &[
-    ArgSpec { name: "path", ty: "string", required: true, default: "", desc: "要建的目录（相对项目根，支持多级，如 docs/notes）" },
+    ArgSpec { name: "path", ty: "string", required: true, default: "", desc: "要建的目录（相对项目根，支持多级，如 labs/试水）" },
+    ArgSpec { name: "allow_scope", ty: "bool", required: false, default: "false", desc: "1 = 明确越界新建 docs/tools/sandbox 或新顶层目录（默认拒绝，需审批）" },
 ];
 
 const A_WEB_SEARCH: &[ArgSpec] = &[

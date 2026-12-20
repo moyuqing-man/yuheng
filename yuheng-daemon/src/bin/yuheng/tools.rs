@@ -116,6 +116,13 @@ fn fs_write(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolErr
     crate::team::msg::guard_fs(reader_of(args), rel)?;
     let p = safe_new_path(root, rel)?;
     let existed = p.is_file();
+    // 落点建议（软纪律）：不拦新建，但落点不当时要求汇报里交代理由
+    let scope_note = crate::fsops::scope_note(
+        root,
+        rel,
+        existed,
+        arg(args, "allow_scope").map(|v| v == "1" || v == "true").unwrap_or(false),
+    );
     // 内容没变就不动文件：既不产生无意义的备份，也不刷新 mtime
     if existed {
         if let Ok(old) = fs::read(&p) {
@@ -189,6 +196,10 @@ fn fs_write(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolErr
     ];
     if !rule_id.is_empty() {
         fields.push(("rule_id", Json::Str(rule_id)));
+    }
+    if let Some(n) = &scope_note {
+        fields.push(("scope_note", Json::Str(n.clone())));
+        o.set("scope_note", Json::Str(n.clone()));
     }
     audit::log(root, "fs.write", &fields);
     Ok(o)

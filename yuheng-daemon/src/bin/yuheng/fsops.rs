@@ -628,6 +628,48 @@ fn collect_files(base: &Path) -> Vec<PathBuf> {
 
 /* ------------------------------ fs.edit ------------------------------ */
 
+/// 落点建议（软纪律）：不禁止，但新东西落在"不受保护目录"或"凭空造顶层目录"时，
+/// 返回一句必须在汇报里交代的理由。不是墙，是提醒你别悄悄把东西塞进不该塞的地方。
+const SCOPE_HOME_PREFIX: &[&str] = &[
+    "labs/", "scratch/", "tmp/", "work/", "runs/", "dist/", "deliverables/", "experiments/",
+];
+const SCOPE_OWNER_PREFIX: &[&str] = &["docs/", "tools/", "sandbox/"];
+
+pub fn scope_note(root: &Path, rel: &str, existed: bool, acknowledged: bool) -> Option<String> {
+    if existed || acknowledged {
+        return None;
+    }
+    let norm = rel.replace('\\', "/");
+    let norm = norm.trim_start_matches("./").trim_start_matches('/');
+    let segments: Vec<&str> = norm.split('/').filter(|s| !s.is_empty()).collect();
+    if segments.is_empty() {
+        return Some("路径为空".into());
+    }
+    let top = segments[0];
+    if segments.len() > 1 {
+        if SCOPE_HOME_PREFIX.iter().any(|p| norm.starts_with(p)) {
+            return None;
+        }
+        if SCOPE_OWNER_PREFIX.iter().any(|p| norm.starts_with(p)) {
+            return Some(format!(
+                "{} 是项目公共目录（docs/tools/sandbox），新建属于「占别人的位置」。可以建，但请在汇报里说明为什么放这里、能不能改放 labs/<主题>/。",
+                rel
+            ));
+        }
+        if root.join(top).is_dir() {
+            return None;
+        }
+        return Some(format!(
+            "这次会在仓库根新开目录 {}。可以建，但请说明为什么不能在 labs/<主题>/ 下完成；事后要么归位，要么在汇报里留一句。",
+            top
+        ));
+    }
+    Some(format!(
+        "这次会在仓库根直接新建文件 {}。可以建，但请说明用途与归属；不确定就先问一句。",
+        rel
+    ))
+}
+
 pub fn fs_edit(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
     let rel = arg(args, "path").ok_or_else(|| terr("bad_args", "缺少 path"))?;
     let old = arg(args, "old_string").ok_or_else(|| terr("bad_args", "缺少 old_string"))?;
@@ -1019,6 +1061,11 @@ pub fn fs_mkdir(root: &Path, args: &HashMap<String, String>) -> Result<Json, Too
         ));
     }
     let existed = p.is_dir();
+    let note = if existed {
+        None
+    } else {
+        scope_note(root, rel, false, arg_bool(args, "allow_scope", false))
+    };
     if !existed {
         fs::create_dir_all(&p)
             .map_err(|e| terr("io", format!("建目录失败 {}: {}", rel, e)))?;
@@ -1036,6 +1083,9 @@ pub fn fs_mkdir(root: &Path, args: &HashMap<String, String>) -> Result<Json, Too
     let mut o = Json::obj();
     o.set("path", Json::Str(rel.to_string()));
     o.set("created", Json::Bool(!existed));
+    if let Some(n) = note {
+        o.set("scope_note", Json::Str(n));
+    }
     Ok(o)
 }
 
@@ -1063,6 +1113,32 @@ mod tests {
             .iter()
             .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
             .collect()
+    }
+
+    #[test]
+    fn scope_note_asks_for_explanation_instead_of_blocking() {
+        let root = tmp_root("scope");
+        // 公共目录 / 新顶层目录 / 根下新文件：不禁止，但要给理由
+        for soft in ["docs/新规范.md", "tools/新工具.py", "lessons/a.md", "笔记.md"] {
+            assert!(scope_note(&root, soft, false, false).is_some(), "{} 应要求交代", soft);
+        }
+        // 自己的家（labs 等）、已有目录、改已有文件、已确认：不需要交代
+        assert!(scope_note(&root, "labs/试水/a.py", false, false).is_none());
+        assert!(scope_note(&root, "docs/输出规范.md", true, false).is_none());
+        assert!(scope_note(&root, "docs/新规范.md", false, true).is_none());
+        fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn fs_mkdir_records_scope_note_but_still_creates() {
+        let root = tmp_root("scope-mkdir");
+        let out = fs_mkdir(&root, &args(&[("path", "docs/sub")])).unwrap();
+        assert_eq!(out.get("created").and_then(|x| x.as_bool()), Some(true));
+        assert!(out.get("scope_note").and_then(|x| x.as_str()).is_some());
+        assert!(root.join("docs").join("sub").is_dir());
+        let home = fs_mkdir(&root, &args(&[("path", "labs/sub")])).unwrap();
+        assert!(home.get("scope_note").is_none());
+        fs::remove_dir_all(&root).ok();
     }
 
     #[test]

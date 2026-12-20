@@ -138,6 +138,16 @@
       "aliases": []
     },
     {
+      "id": "guard.scope",
+      "version": "0.2.0",
+      "path": "skills/guard.scope.json",
+      "sha256": "75bd21f8ce35dbf00102fcef6a76d9b631062011c37e664dd3b243917835cfe7",
+      "weight": 0,
+      "source": "builtin",
+      "builtin": true,
+      "aliases": []
+    },
+    {
       "id": "pcb.design",
       "version": "0.1.0",
       "path": "skills/pcb.design.json",

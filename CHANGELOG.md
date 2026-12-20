@@ -1,5 +1,30 @@
 # 更新记录
 
+## 0.4.2
+
+> 行为收口：新增「落点与所有权」约定 `guard.scope`（软纪律），把新建产物的硬拦改成 `scope_note` 提醒；公网网关补访客记录与临时会话清理，并对上游模型错误统一脱敏。
+
+### 新增
+- **行为约定技能 `guard.scope`**（`skills/guard.scope.json`，`kind=policy`，第 16 个内置技能，已纳入 `skills.lock.json`）：新东西默认放 `labs/<主题>/`；落在 `docs/`、`tools/`、`sandbox/`、仓库根或新开顶层目录不禁止，但 `fs.write` / `fs.mkdir` 会返回一条 `scope_note`，要求在汇报里交代理由。细则还覆盖：分清自己的 / 项目的 / 别人的东西，别人的不碰；覆盖、移动、删除既有文件要在回复里单列「动了什么」；借用外部内容要标来源、不冒名；临时文件用完要还；拿不准就问一句。
+- **`allow_scope` 工具参数**：`fs.write`、`fs.mkdir` 增加 `allow_scope`（schema 同步），用于显式声明"已知悉落点提醒"，不再附带 `scope_note`。
+
+### 变更
+- 落点守卫从「拒绝并报 `scope_violation`」改为「不拦、只提醒」：提醒写入工具返回值与审计日志；落点在 `labs/` 等自有目录时不产生提醒；修改已有文件永远不提醒。
+
+### 部署
+- **上游模型错误脱敏**：SSE 的 `error` 事件、JSON 的 `{code,message}`、`resume_code/resume_error`、`/exec` 错误统一改写为「演示模型暂时不可用…请稍后再试」；原始错误（供应商域名、余额状态、`request_id`）只写服务端日志。
+- **访客记录（仅业主可见）**：每位访客的 IP、UA、自报称呼（我叫 X / 叫我 X / 昵称：X / name: X，启发式提取）、首尾消息摘要、用量与时间。读取入口只有服务器本机直连 + 0600 管理员口令（`/__demo/admin/visitors`，公网请求带反代头或口令不对一律 404）；服务器上用 `yuheng-visitors` 查看。
+- **访客会话是临时会话**：网关在配额耗尽时记 `exhaustedAt`；systemd 定时器每 15 分钟运行清理器，配额耗尽满 24 小时后只删除 `v_<访客短ID>.json`，不碰业主会话；账本里的访客记录保留。
+- 公网体验版同步升级 0.4.2（公示栏版本与 Release 链接）。
+
+### 测试与验收
+- `cargo test -- --test-threads=1`：lib 118 + bin 417 + drone 6 = **541 passed / 0 failed**（新增 `scope_note_asks_for_explanation_instead_of_blocking`、`fs_mkdir_records_scope_note_but_still_creates`，并按新语义更新旧 `mkdir` 用例）。
+- 公网网关（部署件，不入库）本地联调 44 项全过：脱敏 14 项（SSE / JSON / `resume_error` / `/exec` / 正常响应字节不变 / 日志留原文）+ 访客记录与清理 30 项（记录字段、管理员接口隔离、耗尽计时、清理器到期才删且幂等、`DRY_RUN`、CLI 表格与 `--json`）。
+
+### 已知边界
+- 访客记录里的「名字」是启发式提取，认不出时留空，不猜。
+- 清理器只看配额是否耗尽：未耗尽配额的访客会话暂时保留；会话文件删除后，账本里的访客记录（地址 / 名字 / 用量）仍保留供业主查看。
+
 ## 0.4.1
 
 > 稳定性与行为收口：修掉一个会让会话直接卡死的 wire 缺陷，补两条每轮注入的行为约定，并给部署脚本加产物类型闸门。
