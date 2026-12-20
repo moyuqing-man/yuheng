@@ -872,7 +872,10 @@ import { initOnboarding } from './onboarding.js';
       es.onerror = () => {
         if (!es) return;
         if (es.readyState === EventSource.CLOSED) {
-          Chat.finish('连接中断', false);
+          // 以前这里调用 Chat.finish，但 Chat 没导出 finish：onerror 抛 TypeError，
+          // 界面会永远停在「运行中」且没有任何提示（静默卡死）。现在直接调用闭包内的 finish。
+          closeStream();
+          finish('连接中断（模型流被中断或审批已失效）；已完成的步骤都保留，可点下方「继续这一轮」重试', false);
         }
       };
     }
@@ -966,6 +969,25 @@ import { initOnboarding } from './onboarding.js';
         err.className = 'chat-error';
         err.textContent = note;
         body.appendChild(err);
+        // 模型/网络中断时给出可点的「继续这一轮」：已完成的步骤与工具结果都在会话里，接着做即可
+        if (!result) {
+          const retry = document.createElement('button');
+          retry.type = 'button';
+          retry.className = 'ghost-btn btn--sm chat-retry';
+          retry.dataset.retryContinue = '1';
+          retry.textContent = '继续这一轮（已完成的步骤保留）';
+          retry.addEventListener('click', () => { retry.disabled = true; send('继续'); });
+          body.appendChild(retry);
+        }
+      }
+      // 模型返回 done 却没有任何正文/步骤：明确提示，不留一片空白
+      if (result && result.status === 'done' && !String(result.reply || '').trim()
+        && !(Array.isArray(result.steps) && result.steps.length)
+        && answerEl && !answerEl.textContent.trim() && body) {
+        const gap = document.createElement('div');
+        gap.className = 'chat-error';
+        gap.textContent = '模型这一轮没有返回任何内容（上游中断或空响应时会出现）；已完成的步骤已保留，可点「继续这一轮」或再发一句「继续」。';
+        body.appendChild(gap);
       }
       if (body) pill(body.parentElement, ok ? '已完成' : '失败', false);
       settleThink(result && result.reasoning ? result.reasoning : '', body);
@@ -1589,7 +1611,7 @@ import { initOnboarding } from './onboarding.js';
     }
 
     return {
-      activate, bind, send, selectSession, newChat, renderHead, showEmpty,
+      activate, bind, send, selectSession, newChat, renderHead, showEmpty, finish,
       renderOpinion: (body, card, onChoose) => renderQuestion(body, card, onChoose),
     };
   })();

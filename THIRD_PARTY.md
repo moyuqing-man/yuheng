@@ -7,7 +7,7 @@
 | 组件 | 版本 | 来源 | 许可证 | 用途 | 随包路径 |
 |---|---|---|---|---|---|
 | three.js | r160（本地化） | https://threejs.org / https://github.com/mrdoob/three.js | MIT | 验证台/资产 3D 预览（离线） | `ui/vendor/three/three.module.min.js`、`ui/vendor/three/addons/`、`ui/vendor/three/LICENSE` |
-| 玉衡前端与内核 | 0.4.4 | 本仓库 | MIT（见根 `LICENSE`） | 主程序 | `yuheng.exe`、`yuheng-drone.exe`、`ui/` 等 |
+| 玉衡前端与内核 | 0.4.5 | 本仓库 | MIT（见根 `LICENSE`） | 主程序 | `yuheng.exe`、`yuheng-drone.exe`、`ui/` 等 |
 
 Rust 内核为**零第三方 crate 依赖**（仅使用 Rust 标准库与 Windows 自带 `winsqlite3.dll`）。`winsqlite3.dll` 是 Windows 10 1803+ 系统组件，不随本仓库分发。
 

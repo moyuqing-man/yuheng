@@ -832,6 +832,9 @@ pub(crate) fn http_post(url: &str, key: &str, body: &str, timeout_secs: u64) -> 
         .arg("Accept: application/json")
         .arg("-H")
         .arg("Expect:")
+        .arg("--http1.1")
+        .arg("--connect-timeout")
+        .arg("20")
         .arg("--max-time")
         .arg(timeout_secs.to_string())
         .arg("--data-binary")
@@ -1383,8 +1386,9 @@ fn all_failed(attempts: &[Json]) -> ToolError {
     err("model", format!("所有模型路由都失败：{}", detail))
 }
 
-/// 网络瞬断判定：上游连接被重置 / 超时 / 空响应（curl 退出码 7/18/28/35/52/56 等）。
-/// 这类错误通常是链路抖动，同一路由自动重试即可恢复；配置/鉴权/模型报错不在此列。
+/// 网络瞬断判定：上游连接被重置 / 超时 / 空响应（curl 退出码 7/18/28/35/52/55/56 等），
+/// 以及上游限流/过载类提示（rate limit / overloaded / server busy 等）。
+/// 这类错误通常是链路抖动或短暂拥堵，同一路由自动重试即可恢复；配置/鉴权/模型参数错误不在此列。
 fn is_transient_net_error(e: &ToolError) -> bool {
     if e.code == "cancelled" {
         return false;
@@ -1396,15 +1400,26 @@ fn is_transient_net_error(e: &ToolError) -> bool {
     lower.contains("connection was reset")
         || lower.contains("connection reset")
         || lower.contains("recv failure")
+        || lower.contains("send failure")
         || lower.contains("empty reply")
         || lower.contains("timed out")
+        || lower.contains("rate limit")
+        || lower.contains("rate_limit")
+        || lower.contains("too many requests")
+        || lower.contains("overloaded")
+        || lower.contains("server busy")
+        || lower.contains("temporarily unavailable")
+        || lower.contains("service unavailable")
+        || lower.contains("bad gateway")
+        || lower.contains("模型返回了空内容")
 }
 
-/// 同一路由瞬断自动重试次数（不含首次）；重试前退避 300ms / 600ms。
-const NET_RETRY_TIMES: usize = 2;
+/// 同一路由瞬断自动重试次数（不含首次）；重试前退避 400ms / 900ms / 1800ms。
+const NET_RETRY_TIMES: usize = 3;
 
 fn net_retry_pause(attempt: usize) {
-    let ms = 300u64.saturating_mul(attempt as u64);
+    // 400, 900, 1800ms：指数退避，给本机网络/上游抖动或短暂限流一点恢复时间
+    let ms = 400u64.saturating_mul(1u64 << (attempt.saturating_sub(1).min(4)));
     if ms > 0 {
         std::thread::sleep(std::time::Duration::from_millis(ms));
     }
@@ -2209,6 +2224,13 @@ fn turn_from_response(v: &Json) -> Result<Turn, ToolError> {
         .and_then(|x| x.as_arr())
         .cloned()
         .unwrap_or_default();
+    // 整包响应同样不允许「什么都没有」被当成成功（否则界面会静默空白）
+    if content.trim().is_empty() && calls.is_empty() && reasoning.trim().is_empty() {
+        return Err(err(
+            "model",
+            "模型返回了空内容：响应里没有正文、思考或工具调用（上游异常时可稍后重试）",
+        ));
+    }
     Ok(Turn {
         content,
         calls,
@@ -2299,6 +2321,13 @@ fn chat_completion_stream(
         .arg("Content-Type: application/json")
         .arg("-H")
         .arg("Accept: text/event-stream")
+        // 关掉 Expect: 100-continue（部分代理/安全软件会让大请求体卡住或被重置）；
+        // 固定 HTTP/1.1，避免某些中间设备对 HTTP/2 长流式连接的 Reset。
+        .arg("-H")
+        .arg("Expect:")
+        .arg("--http1.1")
+        .arg("--connect-timeout")
+        .arg("20")
         .arg("--max-time")
         .arg("300")
         .arg("--data-binary")
@@ -2478,6 +2507,7 @@ fn chat_completion_stream(
         *p = None;
     }
     let stderr = stderr_handle.and_then(|h| h.join().ok()).unwrap_or_default();
+    let exit_code = status.code().unwrap_or(-1);
 
     if !sse_seen {
         // 有些服务忽略 stream，直接回整包 JSON；这里兜底解析
@@ -2491,9 +2521,29 @@ fn chat_completion_stream(
             "net",
             format!(
                 "模型流式接口没有返回内容（curl 退出码 {}）：{}",
-                status.code().unwrap_or(-1),
+                exit_code,
                 truncate(stderr.trim(), 300)
             ),
+        ));
+    }
+    // 流已经开始但异常结束（中途被重置/断开）：不能把半截内容当成正常完成，
+    // 明确报 net 错误——上层在还没往外吐过字时可以自动重试，已吐过字也能让用户看到中断原因。
+    if exit_code != 0 {
+        return Err(err(
+            "net",
+            format!(
+                "模型流式响应中断（curl 退出码 {}）：{}",
+                exit_code,
+                truncate(stderr.trim(), 300)
+            ),
+        ));
+    }
+    // 流正常结束却什么都没给（无正文 / 无思考 / 无工具调用）：以前会静默以空回复结束，
+    // 现在明确报错，避免用户看到「已完成」但一片空白。
+    if content.trim().is_empty() && calls.is_empty() && reasoning.trim().is_empty() {
+        return Err(err(
+            "model",
+            "模型返回了空内容：流式响应没有正文、思考或工具调用（上游异常或网络中断时会出现，可稍后重试）",
         ));
     }
     Ok(Turn {
@@ -6500,6 +6550,60 @@ mod tests {
         let turn = res.expect("第一次连接被重置后应自动重试并成功");
         assert_eq!(retries, 1);
         assert_eq!(turn.content, "网络恢复");
+    }
+
+    #[test]
+    fn truncated_or_empty_stream_is_reported_instead_of_silent_success() {
+        // 1) 流中途断开（Content-Length 未读满 → curl 非 0 退出）：必须报 net 错误，而不是把半截内容当完成
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let handle = std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut buf = [0u8; 16384];
+                let _ = stream.read(&mut buf);
+                let mut d = Json::obj();
+                d.set("content", Json::Str("半截".into()));
+                let body = sse_delta_line(d);
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: 99999\r\nConnection: close\r\n\r\n{}",
+                    body
+                );
+                let _ = stream.write_all(resp.as_bytes());
+                let _ = stream.flush();
+            }
+        });
+        let cfg = json::parse(&format!(r#"{{"base_url":"http://{}/v1","model":"m"}}"#, addr)).unwrap();
+        let mut seen: Vec<String> = Vec::new();
+        let mut on_delta = |_k: DeltaKind, t: &str| -> bool { seen.push(t.to_string()); true };
+        let e1 = match chat_completion_stream(&cfg, &[msg("user", "hi")], None, &mut on_delta) {
+            Ok(_) => panic!("中途断开的流不应被当成正常完成"),
+            Err(e) => e,
+        };
+        handle.join().unwrap();
+        assert_eq!(e1.code, "net");
+        assert!(e1.message.contains("流式响应中断"), "{}", e1.message);
+        assert!(is_transient_net_error(&e1));
+        assert!(!seen.is_empty(), "半截内容在中断前应该已推给前端");
+
+        // 2) 流正常结束但没有任何正文/思考/工具调用：报「空内容」错误，不再静默以空回复收尾
+        let body = "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}\n\n";
+        let (base, handle2) = spawn_sse_mock(body.to_string());
+        let cfg2 = json::parse(&format!(r#"{{"base_url":"{}","model":"m"}}"#, base)).unwrap();
+        let mut on_delta2 = |_k: DeltaKind, _t: &str| -> bool { true };
+        let err2 = match chat_completion_stream(&cfg2, &[msg("user", "hi")], None, &mut on_delta2) {
+            Ok(_) => panic!("空内容的流不应被当成正常完成"),
+            Err(e) => e,
+        };
+        handle2.join().unwrap();
+        assert_eq!(err2.code, "model");
+        assert!(err2.message.contains("空内容"), "{}", err2.message);
+        assert!(is_transient_net_error(&err2));
+
+        // 3) 上游限流 / 过载文案同样按瞬断重试；鉴权/参数错误不重试
+        assert!(is_transient_net_error(&err("model", "模型返回错误：Rate limit reached for requests")));
+        assert!(is_transient_net_error(&err("model", "模型返回错误：The engine is overloaded, please try again")));
+        assert!(!is_transient_net_error(&err("model", "模型返回错误：invalid api key")));
+        assert!(!is_transient_net_error(&err("arg", "缺少 path")));
     }
 
     #[test]

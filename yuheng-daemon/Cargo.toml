@@ -1,6 +1,6 @@
 [package]
 name = "yuheng-daemon"
-version = "0.4.4"
+version = "0.4.5"
 edition = "2021"
 description = "玉衡本地 agent 内核（零依赖）：agent 循环 / 工具注册 / HTTP / CLI；领域能力由插件提供"
 license = "MIT"

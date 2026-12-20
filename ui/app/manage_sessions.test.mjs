@@ -44,6 +44,14 @@ assert.ok(html.includes('id="teamModeBtn"'), '团队页缺少模式设置按钮'
 assert.ok(js.includes("switchView('assistant')") && js.includes("$('assistModeCard')"), '模式设置应跳转助手页模式卡');
 assert.ok(js.includes("teamModeBtn.textContent ="), '团队页模式按钮应显示当前模式');
 
+// 4.5) 静默卡死修复：流中断 onerror 必须能走到 finish（Chat 导出 finish，且不再调用不存在的 Chat.finish）
+assert.ok(js.includes('Chat.finish(') === false, 'onerror 不应再调用未导出的 Chat.finish');
+assert.ok(/return \{\s*activate, bind, send, selectSession, newChat, renderHead, showEmpty, finish,/.test(js), 'Chat 应导出 finish');
+assert.ok(js.includes("finish('连接中断（模型流被中断或审批已失效）"), 'onerror 应调用闭包内的 finish 并给可操作提示');
+assert.ok(js.includes("retry.dataset.retryContinue = '1'"), '报错后应提供「继续这一轮」按钮');
+assert.ok(js.includes("send('继续')"), '「继续这一轮」应发送 继续');
+assert.ok(js.includes('模型这一轮没有返回任何内容'), 'done 却空内容应有明确提示');
+
 // 5) 会话输出保持滚动位置：仅在跟随底部时自动滚动，用户上翻后不抢滚动条
 assert.ok(js.includes('let followBottom = true;'), '缺少跟随底部标记');
 assert.ok(js.includes('if (!force && !followBottom) return;'), 'scrollEnd 应受 followBottom 约束');
