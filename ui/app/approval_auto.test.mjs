@@ -52,7 +52,7 @@ assert.ok(js.includes('!box.isConnected || S.chat.busy'), '自动放行前应确
 assert.ok(js.includes('let deciding = false;') && js.includes('if (deciding) return;'), '手动批准与自动放行不能同时触发两次续跑');
 
 // 5) 页面版本与缓存标签
-assert.ok(html.includes('玉衡 v0.4.3'), '页脚版本未更新');
-assert.ok(html.includes('/ui/app/main.js?v=m12'), 'main.js 缓存版本未升级');
+assert.ok(html.includes('玉衡 v0.4.4'), '页脚版本未更新');
+assert.ok(html.includes('/ui/app/main.js?v=m13'), 'main.js 缓存版本未升级');
 
 console.log('approval_auto.test.mjs: all assertions passed');

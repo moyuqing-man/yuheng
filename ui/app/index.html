@@ -17,9 +17,9 @@
 </script>
 
 <link rel="stylesheet" href="/ui/app/styles/tokens.css">
-<link rel="stylesheet" href="/ui/app/styles/base.css?v=m12">
-<link rel="stylesheet" href="/ui/app/styles/components.css?v=m12">
-<link rel="stylesheet" href="/ui/app/styles/views.css?v=m12">
+<link rel="stylesheet" href="/ui/app/styles/base.css?v=m13">
+<link rel="stylesheet" href="/ui/app/styles/components.css?v=m13">
+<link rel="stylesheet" href="/ui/app/styles/views.css?v=m13">
 <link rel="stylesheet" href="/ui/app/styles/model-center.css">
 <link rel="stylesheet" href="/ui/app/styles/onboarding.css">
 <link rel="stylesheet" href="/ui/app/firmware.css">
@@ -102,6 +102,10 @@
         <span>对话</span>
         <span class="nav__badge" id="navChatBadge" hidden>0</span>
       </button>
+      <div class="nav__sub" data-sub="chat" hidden>
+        <button class="nav__subitem is-active" type="button" data-nav="chat">对话</button>
+        <button class="nav__subitem" type="button" data-nav="team">团队</button>
+      </div>
       <button class="nav__item" type="button" data-nav="bench" title="验证">
         <svg class="ico" aria-hidden="true"><use href="#i-code"></use></svg>
         <span>验证</span>
@@ -133,16 +137,27 @@
     </nav>
 
     <div class="rail__scroll">
-      <section class="rail__section" hidden aria-hidden="true">
+      <section class="rail__section">
         <header class="rail__label">
           <span>工作区</span>
           <button type="button" class="icon-btn icon-btn--xs" id="btnNewProject" title="新建工作区"><svg class="ico"><use href="#i-plus"></use></svg></button>
         </header>
         <ul class="agent-list" id="projList"></ul>
+        <div id="archivedProjWrap" hidden>
+          <button type="button" class="rail__more" id="archivedProjToggle" aria-expanded="false">已归档工作区 <em id="archivedProjCount">0</em></button>
+          <ul class="agent-list archived-list" id="archivedProjList" hidden></ul>
+        </div>
       </section>
       <section class="rail__section">
-        <header class="rail__label"><span>最近会话</span></header>
+        <header class="rail__label">
+          <span id="sessLabel">项目会话</span>
+          <button type="button" class="rail__mini" id="sessCollapseBtn" hidden>收起</button>
+        </header>
         <ul class="recent-list" id="recentList"></ul>
+        <div id="archivedSessWrap" hidden>
+          <button type="button" class="rail__more" id="archivedSessToggle" aria-expanded="false">已归档会话 <em id="archivedSessCount">0</em></button>
+          <ul class="recent-list archived-list" id="archivedSessList" hidden></ul>
+        </div>
       </section>
     </div>
 
@@ -159,7 +174,7 @@
         <span class="user__meta">
           <b id="projName">未连接</b>
           <em id="projRoot" hidden>—</em>
-          <em id="footVersion">玉衡 v0.4.3</em>
+          <em id="footVersion">玉衡 v0.4.4</em>
         </span>
         <svg class="ico ico--sm"><use href="#i-sliders"></use></svg>
       </button>
@@ -1165,6 +1180,7 @@
             <div class="runs__tools">
               <label class="team-opt" title="消息与意见旁显示模型小标签"><input type="checkbox" id="teamModelTags" checked> 模型标签</label>
               <span class="pill" id="teamPill">连接中</span>
+              <button class="ghost-btn" type="button" id="teamModeBtn" title="查看或切换单模型 / 团队模式（在助手页）">模式设置</button>
               <button class="ghost-btn" type="button" id="teamReload">
                 <svg class="ico ico--sm"><use href="#i-refresh"></use></svg>刷新
               </button>
@@ -1536,6 +1552,6 @@
 <div class="tz-toast" id="toast"></div>
 
 <script src="/ui/app/firmware.js"></script>
-<script type="module" src="/ui/app/main.js?v=m12"></script>
+<script type="module" src="/ui/app/main.js?v=m13"></script>
 </body>
 </html>

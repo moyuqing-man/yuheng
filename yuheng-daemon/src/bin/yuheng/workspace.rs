@@ -85,6 +85,8 @@ fn fallback_projects(root: &Path) -> Vec<store::Project> {
         root: root.to_string_lossy().to_string(),
         created_at: 0.0,
         updated_at: 0.0,
+        pinned: false,
+        archived: false,
     }]
 }
 
@@ -253,11 +255,90 @@ pub fn project_switch(_root: &Path, args: &HashMap<String, String>) -> Result<Js
     let slug = arg(args, "slug")
         .or_else(|| arg(args, "project"))
         .ok_or_else(|| err("arg", "缺少 slug（项目标识）"))?;
+    if let Some(existing) = store::project_by_slug(slug).map_err(|e| err("db", e))? {
+        if existing.archived {
+            return Err(err("archived", "该工作区已归档：请先在「切换工作区」里点「恢复」，再切换"));
+        }
+    }
     let p = store::set_active_project(slug).map_err(|e| err("db", e))?;
     let _ = ensure_sessions_dir(&p.root_path());
     let mut out = project_json(&p, &p.slug);
     out.set("switched", Json::Bool(true));
     Ok(out)
+}
+
+/// 工作区管理（控制面）：置顶 / 取消置顶 / 归档 / 恢复 / 删除登记。
+/// 当前活动工作区不允许归档或删除（必须先切到别的工作区），避免把自己关在门外。
+pub fn project_manage(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
+    let action = arg(args, "action").unwrap_or("").to_ascii_lowercase();
+    let slug = arg(args, "slug").ok_or_else(|| err("arg", "缺少 slug（项目标识）"))?;
+    let p = store::project_by_slug(slug)
+        .map_err(|e| err("db", e))?
+        .ok_or_else(|| err("not_found", format!("工作区不存在：{}", slug)))?;
+    let active = store::active_project().map_err(|e| err("db", e))?;
+    let is_active = active.as_ref().map(|a| a.slug.as_str()) == Some(p.slug.as_str());
+    let active_slug = active.as_ref().map(|a| a.slug.clone()).unwrap_or_default();
+    match action.as_str() {
+        "pin" | "unpin" => {
+            let pin = action == "pin";
+            let updated = store::set_project_flags(slug, Some(pin), None).map_err(|e| err("db", e))?;
+            let _ = crate::audit::log(
+                root,
+                "project.manage",
+                &[("action", Json::Str(action.clone())), ("slug", Json::Str(slug.to_string()))],
+            );
+            let mut out = project_json(&updated, &active_slug);
+            out.set("action", Json::Str(action));
+            Ok(out)
+        }
+        "archive" => {
+            if is_active {
+                return Err(err("active", "当前工作区不能归档：请先切换到别的工作区"));
+            }
+            let updated = store::set_project_flags(slug, None, Some(true)).map_err(|e| err("db", e))?;
+            let _ = crate::audit::log(
+                root,
+                "project.manage",
+                &[("action", Json::Str(action.clone())), ("slug", Json::Str(slug.to_string()))],
+            );
+            let mut out = updated.to_json();
+            out.set("action", Json::Str(action));
+            Ok(out)
+        }
+        "unarchive" => {
+            let updated = store::set_project_flags(slug, None, Some(false)).map_err(|e| err("db", e))?;
+            let _ = crate::audit::log(
+                root,
+                "project.manage",
+                &[("action", Json::Str(action.clone())), ("slug", Json::Str(slug.to_string()))],
+            );
+            let mut out = updated.to_json();
+            out.set("action", Json::Str(action));
+            Ok(out)
+        }
+        "delete" => {
+            if is_active {
+                return Err(err("active", "当前工作区不能删除：请先切换到别的工作区"));
+            }
+            store::delete_project(slug).map_err(|e| err("db", e))?;
+            let _ = crate::audit::log(
+                root,
+                "project.manage",
+                &[("action", Json::Str(action.clone())), ("slug", Json::Str(slug.to_string()))],
+            );
+            let mut out = Json::obj();
+            out.set("action", Json::Str(action));
+            out.set("slug", Json::Str(slug.to_string()));
+            out.set("deleted", Json::Bool(true));
+            out.set("files_kept", Json::Bool(true));
+            out.set("note", Json::Str("只从玉衡的工作区列表移除登记；磁盘目录与文件没有被删除".into()));
+            Ok(out)
+        }
+        other => Err(err(
+            "usage",
+            format!("action 只能是 pin / unpin / archive / unarchive / delete，收到「{}」", other),
+        )),
+    }
 }
 
 /* ------------------------------ 首启向导 ------------------------------ */
@@ -476,12 +557,29 @@ pub fn session_list(root: &Path, args: &HashMap<String, String>) -> Result<Json,
             items.push(f);
         }
     }
+    // 置顶：标记并排到最前（其余按更新时间倒序）
+    let pinned = store::pinned_sessions(&slug);
+    for it in items.iter_mut() {
+        let name = it.get("name").and_then(|x| x.as_str()).unwrap_or("");
+        it.set("pinned", Json::Bool(pinned.iter().any(|p| p == name)));
+    }
     items.sort_by(|a, b| {
+        let ap = a.get("pinned").and_then(|x| x.as_bool()).unwrap_or(false);
+        let bp = b.get("pinned").and_then(|x| x.as_bool()).unwrap_or(false);
+        if ap != bp {
+            return if ap { std::cmp::Ordering::Less } else { std::cmp::Ordering::Greater };
+        }
         let at = a.get("updated_at").and_then(|x| x.as_f64()).unwrap_or(0.0);
         let bt = b.get("updated_at").and_then(|x| x.as_f64()).unwrap_or(0.0);
         bt.partial_cmp(&at).unwrap_or(std::cmp::Ordering::Equal)
     });
+    let pinned_count = items
+        .iter()
+        .filter(|x| x.get("pinned").and_then(|b| b.as_bool()).unwrap_or(false))
+        .count();
     items.truncate(limit);
+    // 已归档会话：<root>/.yuheng/sessions/archive/*.json（不进日常列表，供恢复 / 彻底删除）
+    let archived = filesystem_sessions_in(&ws_root.join(".yuheng").join("sessions").join("archive"));
     let recent = match store::recent_tool_runs(&slug, 10) {
         Ok(value) => value,
         Err(error) => {
@@ -493,7 +591,9 @@ pub fn session_list(root: &Path, args: &HashMap<String, String>) -> Result<Json,
             out.set("sessions_known", Json::Bool(true));
             out.set("recent_tools_known", Json::Bool(false));
             out.set("count", Json::Num(items.len() as f64));
+            out.set("pinned_count", Json::Num(pinned_count as f64));
             out.set("sessions", Json::Arr(items));
+            out.set("archived", Json::Arr(archived));
             out.set("recent_tools", Json::Arr(vec![]));
             out.set(
                 "dir",
@@ -521,16 +621,137 @@ pub fn session_list(root: &Path, args: &HashMap<String, String>) -> Result<Json,
         Json::Str(session_dir.to_string_lossy().to_string()),
     );
     out.set("count", Json::Num(items.len() as f64));
+    out.set("pinned_count", Json::Num(pinned_count as f64));
     out.set("sessions", Json::Arr(items));
+    out.set("archived", Json::Arr(archived));
     out.set("recent_tools", Json::Arr(recent));
+    Ok(out)
+}
+
+/// 会话名合法性：只允许单层文件名（拒绝路径分隔符、..、以点开头、控制字符）。
+fn session_name_ok(name: &str) -> bool {
+    if name.is_empty() || name.chars().count() > 80 || name.starts_with('.') {
+        return false;
+    }
+    !name
+        .chars()
+        .any(|c| c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|' || c.is_control())
+        && name != "archive"
+}
+
+/// 会话管理（控制面）：置顶 / 取消置顶 / 归档 / 恢复 / 删除。
+/// 归档 = 把 `<root>/.yuheng/sessions/<name>.json` 移到 `sessions/archive/<name>.json`；
+/// 删除 = 删掉会话文件（活动区或归档区）与库里的索引；只作用于当前活动工作区。
+pub fn session_manage(root: &Path, args: &HashMap<String, String>) -> Result<Json, ToolError> {
+    let action = arg(args, "action").unwrap_or("").to_ascii_lowercase();
+    let name = arg(args, "name").ok_or_else(|| err("arg", "缺少 name（会话名）"))?;
+    if !session_name_ok(name) {
+        return Err(err("arg", format!("会话名不合法：{}", name)));
+    }
+    let active = store::active_project()
+        .map_err(|e| db_tool_error(&e))?
+        .ok_or_else(|| err("no_project", "还没有登记活动工作区"))?;
+    let ws_root = active.root_path();
+    let slug = active.slug.clone();
+    let dir = session_dir_path(&ws_root);
+    let arch_dir = dir.join("archive");
+    let live = dir.join(format!("{}.json", name));
+    let arch = arch_dir.join(format!("{}.json", name));
+    let mut out = Json::obj();
+    out.set("action", Json::Str(action.clone()));
+    out.set("name", Json::Str(name.to_string()));
+    out.set("project", Json::Str(slug.clone()));
+    match action.as_str() {
+        "pin" => {
+            if arch.is_file() && !live.is_file() {
+                return Err(err("archived", "已归档的会话不能置顶，请先恢复"));
+            }
+            if !live.is_file() {
+                return Err(err("not_found", format!("会话不存在：{}", name)));
+            }
+            let list = store::set_session_pinned(&slug, name, true).map_err(|e| err("db", e))?;
+            out.set("pinned", Json::Bool(true));
+            out.set("pinned_list", Json::Arr(list.into_iter().map(Json::Str).collect()));
+        }
+        "unpin" => {
+            let list = store::set_session_pinned(&slug, name, false).map_err(|e| err("db", e))?;
+            out.set("pinned", Json::Bool(false));
+            out.set("pinned_list", Json::Arr(list.into_iter().map(Json::Str).collect()));
+        }
+        "archive" => {
+            if !live.is_file() {
+                // 文件可能已不在，但库里还留着索引：一并清掉并如实说明
+                store::session_remove(&slug, name).map_err(|e| err("db", e))?;
+                let _ = store::set_session_pinned(&slug, name, false).map_err(|e| err("db", e))?;
+                return Err(err("not_found", format!("会话不存在或已归档：{}", name)));
+            }
+            std::fs::create_dir_all(&arch_dir).map_err(|e| err("io", format!("创建归档目录失败：{}", e)))?;
+            if arch.is_file() {
+                let _ = std::fs::remove_file(&arch);
+            }
+            std::fs::rename(&live, &arch).map_err(|e| err("io", format!("归档会话失败：{}", e)))?;
+            store::session_remove(&slug, name).map_err(|e| err("db", e))?;
+            let _ = store::set_session_pinned(&slug, name, false).map_err(|e| err("db", e))?;
+            out.set("archived", Json::Bool(true));
+        }
+        "unarchive" => {
+            if !arch.is_file() {
+                return Err(err("not_found", format!("归档区里没有这个会话：{}", name)));
+            }
+            if live.is_file() {
+                return Err(err("exists", format!("活动区已有同名会话：{}", name)));
+            }
+            std::fs::create_dir_all(&dir).map_err(|e| err("io", format!("创建会话目录失败：{}", e)))?;
+            std::fs::rename(&arch, &live).map_err(|e| err("io", format!("恢复会话失败：{}", e)))?;
+            out.set("unarchived", Json::Bool(true));
+        }
+        "delete" => {
+            let had_live = live.is_file();
+            let had_arch = arch.is_file();
+            if !had_live && !had_arch {
+                let removed_db = store::session_remove(&slug, name).map_err(|e| err("db", e))?;
+                if !removed_db {
+                    return Err(err("not_found", format!("会话不存在：{}", name)));
+                }
+            }
+            if had_live {
+                std::fs::remove_file(&live).map_err(|e| err("io", format!("删除会话文件失败：{}", e)))?;
+            }
+            if had_arch {
+                std::fs::remove_file(&arch).map_err(|e| err("io", format!("删除归档会话失败：{}", e)))?;
+            }
+            store::session_remove(&slug, name).map_err(|e| err("db", e))?;
+            let _ = store::set_session_pinned(&slug, name, false).map_err(|e| err("db", e))?;
+            out.set("deleted", Json::Bool(true));
+        }
+        other => {
+            return Err(err(
+                "usage",
+                format!("action 只能是 pin / unpin / archive / unarchive / delete，收到「{}」", other),
+            ))
+        }
+    }
+    let _ = crate::audit::log(
+        root,
+        "session.manage",
+        &[
+            ("action", Json::Str(action)),
+            ("session", Json::Str(name.to_string())),
+            ("project", Json::Str(slug)),
+            ("ok", Json::Bool(true)),
+        ],
+    );
     Ok(out)
 }
 
 /// 扫 `<root>/.yuheng/sessions/*.json`，回和 session.list 同口径的条目。
 fn filesystem_sessions(root: &Path) -> Vec<Json> {
-    let dir = root.join(".yuheng").join("sessions");
+    filesystem_sessions_in(&root.join(".yuheng").join("sessions"))
+}
+
+fn filesystem_sessions_in(dir: &Path) -> Vec<Json> {
     let mut out: Vec<Json> = Vec::new();
-    let rd = match std::fs::read_dir(&dir) {
+    let rd = match std::fs::read_dir(dir) {
         Ok(rd) => rd,
         Err(_) => return out,
     };
@@ -584,8 +805,14 @@ fn filesystem_sessions(root: &Path) -> Vec<Json> {
         o.set("last", Json::Str(last));
         o.set("file", Json::Bool(true));
         o.set("source", Json::Str("file".into()));
+        o.set("pinned", Json::Bool(false));
         out.push(o);
     }
+    out.sort_by(|a, b| {
+        let at = a.get("updated_at").and_then(|x| x.as_f64()).unwrap_or(0.0);
+        let bt = b.get("updated_at").and_then(|x| x.as_f64()).unwrap_or(0.0);
+        bt.partial_cmp(&at).unwrap_or(std::cmp::Ordering::Equal)
+    });
     out
 }
 
@@ -929,5 +1156,151 @@ mod tests {
         assert_eq!(out.get("degraded").and_then(|x| x.as_bool()), Some(true));
         assert_eq!(out.get("sessions_known").and_then(|x| x.as_bool()), Some(false));
         assert!(out.get("storage_error").and_then(|x| x.as_str()).is_some());
+    }
+
+    fn args_of(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn project_manage_pin_archive_delete_rules() {
+        if !db::available() {
+            return;
+        }
+        let (dir, _guard) = isolated("project-manage");
+        let root_a = dir.join("proj-a");
+        let root_b = dir.join("proj-b");
+        let _a = store::create_project("项目A", Some("proj-a"), Some(root_a.to_string_lossy().as_ref())).unwrap();
+        let _b = store::create_project("项目B", Some("proj-b"), Some(root_b.to_string_lossy().as_ref())).unwrap();
+        // 新建 B 后活动项目是 B；把 A 置顶 → 列表里 A 排第一且带 pinned 标记
+        let pinned = project_manage(&dir, &args_of(&[("action", "pin"), ("slug", "proj-a")])).unwrap();
+        assert_eq!(pinned.get("pinned").and_then(|x| x.as_bool()), Some(true));
+        let list = store::list_projects().unwrap();
+        assert_eq!(list[0].slug, "proj-a");
+        assert!(list[0].pinned);
+        let listed = project_list(&dir, &HashMap::new()).unwrap();
+        assert!(listed.get("projects").and_then(|x| x.as_arr()).unwrap()[0]
+            .get("pinned")
+            .and_then(|x| x.as_bool())
+            .unwrap_or(false));
+        // 当前活动项目不能归档 / 删除
+        assert_eq!(
+            project_manage(&dir, &args_of(&[("action", "archive"), ("slug", "proj-b")])).unwrap_err().code,
+            "active"
+        );
+        assert_eq!(
+            project_manage(&dir, &args_of(&[("action", "delete"), ("slug", "proj-b")])).unwrap_err().code,
+            "active"
+        );
+        // 非活动可归档；归档后不能直接切进来；恢复后可切
+        let arch = project_manage(&dir, &args_of(&[("action", "archive"), ("slug", "proj-a")])).unwrap();
+        assert_eq!(arch.get("archived").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(
+            project_switch(&dir, &args_of(&[("slug", "proj-a")])).unwrap_err().code,
+            "archived"
+        );
+        project_manage(&dir, &args_of(&[("action", "unarchive"), ("slug", "proj-a")])).unwrap();
+        assert!(!store::project_by_slug("proj-a").unwrap().unwrap().archived);
+        // 删除登记：只从玉衡移除登记，磁盘目录保留
+        let del = project_manage(&dir, &args_of(&[("action", "delete"), ("slug", "proj-a")])).unwrap();
+        assert_eq!(del.get("files_kept").and_then(|x| x.as_bool()), Some(true));
+        assert!(store::project_by_slug("proj-a").unwrap().is_none());
+        assert!(root_a.is_dir());
+        assert_eq!(
+            project_manage(&dir, &args_of(&[("action", "unknown"), ("slug", "proj-a")])).unwrap_err().code,
+            "not_found"
+        );
+    }
+
+    #[test]
+    fn session_manage_archive_pin_and_delete() {
+        if !db::available() {
+            return;
+        }
+        let (dir, _guard) = isolated("session-manage");
+        let root = dir.join("ws-sessions");
+        let project = store::create_project("会话项目", Some("ws-sessions"), Some(root.to_string_lossy().as_ref())).unwrap();
+        let sdir = root.join(".yuheng").join("sessions");
+        std::fs::create_dir_all(&sdir).unwrap();
+        for (name, ts) in [("main", 100.0), ("older", 50.0), ("zeta", 200.0)] {
+            let body = format!(
+                "{{\"messages\":[{{\"role\":\"user\",\"content\":\"hi {}\"}}],\"updated_at\":{}}}",
+                name, ts
+            );
+            std::fs::write(sdir.join(format!("{name}.json")), body).unwrap();
+        }
+        // 库里也登记 zeta（旧版索引）：归档后必须从 /sessions 里一起消失
+        let sid = store::session_get_or_create(&project.slug, "zeta").unwrap();
+        store::session_save(sid, &[], &Json::obj()).unwrap();
+
+        // 置顶 older：列表里排第一、带 pinned 标记
+        let pinned = session_manage(&dir, &args_of(&[("action", "pin"), ("name", "older")])).unwrap();
+        assert_eq!(pinned.get("pinned").and_then(|x| x.as_bool()), Some(true));
+        let list = session_list(&dir, &HashMap::new()).unwrap();
+        let arr = list.get("sessions").and_then(|x| x.as_arr()).unwrap();
+        assert_eq!(arr[0].get("name").and_then(|x| x.as_str()), Some("older"));
+        assert_eq!(arr[0].get("pinned").and_then(|x| x.as_bool()), Some(true));
+        assert_eq!(arr[1].get("name").and_then(|x| x.as_str()), Some("zeta"));
+        assert_eq!(list.get("pinned_count").and_then(|x| x.as_f64()), Some(1.0));
+
+        // 归档 zeta：从日常列表消失、进 archived、文件移入 archive/、库里索引被清
+        session_manage(&dir, &args_of(&[("action", "archive"), ("name", "zeta")])).unwrap();
+        assert!(!sdir.join("zeta.json").is_file());
+        assert!(sdir.join("archive").join("zeta.json").is_file());
+        let list = session_list(&dir, &HashMap::new()).unwrap();
+        let names: Vec<String> = list
+            .get("sessions")
+            .and_then(|x| x.as_arr())
+            .unwrap()
+            .iter()
+            .filter_map(|x| x.get("name").and_then(|n| n.as_str()).map(|s| s.to_string()))
+            .collect();
+        assert!(!names.iter().any(|n| n == "zeta"), "归档会话不应再出现在日常列表: {:?}", names);
+        let archived: Vec<String> = list
+            .get("archived")
+            .and_then(|x| x.as_arr())
+            .unwrap()
+            .iter()
+            .filter_map(|x| x.get("name").and_then(|n| n.as_str()).map(|s| s.to_string()))
+            .collect();
+        assert_eq!(archived, vec!["zeta"]);
+        assert!(store::session_load(&project.slug, "zeta").unwrap().is_none(), "归档应清掉库里索引");
+
+        // 已归档会话不能置顶；恢复后回到活动区
+        assert_eq!(
+            session_manage(&dir, &args_of(&[("action", "pin"), ("name", "zeta")])).unwrap_err().code,
+            "archived"
+        );
+        session_manage(&dir, &args_of(&[("action", "unarchive"), ("name", "zeta")])).unwrap();
+        assert!(sdir.join("zeta.json").is_file());
+        assert!(!sdir.join("archive").join("zeta.json").is_file());
+
+        // 非法会话名（穿越 / 隐藏 / archive）被拒绝
+        for bad in ["../main", "a/b", ".hidden", "archive", ""] {
+            assert_eq!(
+                session_manage(&dir, &args_of(&[("action", "delete"), ("name", bad)])).unwrap_err().code,
+                "arg",
+                "非法会话名应被拒: {:?}",
+                bad
+            );
+        }
+        // 取消置顶
+        session_manage(&dir, &args_of(&[("action", "unpin"), ("name", "older")])).unwrap();
+        assert!(store::pinned_sessions(&project.slug).is_empty());
+
+        // 删除活动会话：文件与库索引都没了
+        session_manage(&dir, &args_of(&[("action", "delete"), ("name", "main")])).unwrap();
+        assert!(!sdir.join("main.json").is_file());
+        // 归档后再删除：归档区文件也被删
+        session_manage(&dir, &args_of(&[("action", "archive"), ("name", "zeta")])).unwrap();
+        session_manage(&dir, &args_of(&[("action", "delete"), ("name", "zeta")])).unwrap();
+        assert!(!sdir.join("archive").join("zeta.json").is_file());
+        assert_eq!(
+            session_manage(&dir, &args_of(&[("action", "delete"), ("name", "zeta")])).unwrap_err().code,
+            "not_found"
+        );
     }
 }

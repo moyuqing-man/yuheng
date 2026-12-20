@@ -29,7 +29,9 @@ fn ensure_schema(c: &Conn) -> Result<(), String> {
             name TEXT NOT NULL,
             root TEXT NOT NULL UNIQUE,
             created_at REAL NOT NULL,
-            updated_at REAL NOT NULL
+            updated_at REAL NOT NULL,
+            pinned INTEGER NOT NULL DEFAULT 0,
+            archived INTEGER NOT NULL DEFAULT 0
         );
         CREATE TABLE IF NOT EXISTS settings(
             key TEXT PRIMARY KEY,
@@ -104,7 +106,30 @@ fn ensure_schema(c: &Conn) -> Result<(), String> {
         );
         CREATE INDEX IF NOT EXISTS idx_token_usage_project ON token_usage(project_slug, ts);",
     )?;
-    migrate_route_columns(c)
+    migrate_route_columns(c)?;
+    migrate_project_columns(c)
+}
+
+/// 旧库的 projects 表没有 pinned / archived 列：逐列补上（默认可空、不丢旧数据）。
+fn migrate_project_columns(c: &Conn) -> Result<(), String> {
+    let rows = c.query("PRAGMA table_info(projects);", &[])?;
+    let existing: Vec<String> = rows
+        .iter()
+        .filter_map(|row| row.get(1).cloned().flatten())
+        .collect();
+    for (name, decl) in [
+        ("pinned", "INTEGER NOT NULL DEFAULT 0"),
+        ("archived", "INTEGER NOT NULL DEFAULT 0"),
+    ] {
+        if !existing.iter().any(|n| n.eq_ignore_ascii_case(name)) {
+            if let Err(error) = c.exec(&format!("ALTER TABLE projects ADD COLUMN {name} {decl};")) {
+                if !error.to_ascii_lowercase().contains("duplicate column name") {
+                    return Err(error);
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// `user_version=0` 不代表 schema 为空；逐列检查才能兼容历史库和中断的迁移。
@@ -163,6 +188,8 @@ pub struct Project {
     pub root: String,
     pub created_at: f64,
     pub updated_at: f64,
+    pub pinned: bool,
+    pub archived: bool,
 }
 
 impl Project {
@@ -173,6 +200,8 @@ impl Project {
         o.set("root", Json::Str(self.root.clone()));
         o.set("created_at", Json::Num(self.created_at));
         o.set("updated_at", Json::Num(self.updated_at));
+        o.set("pinned", Json::Bool(self.pinned));
+        o.set("archived", Json::Bool(self.archived));
         o
     }
 
@@ -215,13 +244,16 @@ fn row_to_project(r: &[Option<String>]) -> Option<Project> {
         root: r.get(2)?.clone()?,
         created_at: r.get(3).and_then(|x| x.clone()).and_then(|s| s.parse().ok()).unwrap_or(0.0),
         updated_at: r.get(4).and_then(|x| x.clone()).and_then(|s| s.parse().ok()).unwrap_or(0.0),
+        pinned: r.get(5).and_then(|x| x.clone()).map(|s| s == "1").unwrap_or(false),
+        archived: r.get(6).and_then(|x| x.clone()).map(|s| s == "1").unwrap_or(false),
     })
 }
 
 pub fn list_projects() -> Result<Vec<Project>, String> {
     let c = conn()?;
+    // 置顶优先，其次按创建顺序；归档项目仍返回（带 archived 标记），由 UI 决定怎么展示。
     let rows = c.query(
-        "SELECT slug, name, root, created_at, updated_at FROM projects ORDER BY created_at ASC, id ASC;",
+        "SELECT slug, name, root, created_at, updated_at, pinned, archived FROM projects ORDER BY pinned DESC, created_at ASC, id ASC;",
         &[],
     )?;
     Ok(rows.iter().filter_map(|r| row_to_project(r)).collect())
@@ -230,7 +262,7 @@ pub fn list_projects() -> Result<Vec<Project>, String> {
 pub fn project_by_slug(slug: &str) -> Result<Option<Project>, String> {
     let c = conn()?;
     let rows = c.query(
-        "SELECT slug, name, root, created_at, updated_at FROM projects WHERE slug = ? LIMIT 1;",
+        "SELECT slug, name, root, created_at, updated_at, pinned, archived FROM projects WHERE slug = ? LIMIT 1;",
         &[Some(slug)],
     )?;
     Ok(rows.first().and_then(|r| row_to_project(r)))
@@ -240,12 +272,65 @@ pub fn active_project() -> Result<Option<Project>, String> {
     match setting("active_project")? {
         Some(slug) => {
             if let Some(p) = project_by_slug(&slug)? {
-                return Ok(Some(p));
+                if !p.archived {
+                    return Ok(Some(p));
+                }
             }
         }
         None => {}
     }
-    Ok(list_projects()?.into_iter().next())
+    let list = list_projects()?;
+    // 优先未归档的项目，避免活动项目被归档后把用户困在归档项里
+    Ok(list
+        .iter()
+        .find(|p| !p.archived)
+        .cloned()
+        .or_else(|| list.into_iter().next()))
+}
+
+/// 设置项目置顶 / 归档标记（传 None 表示不改该字段）。
+pub fn set_project_flags(slug: &str, pinned: Option<bool>, archived: Option<bool>) -> Result<Project, String> {
+    let p = project_by_slug(slug)?.ok_or_else(|| format!("项目不存在: {}", slug))?;
+    let c = conn()?;
+    if let Some(v) = pinned {
+        c.exec_params(
+            "UPDATE projects SET pinned=? WHERE slug=?;",
+            &[Some(if v { "1" } else { "0" }), Some(slug)],
+        )?;
+    }
+    if let Some(v) = archived {
+        c.exec_params(
+            "UPDATE projects SET archived=? WHERE slug=?;",
+            &[Some(if v { "1" } else { "0" }), Some(slug)],
+        )?;
+    }
+    let _ = p;
+    project_by_slug(slug)?.ok_or_else(|| format!("更新后读不到项目: {}", slug))
+}
+
+/// 从玉衡的项目登记里删除（不删除磁盘目录与文件）。
+pub fn delete_project(slug: &str) -> Result<bool, String> {
+    let existing = project_by_slug(slug)?;
+    if existing.is_none() {
+        return Ok(false);
+    }
+    let c = conn()?;
+    // 清掉该项目在库里的会话与消息索引（磁盘上的会话文件保留）
+    let rows = c.query(
+        "SELECT id FROM sessions WHERE project_slug=?;",
+        &[Some(slug)],
+    )?;
+    for r in rows.iter() {
+        if let Some(id) = r.first().and_then(|x| x.clone()) {
+            c.exec_params("DELETE FROM messages WHERE session_id=?;", &[Some(&id)])?;
+        }
+    }
+    c.exec_params("DELETE FROM sessions WHERE project_slug=?;", &[Some(slug)])?;
+    c.exec_params("DELETE FROM projects WHERE slug=?;", &[Some(slug)])?;
+    if setting("active_project")?.as_deref() == Some(slug) {
+        let _ = set_setting("active_project", "");
+    }
+    Ok(true)
 }
 
 pub fn set_active_project(slug: &str) -> Result<Project, String> {
@@ -897,6 +982,49 @@ pub fn session_list(project_slug: &str, limit: usize) -> Result<Vec<Json>, Strin
         .collect())
 }
 
+/// 删除一个会话在库里的索引（messages + sessions 行）；磁盘会话文件由调用方处理。
+pub fn session_remove(project_slug: &str, name: &str) -> Result<bool, String> {
+    let c = conn()?;
+    let rows = c.query(
+        "SELECT id FROM sessions WHERE project_slug=? AND name=? LIMIT 1;",
+        &[Some(project_slug), Some(name)],
+    )?;
+    let Some(id) = rows.first().and_then(|r| r.first().and_then(|x| x.clone())) else {
+        return Ok(false);
+    };
+    c.exec_params("DELETE FROM messages WHERE session_id=?;", &[Some(&id)])?;
+    c.exec_params("DELETE FROM sessions WHERE id=?;", &[Some(&id)])?;
+    Ok(true)
+}
+
+/// 某项目下置顶的会话名列表（存在 settings 表，键 `pinned_sessions:<slug>`）。
+pub fn pinned_sessions(project_slug: &str) -> Vec<String> {
+    let key = format!("pinned_sessions:{}", project_slug);
+    let raw = match setting(&key) {
+        Ok(Some(v)) => v,
+        _ => return Vec::new(),
+    };
+    match json::parse(&raw) {
+        Ok(Json::Arr(items)) => items
+            .iter()
+            .filter_map(|x| x.as_str().map(|s| s.to_string()))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// 置顶 / 取消置顶一个会话，返回更新后的置顶列表。
+pub fn set_session_pinned(project_slug: &str, name: &str, pinned: bool) -> Result<Vec<String>, String> {
+    let mut list = pinned_sessions(project_slug);
+    list.retain(|s| s != name);
+    if pinned {
+        list.insert(0, name.to_string());
+    }
+    let arr = Json::Arr(list.iter().map(|s| Json::Str(s.clone())).collect());
+    set_setting(&format!("pinned_sessions:{}", project_slug), &arr.to_compact())?;
+    Ok(list)
+}
+
 /* ---------------------------- 工具调用记录 ---------------------------- */
 
 pub fn record_tool_run(project_slug: &str, session: &str, tool: &str, ok: bool, summary: &str) -> Result<(), String> {
@@ -1384,5 +1512,66 @@ mod tests {
             Some(2)
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn old_projects_table_gets_pin_archive_columns_and_flags_work() {
+        let (dir, _guard) = setup_env("project-flags");
+        if !crate::db::available() {
+            return;
+        }
+        // 先让 schema 建出来，再模拟 0.4.3 之前的旧库：projects 表没有 pinned / archived 列
+        let _ = list_projects().unwrap();
+        let c = Conn::open().unwrap();
+        c.exec(
+            "DROP TABLE projects;
+             CREATE TABLE projects(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                slug TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                root TEXT NOT NULL UNIQUE,
+                created_at REAL NOT NULL,
+                updated_at REAL NOT NULL
+             );
+             INSERT INTO projects(slug, name, root, created_at, updated_at)
+             VALUES ('old', '旧项目', '/tmp/old-project', 1, 1);",
+        )
+        .unwrap();
+        drop(c);
+
+        let list = list_projects().unwrap();
+        assert_eq!(list.len(), 1);
+        assert!(!list[0].pinned);
+        assert!(!list[0].archived);
+        assert_eq!(active_project().unwrap().unwrap().slug, "old");
+
+        let p = set_project_flags("old", Some(true), None).unwrap();
+        assert!(p.pinned && !p.archived);
+        let p = set_project_flags("old", None, Some(true)).unwrap();
+        assert!(p.pinned && p.archived);
+        // 活动项目被归档后不再作为 active 的兜底
+        let second_root = dir.join("new-one-project");
+        let second = create_project("新项目", Some("new-one"), Some(second_root.to_string_lossy().as_ref())).unwrap();
+        set_project_flags("old", None, Some(true)).unwrap();
+        assert_eq!(active_project().unwrap().unwrap().slug, second.slug);
+        let _ = delete_project("old").unwrap();
+        assert!(project_by_slug("old").unwrap().is_none());
+    }
+
+    #[test]
+    fn pinned_sessions_setting_roundtrip() {
+        let (_dir, _guard) = setup_env("pinned-sessions");
+        if !crate::db::available() {
+            return;
+        }
+        assert!(pinned_sessions("myproj").is_empty());
+        let l = set_session_pinned("myproj", "a", true).unwrap();
+        assert_eq!(l, vec!["a".to_string()]);
+        let l = set_session_pinned("myproj", "b", true).unwrap();
+        assert_eq!(l, vec!["b".to_string(), "a".to_string()]);
+        let l = set_session_pinned("myproj", "a", false).unwrap();
+        assert_eq!(l, vec!["b".to_string()]);
+        // 不同项目互不影响
+        assert!(pinned_sessions("other").is_empty());
     }
 }

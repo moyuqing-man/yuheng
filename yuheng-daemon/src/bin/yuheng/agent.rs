@@ -1383,6 +1383,59 @@ fn all_failed(attempts: &[Json]) -> ToolError {
     err("model", format!("所有模型路由都失败：{}", detail))
 }
 
+/// 网络瞬断判定：上游连接被重置 / 超时 / 空响应（curl 退出码 7/18/28/35/52/56 等）。
+/// 这类错误通常是链路抖动，同一路由自动重试即可恢复；配置/鉴权/模型报错不在此列。
+fn is_transient_net_error(e: &ToolError) -> bool {
+    if e.code == "cancelled" {
+        return false;
+    }
+    if e.code == "net" {
+        return true;
+    }
+    let lower = e.message.to_ascii_lowercase();
+    lower.contains("connection was reset")
+        || lower.contains("connection reset")
+        || lower.contains("recv failure")
+        || lower.contains("empty reply")
+        || lower.contains("timed out")
+}
+
+/// 同一路由瞬断自动重试次数（不含首次）；重试前退避 300ms / 600ms。
+const NET_RETRY_TIMES: usize = 2;
+
+fn net_retry_pause(attempt: usize) {
+    let ms = 300u64.saturating_mul(attempt as u64);
+    if ms > 0 {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+    }
+}
+
+/// 把一次路由调用包进「瞬断自动重试」：只在瞬断、且还没向外输出任何内容时重试。
+pub(crate) fn with_net_retry<T>(mut call: impl FnMut() -> Result<T, ToolError>) -> (Result<T, ToolError>, usize) {
+    let mut retries = 0usize;
+    loop {
+        match call() {
+            Ok(v) => return (Ok(v), retries),
+            Err(e) => {
+                if is_transient_net_error(&e) && retries < NET_RETRY_TIMES {
+                    retries += 1;
+                    net_retry_pause(retries);
+                    continue;
+                }
+                return (Err(e), retries);
+            }
+        }
+    }
+}
+
+pub(crate) fn with_retry_note(msg: &str, retries: usize) -> String {
+    if retries == 0 {
+        msg.to_string()
+    } else {
+        format!("{}（已自动重试 {} 次仍失败）", msg, retries)
+    }
+}
+
 /// 依次尝试各条路由：第一条失败打标并换下一条，全挂才报错。
 fn chat_with_fallback(
     root: &Path,
@@ -1400,7 +1453,8 @@ fn chat_with_fallback(
     let mut attempts: Vec<Json> = Vec::new();
     for r in &routes {
         let cfg = route_to_cfg(base_cfg, r);
-        match chat_completion(&cfg, messages, tools) {
+        let (res, retries) = with_net_retry(|| chat_completion(&cfg, messages, tools));
+        match res {
             Ok(v) => {
                 if r.id > 0 {
                     let _ = store::mark_route(r.id, true, "");
@@ -1415,7 +1469,7 @@ fn chat_with_fallback(
                 if r.id > 0 {
                     let _ = store::mark_route(r.id, false, &e.message);
                 }
-                attempts.push(attempt_json(r, &e.message));
+                attempts.push(attempt_json(r, &with_retry_note(&e.message, retries)));
             }
         }
     }
@@ -1557,7 +1611,8 @@ pub(crate) fn chat_team_with_plan(
     let mut attempts: Vec<Json> = Vec::new();
     for r in &plan.candidates {
         let cfg = route_to_cfg(&base_cfg, r);
-        match chat_completion(&cfg, messages, tools) {
+        let (res, retries) = with_net_retry(|| chat_completion(&cfg, messages, tools));
+        match res {
             Ok(v) => {
                 if persist && r.id > 0 {
                     let _ = store::mark_route(r.id, true, "");
@@ -1620,7 +1675,7 @@ pub(crate) fn chat_team_with_plan(
                 if persist && r.id > 0 {
                     let _ = store::mark_route(r.id, false, &e.message);
                 }
-                attempts.push(attempt_json(r, &e.message));
+                attempts.push(attempt_json(r, &with_retry_note(&e.message, retries)));
             }
         }
     }
@@ -2493,60 +2548,73 @@ fn stream_turn_with_fallback(
     let mut attempts: Vec<Json> = Vec::new();
     for r in &routes {
         let cfg = route_to_cfg(base_cfg, r);
-        let mut live = String::new();
-        let mut emitted = false; // 任何事件已推出（含 think）→ 不再允许静默换路由
-        let mut content_started = false; // 正文是否已开始推（与思考独立，保留 JSON 工具调用过滤）
-        let mut on_delta = |kind: DeltaKind, chunk: &str| -> bool {
-            match kind {
-                DeltaKind::Think => {
-                    emitted = true;
-                    let mut ev = event("think");
-                    ev.set("text", Json::Str(chunk.to_string()));
-                    send(sink, ev)
-                }
-                DeltaKind::Content => {
-                    if !content_started {
-                        live.push_str(chunk);
-                        let t = live.trim_start();
-                        let first = match t.chars().next() {
-                            Some(c) => c,
-                            None => return true,
-                        };
-                        // 小模型会把工具调用写成 JSON/代码块，这种内容先不推，避免前端闪一串参数
-                        if first == '{' || first == '`' || first == '[' {
-                            return true;
-                        }
-                        content_started = true;
+        let mut retries = 0usize;
+        loop {
+            let mut live = String::new();
+            let mut emitted = false; // 任何事件已推出（含 think）→ 不再允许静默重试/换路由
+            let mut content_started = false; // 正文是否已开始推（与思考独立，保留 JSON 工具调用过滤）
+            let mut on_delta = |kind: DeltaKind, chunk: &str| -> bool {
+                match kind {
+                    DeltaKind::Think => {
                         emitted = true;
-                        let mut ev = event("delta");
-                        ev.set("text", Json::Str(live.clone()));
-                        return send(sink, ev);
+                        let mut ev = event("think");
+                        ev.set("text", Json::Str(chunk.to_string()));
+                        send(sink, ev)
                     }
-                    let mut ev = event("delta");
-                    ev.set("text", Json::Str(chunk.to_string()));
-                    send(sink, ev)
+                    DeltaKind::Content => {
+                        if !content_started {
+                            live.push_str(chunk);
+                            let t = live.trim_start();
+                            let first = match t.chars().next() {
+                                Some(c) => c,
+                                None => return true,
+                            };
+                            // 小模型会把工具调用写成 JSON/代码块，这种内容先不推，避免前端闪一串参数
+                            if first == '{' || first == '`' || first == '[' {
+                                return true;
+                            }
+                            content_started = true;
+                            emitted = true;
+                            let mut ev = event("delta");
+                            ev.set("text", Json::Str(live.clone()));
+                            return send(sink, ev);
+                        }
+                        let mut ev = event("delta");
+                        ev.set("text", Json::Str(chunk.to_string()));
+                        send(sink, ev)
+                    }
                 }
-            }
-        };
-        let res = chat_completion_stream(&cfg, messages, tools, &mut on_delta);
-        drop(on_delta);
-        match res {
-            Ok(t) => {
-                if r.id > 0 {
-                    let _ = store::mark_route(r.id, true, "");
+            };
+            let res = chat_completion_stream(&cfg, messages, tools, &mut on_delta);
+            drop(on_delta);
+            match res {
+                Ok(t) => {
+                    if r.id > 0 {
+                        let _ = store::mark_route(r.id, true, "");
+                    }
+                    let fallback = fallback_for(r, &attempts);
+                    return Ok((t, r.clone(), attempts, fallback));
                 }
-                let fallback = fallback_for(r, &attempts);
-                return Ok((t, r.clone(), attempts, fallback));
-            }
-            Err(e) => {
-                if r.id > 0 {
-                    let _ = store::mark_route(r.id, false, &e.message);
+                Err(e) => {
+                    if e.code == "cancelled" || emitted {
+                        // 已取消，或已经播出内容：不能再重试/换路由，直接把错误交回去
+                        if r.id > 0 && e.code != "cancelled" {
+                            let _ = store::mark_route(r.id, false, &e.message);
+                        }
+                        return Err(e);
+                    }
+                    // 还没往外吐过任何字 + 网络瞬断：同一路由自动重试（不换路由，不算一次降级）
+                    if is_transient_net_error(&e) && retries < NET_RETRY_TIMES {
+                        retries += 1;
+                        net_retry_pause(retries);
+                        continue;
+                    }
+                    if r.id > 0 {
+                        let _ = store::mark_route(r.id, false, &e.message);
+                    }
+                    attempts.push(attempt_json(r, &with_retry_note(&e.message, retries)));
+                    break;
                 }
-                if e.code == "cancelled" || emitted {
-                    // 已经播出内容：不能再换路由，直接把错误交回去
-                    return Err(e);
-                }
-                attempts.push(attempt_json(r, &e.message));
             }
         }
     }
@@ -6384,6 +6452,54 @@ mod tests {
             }
         });
         (format!("http://{}/v1", addr), handle)
+    }
+
+    #[test]
+    fn transient_connection_reset_is_classified_and_retried_to_success() {
+        // 分类：网络瞬断可重试；取消 / 鉴权 / 配置错误不重试
+        assert!(is_transient_net_error(&err(
+            "net",
+            "模型流式接口没有返回内容（curl 退出码 56）：curl: (56) Recv failure: Connection was reset"
+        )));
+        assert!(is_transient_net_error(&err("model", "upstream: Connection was reset")));
+        assert!(!is_transient_net_error(&err("cancelled", "本轮已被用户取消")));
+        assert!(!is_transient_net_error(&err("model", "模型返回错误：invalid api key")));
+        assert!(!is_transient_net_error(&err("config", "还没有配置模型")));
+        assert_eq!(with_retry_note("boom", 0), "boom");
+        assert_eq!(with_retry_note("boom", 2), "boom（已自动重试 2 次仍失败）");
+
+        // 第一次连接 accept 后立刻断开（模拟 Connection reset），第二次正常回 SSE
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let mut body = String::new();
+        let mut d = Json::obj();
+        d.set("content", Json::Str("网络恢复".into()));
+        body.push_str(&sse_delta_line(d));
+        body.push_str("data: [DONE]\n\n");
+        let handle = std::thread::spawn(move || {
+            if let Ok((stream, _)) = listener.accept() {
+                drop(stream);
+            }
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut buf = [0u8; 16384];
+                let _ = stream.read(&mut buf);
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = stream.write_all(resp.as_bytes());
+                let _ = stream.flush();
+            }
+        });
+        let cfg = json::parse(&format!(r#"{{"base_url":"http://{}/v1","model":"m"}}"#, addr)).unwrap();
+        let msgs = vec![msg("user", "hi")];
+        let mut on_delta = |_k: DeltaKind, _t: &str| -> bool { true };
+        let (res, retries) = with_net_retry(|| chat_completion_stream(&cfg, &msgs, None, &mut on_delta));
+        handle.join().unwrap();
+        let turn = res.expect("第一次连接被重置后应自动重试并成功");
+        assert_eq!(retries, 1);
+        assert_eq!(turn.content, "网络恢复");
     }
 
     #[test]

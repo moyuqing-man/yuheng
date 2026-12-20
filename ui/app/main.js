@@ -28,6 +28,7 @@ import { initOnboarding } from './onboarding.js';
     projects: [],
     projectList: null,
     sessions: [],
+    archivedSessions: [],
     sessionState: { known: true, degraded: false, error: '', rootMissing: false },
     gates: null,        // gates.open 结果
     chain: null,        // chain.state
@@ -381,8 +382,11 @@ import { initOnboarding } from './onboarding.js';
     if (crumbRoot) crumbRoot.textContent = S.project ? (S.project.name || S.project.slug || '项目') : '项目';
     const chipBtn = $('wsChip');
     if (chipBtn) chipBtn.title = '切换工作区' + (S.project && S.project.root ? '：' + S.project.root : '');
+    renderRecentSessions();
     updateChatSide();
   }
+
+  const ARCHIVED_PROJ_OPEN_KEY = 'yuheng.projects.archivedOpen';
 
   function renderRailProjects() {
     const box = $('projList');
@@ -391,18 +395,90 @@ import { initOnboarding } from './onboarding.js';
       const storageDown = (S.projectList && (S.projectList.degraded || S.projectList.storage_error))
         || (S.health && S.health.db_available === false);
       box.innerHTML = `<li class="rail__empty">${storageDown ? '存储不可用：项目列表未知，请检查数据库' : (S.health ? 'daemon 未登记工作区' : 'daemon 未连接')}</li>`;
+      renderArchivedProjects();
       return;
     }
-    box.innerHTML = S.projects.map((p) => `
-      <li class="tint-a">
-        <button class="agent${p.active ? ' is-active' : ''}" type="button" data-project="${esc(p.slug)}">
+    const live = S.projects.filter((p) => !p.archived);
+    box.innerHTML = live.length ? live.map((p) => `
+      <li class="proj-row">
+        <button class="agent${p.active ? ' is-active' : ''}" type="button" data-project="${esc(p.slug)}" title="${esc(p.root || '')}">
           <span class="agent__icon">${ICON('i-layers', 'ico ico--xs')}</span>
           <span class="agent__meta">
-            <b>${esc(p.name || p.slug)}</b>
+            <b>${p.pinned ? '<i class="recent-pin" title="已置顶">顶</i>' : ''}${esc(p.name || p.slug)}</b>
             <em>${p.deliverable_count ? `交付包 ${p.deliverable_pass || 0}/${p.deliverable_count}` : esc(p.slug || '')}</em>
           </span>
         </button>
+        <span class="row-acts">
+          <button class="row-act${p.pinned ? ' is-on' : ''}" type="button" data-proj-pin="${esc(p.slug)}" data-on="${p.pinned ? '0' : '1'}" title="${p.pinned ? '取消置顶' : '置顶工作区'}">${p.pinned ? '取消顶' : '顶'}</button>
+          <button class="row-act" type="button" data-proj-arch="${esc(p.slug)}" title="${p.active ? '当前工作区不能归档：请先切换' : '归档工作区（收起，可恢复）'}">归</button>
+          <button class="row-act" type="button" data-proj-del="${esc(p.slug)}" title="${p.active ? '当前工作区不能删除：请先切换' : '从玉衡移除登记（不删除磁盘文件）'}">删</button>
+        </span>
+      </li>`).join('') : `<li class="rail__empty">没有未归档的工作区</li>`;
+    renderArchivedProjects();
+  }
+
+  function renderArchivedProjects() {
+    const wrap = $('archivedProjWrap');
+    const list = $('archivedProjList');
+    const cnt = $('archivedProjCount');
+    const btn = $('archivedProjToggle');
+    if (!wrap || !list) return;
+    const arch = (S.projects || []).filter((p) => p.archived);
+    wrap.hidden = !arch.length;
+    if (!arch.length) { list.innerHTML = ''; list.hidden = true; return; }
+    if (cnt) cnt.textContent = String(arch.length);
+    const open = localStorage.getItem(ARCHIVED_PROJ_OPEN_KEY) === '1';
+    list.hidden = !open;
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    list.innerHTML = arch.map((p) => `
+      <li class="proj-row proj-row--arch">
+        <span class="agent agent--dim" title="${esc(p.root || '')}">
+          <span class="agent__icon">${ICON('i-layers', 'ico ico--xs')}</span>
+          <span class="agent__meta"><b>${esc(p.name || p.slug)}</b><em>${esc(p.slug || '')}</em></span>
+        </span>
+        <span class="row-acts">
+          <button class="row-act" type="button" data-proj-restore="${esc(p.slug)}" title="恢复工作区">恢复</button>
+          <button class="row-act" type="button" data-proj-del="${esc(p.slug)}" title="从玉衡移除登记（不删除磁盘文件）">删</button>
+        </span>
       </li>`).join('');
+  }
+
+  async function manageProject(action, slug) {
+    if (!slug) return false;
+    const p = (S.projects || []).find((x) => x.slug === slug);
+    const label = (p && (p.name || p.slug)) || slug;
+    if ((action === 'archive' || action === 'delete') && p && p.active) {
+      toast(action === 'archive' ? '当前工作区不能归档：请先切换到别的工作区' : '当前工作区不能删除：请先切换到别的工作区', 'bad');
+      return false;
+    }
+    if (action === 'delete') {
+      const ok = await confirmGate({
+        title: '删除工作区登记',
+        desc: `会把工作区「${label}」从玉衡的工作区列表里移除，并清掉库里的会话索引；磁盘上的目录与文件不会被删除。`,
+        detail: p ? (p.root || '') : slug,
+        okText: '确认移除',
+      });
+      if (!ok) return false;
+    } else if (action === 'archive') {
+      const ok = await confirmGate({
+        title: '归档工作区',
+        danger: false,
+        desc: `工作区「${label}」会从工作区列表收起，可在「已归档工作区」里恢复；对话与产物文件原样保留。`,
+        detail: p ? (p.root || '') : slug,
+        okText: '归档',
+      });
+      if (!ok) return false;
+    }
+    try {
+      await api.control('/project/manage', { action, slug });
+      const verbs = { pin: '已置顶', unpin: '已取消置顶', archive: '已归档', unarchive: '已恢复', delete: '已从玉衡移除登记（磁盘文件保留）' };
+      toast(`工作区「${label}」${verbs[action] || action}`, 'ok');
+      await loadProject();
+      const ws = $('mWorkspace');
+      if (ws && !ws.hidden) renderWorkspaceList();
+      if (S.view === 'chat') loadSessions().catch(() => {});
+      return true;
+    } catch (e) { showError(e, '工作区管理'); return false; }
   }
 
   function sessionListState(result, error) {
@@ -434,15 +510,21 @@ import { initOnboarding } from './onboarding.js';
     return '暂无会话';
   }
 
+  const SESS_VISIBLE = 5;
+  const SESS_EXPANDED_KEY = 'yuheng.sessions.expanded';
+  const ARCHIVED_SESS_OPEN_KEY = 'yuheng.sessions.archivedOpen';
+
   async function loadSessions() {
     let result = null;
     let error = null;
     try {
-      result = await api.route('/sessions');
+      result = await api.route('/sessions?limit=100');
       S.sessions = (result && result.sessions) || [];
+      S.archivedSessions = (result && result.archived) || [];
     } catch (e) {
       error = e;
       S.sessions = [];
+      S.archivedSessions = [];
     }
     S.sessionState = sessionListState(result, error);
     const badge = $('navChatBadge');
@@ -450,17 +532,102 @@ import { initOnboarding } from './onboarding.js';
       badge.hidden = !S.sessions.length;
       badge.textContent = String(S.sessions.length);
     }
+    renderRecentSessions();
+    updateChatSide();
+  }
+
+  // 日常只显示 5 个会话（置顶与当前会话始终可见）；超出部分收在「展开全部」里
+  function renderRecentSessions() {
     const box = $('recentList');
     if (!box) return;
-    if (!S.sessions.length) {
+    const label = $('sessLabel');
+    const pname = S.project ? (S.project.name || S.project.slug || '') : '';
+    if (label) label.textContent = pname ? `会话 · ${pname}` : '项目会话';
+    const collapse = $('sessCollapseBtn');
+    const total = S.sessions.length;
+    const expanded = localStorage.getItem(SESS_EXPANDED_KEY) === '1';
+    if (collapse) {
+      collapse.hidden = total <= SESS_VISIBLE;
+      collapse.textContent = expanded ? `收起 ${SESS_VISIBLE}` : `展开全部 ${total}`;
+      collapse.title = expanded ? `收起，只显示 ${SESS_VISIBLE} 个` : `展开全部 ${total} 个会话`;
+    }
+    if (!total) {
       box.innerHTML = `<li class="rail__empty">${esc(sessionEmptyText(S.sessionState))}</li>`;
+      renderArchivedSessions();
       return;
     }
-    box.innerHTML = S.sessions.slice(0, 12).map((s) => `
-      <li><button class="recent${s.name === S.chat.session ? ' is-active' : ''}" type="button" data-session="${esc(s.name)}">
-        <span>${esc(s.name)}</span><em class="mono-label">${s.messages || 0}</em>
-      </button></li>`).join('');
-    updateChatSide();
+    const keep = new Set();
+    const add = (s) => { if (s) keep.add(s.name); };
+    S.sessions.filter((s) => s.pinned).forEach(add);
+    add(S.sessions.find((s) => s.name === S.chat.session));
+    for (const s of S.sessions) {
+      if (keep.size >= Math.max(SESS_VISIBLE, S.sessions.filter((x) => x.pinned).length)) break;
+      add(s);
+    }
+    const visible = expanded ? S.sessions : S.sessions.filter((s) => keep.has(s.name));
+    box.innerHTML = visible.map((s) => `
+      <li class="recent-item">
+        <button class="recent${s.name === S.chat.session ? ' is-active' : ''}" type="button" data-session="${esc(s.name)}">
+          <span>${s.pinned ? '<i class="recent-pin" title="已置顶">顶</i>' : ''}${esc(s.name)}</span><em class="mono-label">${s.messages || 0}</em>
+        </button>
+        <span class="row-acts">
+          <button class="row-act${s.pinned ? ' is-on' : ''}" type="button" data-sess-pin="${esc(s.name)}" data-on="${s.pinned ? '0' : '1'}" title="${s.pinned ? '取消置顶' : '置顶会话'}">${s.pinned ? '取消顶' : '顶'}</button>
+          <button class="row-act" type="button" data-sess-arch="${esc(s.name)}" title="归档（从列表收起，可恢复）">归</button>
+          <button class="row-act" type="button" data-sess-del="${esc(s.name)}" title="删除会话">删</button>
+        </span>
+      </li>`).join('');
+    renderArchivedSessions();
+  }
+
+  function renderArchivedSessions() {
+    const wrap = $('archivedSessWrap');
+    const list = $('archivedSessList');
+    const btn = $('archivedSessToggle');
+    const cnt = $('archivedSessCount');
+    if (!wrap || !list) return;
+    const arch = S.archivedSessions || [];
+    wrap.hidden = !arch.length;
+    if (!arch.length) { list.innerHTML = ''; list.hidden = true; return; }
+    if (cnt) cnt.textContent = String(arch.length);
+    const open = localStorage.getItem(ARCHIVED_SESS_OPEN_KEY) === '1';
+    list.hidden = !open;
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    list.innerHTML = arch.map((s) => `
+      <li class="recent-item">
+        <span class="recent recent--dim"><span>${esc(s.name)}</span><em class="mono-label">${s.messages || 0}</em></span>
+        <span class="row-acts">
+          <button class="row-act" type="button" data-sess-restore="${esc(s.name)}" title="恢复到会话列表">恢复</button>
+          <button class="row-act" type="button" data-sess-del="${esc(s.name)}" title="彻底删除归档会话">删</button>
+        </span>
+      </li>`).join('');
+  }
+
+  async function manageSession(action, name) {
+    if (!name) return false;
+    if (action === 'delete') {
+      const ok = await confirmGate({
+        title: '删除会话',
+        desc: `将永久删除会话「${name}」的对话文件与索引（不可恢复）。想保留内容只是从列表收起，请用「归档」。`,
+        okText: '确认删除',
+      });
+      if (!ok) return false;
+    } else if (action === 'archive') {
+      const ok = await confirmGate({
+        title: '归档会话',
+        danger: false,
+        desc: `会话「${name}」会移到 .yuheng/sessions/archive/，从日常列表收起；可在「已归档会话」里恢复或彻底删除。`,
+        okText: '归档',
+      });
+      if (!ok) return false;
+    }
+    try {
+      await api.control('/session/manage', { action, name });
+      const verbs = { pin: '已置顶', unpin: '已取消置顶', archive: '已归档', unarchive: '已恢复', delete: '已删除' };
+      toast(`会话「${name}」${verbs[action] || action}`, 'ok');
+      if ((action === 'archive' || action === 'delete') && S.chat.session === name) Chat.newChat();
+      await loadSessions();
+      return true;
+    } catch (e) { showError(e, '会话管理'); return false; }
   }
 
   // WP2/WP3：当前实际选择的路由/模型与降级提示（优先 selected_*，回退旧 config.model）。
@@ -498,6 +665,7 @@ import { initOnboarding } from './onboarding.js';
     let thinkRaf = 0;
     let thinkBody = null;
     let fallbackToasted = false;
+    let followBottom = true; // 只有用户在底部附近时才自动跟随输出；向上翻看历史时不抢滚动位置
 
     function activate() {
       if (!S.config) loadConfig().catch(() => {});
@@ -563,9 +731,11 @@ import { initOnboarding } from './onboarding.js';
       return art;
     }
 
-    function scrollEnd() {
+    function scrollEnd(force) {
       const s = $('stream');
-      if (s) s.scrollTop = s.scrollHeight;
+      if (!s) return;
+      if (!force && !followBottom) return;
+      s.scrollTop = s.scrollHeight;
     }
 
     function pill(el, text, live) {
@@ -1118,6 +1288,7 @@ import { initOnboarding } from './onboarding.js';
         box.remove();
         S.chat.pending = null;
         pendingCard = null;
+        followBottom = true;
         const node = appendMsg('agent', '', { agent: 'Agent', model: modelLabel || 'continue' });
         traceEl = node.querySelector('.trace');
         answerEl = node.querySelector('.answer');
@@ -1206,6 +1377,7 @@ import { initOnboarding } from './onboarding.js';
       setBusy(true);
       S.routeFallback = null;
       fallbackToasted = false;
+      followBottom = true; // 自己发起新一轮对话：回到跟随底部
       appendMsg('user', msg);
       const node = appendMsg('agent', '', {
         agent: 'Agent',
@@ -1297,6 +1469,7 @@ import { initOnboarding } from './onboarding.js';
     function newChat() {
       S.chat.session = 'main';
       localStorage.setItem(SESSION_KEY, 'main');
+      followBottom = true;
       clearQTimers();
       $('thread').querySelectorAll('.msg').forEach((n) => n.remove());
       const pend = $('thread').querySelectorAll('.pending');
@@ -1312,6 +1485,7 @@ import { initOnboarding } from './onboarding.js';
       if (!name) return;
       S.chat.session = name;
       localStorage.setItem(SESSION_KEY, name);
+      followBottom = true;
       clearQTimers();
       const s = S.sessions.find((x) => x.name === name);
       $('thread').querySelectorAll('.msg').forEach((n) => n.remove());
@@ -1350,6 +1524,11 @@ import { initOnboarding } from './onboarding.js';
     }
 
     function bind() {
+      const streamBox = $('stream');
+      if (streamBox) streamBox.addEventListener('scroll', () => {
+        // 距离底部 48px 内视为「跟随输出」；用户向上翻看时停止自动滚动，保持原本阅读位置
+        followBottom = streamBox.scrollHeight - streamBox.scrollTop - streamBox.clientHeight <= 48;
+      }, { passive: true });
       $('sendBtn').addEventListener('click', () => {
         const input = $('composerInput');
         const v = input.value;
@@ -4613,21 +4792,40 @@ import { initOnboarding } from './onboarding.js';
       box.innerHTML = `<li class="rail__empty">${storageDown ? '存储不可用：工作区列表未知；请先检查数据库，不要把它当成空列表。' : '还没有工作区：点左下「新建工作区」'}</li>`;
       return;
     }
-    box.innerHTML = S.projects.map((p) => `
-      <li><button class="ws-row${p.active ? ' is-on' : ''}" type="button" data-ws="${esc(p.slug)}">
-        <span class="ws-row__ico"><svg class="ico ico--xs"><use href="#i-layers"></use></svg></span>
-        <span class="ws-row__meta">
-          <b>${esc(p.name || p.slug)}</b>
-          <em>${esc(p.root || '')}</em>
+    const live = S.projects.filter((p) => !p.archived);
+    const arch = S.projects.filter((p) => p.archived);
+    const liveHtml = live.map((p) => `
+      <li class="ws-row-wrap">
+        <button class="ws-row${p.active ? ' is-on' : ''}" type="button" data-ws="${esc(p.slug)}">
+          <span class="ws-row__ico"><svg class="ico ico--xs"><use href="#i-layers"></use></svg></span>
+          <span class="ws-row__meta">
+            <b>${p.pinned ? '<i class="recent-pin" title="已置顶">顶</i>' : ''}${esc(p.name || p.slug)}</b>
+            <em>${esc(p.root || '')}</em>
+          </span>
+          <span class="ws-row__tag">${p.deliverable_count ? `${p.deliverable_pass || 0}/${p.deliverable_count} 交付` : (p.active ? '当前' : '切换')}</span>
+        </button>
+        <span class="row-acts">
+          <button class="row-act${p.pinned ? ' is-on' : ''}" type="button" data-proj-pin="${esc(p.slug)}" data-on="${p.pinned ? '0' : '1'}" title="${p.pinned ? '取消置顶' : '置顶工作区'}">${p.pinned ? '取消顶' : '顶'}</button>
+          <button class="row-act" type="button" data-proj-arch="${esc(p.slug)}" title="${p.active ? '当前工作区不能归档：请先切换' : '归档工作区'}">归</button>
+          <button class="row-act" type="button" data-proj-del="${esc(p.slug)}" title="${p.active ? '当前工作区不能删除：请先切换' : '从玉衡移除登记（不删除磁盘文件）'}">删</button>
         </span>
-        <span class="ws-row__tag">${p.deliverable_count ? `${p.deliverable_pass || 0}/${p.deliverable_count} 交付` : (p.active ? '当前' : '切换')}</span>
-      </button></li>`).join('');
-    box.querySelectorAll('[data-ws]').forEach((b) => {
-      b.addEventListener('click', () => {
-        if (b.classList.contains('is-on')) { closeWorkspaceModal(); return; }
-        switchWorkspace(b.dataset.ws);
-      });
-    });
+      </li>`).join('');
+    const archHtml = arch.length ? `<li class="ws-arch-title mono-label">已归档（${arch.length}）</li>` + arch.map((p) => `
+      <li class="ws-row-wrap">
+        <span class="ws-row ws-row--arch">
+          <span class="ws-row__ico"><svg class="ico ico--xs"><use href="#i-layers"></use></svg></span>
+          <span class="ws-row__meta">
+            <b>${esc(p.name || p.slug)}</b>
+            <em>${esc(p.root || '')}</em>
+          </span>
+          <span class="ws-row__tag">已归档</span>
+        </span>
+        <span class="row-acts">
+          <button class="row-act" type="button" data-proj-restore="${esc(p.slug)}" title="恢复工作区">恢复</button>
+          <button class="row-act" type="button" data-proj-del="${esc(p.slug)}" title="从玉衡移除登记（不删除磁盘文件）">删</button>
+        </span>
+      </li>`).join('') : '';
+    box.innerHTML = liveHtml + archHtml;
   }
 
   function openWorkspaceModal() {
@@ -6551,6 +6749,10 @@ import { initOnboarding } from './onboarding.js';
         chip.classList.toggle('is-downgraded', !!m.downgraded);
         chip.title = (m.reason || '') + '（点击进入助手）';
       }
+      const teamModeBtn = $('teamModeBtn');
+      if (teamModeBtn) {
+        teamModeBtn.textContent = m.effective === 'team_shared' ? '同模型多视角 · 设置' : (teamMode ? '团队模式 · 设置' : '单模型模式 · 设置');
+      }
       const badge = $('navAssistBadge');
       const active = data ? ((data.suggestions || []).filter((x) => x.status === 'new').length) : 0;
       if (badge) { badge.hidden = !active; badge.textContent = active > 99 ? '99+' : String(active); }
@@ -6982,6 +7184,12 @@ import { initOnboarding } from './onboarding.js';
     function bind() {
       const rl = $('teamReload');
       if (rl) rl.addEventListener('click', () => reload().then(() => toast('团队已刷新', 'ok')).catch((e) => showError(e, '刷新团队')));
+      const modeBtn = $('teamModeBtn');
+      if (modeBtn) modeBtn.addEventListener('click', () => {
+        switchView('assistant');
+        const card = $('assistModeCard');
+        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
       const mt = $('teamModelTags');
       if (mt) {
         mt.checked = localStorage.getItem('yuheng.team.modelTags') !== '0';
@@ -9175,14 +9383,59 @@ import { initOnboarding } from './onboarding.js';
       const t = document.querySelector(`.tab[data-tab="${b.dataset.tabjump}"]`);
       if (t) t.click();
     }));
-    $('recentList').addEventListener('click', (e) => {
+    $('recentList').addEventListener('click', async (e) => {
+      const pin = e.target.closest('[data-sess-pin]');
+      if (pin) { await manageSession(pin.dataset.on === '1' ? 'pin' : 'unpin', pin.dataset.sessPin); return; }
+      const arch = e.target.closest('[data-sess-arch]');
+      if (arch) { await manageSession('archive', arch.dataset.sessArch); return; }
+      const del = e.target.closest('[data-sess-del]');
+      if (del) { await manageSession('delete', del.dataset.sessDel); return; }
       const b = e.target.closest('[data-session]');
       if (b) Chat.selectSession(b.dataset.session);
     });
-    $('projList').addEventListener('click', async (e) => {
+    const sessCollapse = $('sessCollapseBtn');
+    if (sessCollapse) sessCollapse.addEventListener('click', () => {
+      localStorage.setItem(SESS_EXPANDED_KEY, localStorage.getItem(SESS_EXPANDED_KEY) === '1' ? '0' : '1');
+      renderRecentSessions();
+    });
+    const archSessToggle = $('archivedSessToggle');
+    if (archSessToggle) archSessToggle.addEventListener('click', () => {
+      localStorage.setItem(ARCHIVED_SESS_OPEN_KEY, localStorage.getItem(ARCHIVED_SESS_OPEN_KEY) === '1' ? '0' : '1');
+      renderRecentSessions();
+    });
+    const archSessList = $('archivedSessList');
+    if (archSessList) archSessList.addEventListener('click', async (e) => {
+      const r = e.target.closest('[data-sess-restore]');
+      if (r) { await manageSession('unarchive', r.dataset.sessRestore); return; }
+      const d = e.target.closest('[data-sess-del]');
+      if (d) { await manageSession('delete', d.dataset.sessDel); }
+    });
+    const onProjectClick = async (e) => {
+      const pin = e.target.closest('[data-proj-pin]');
+      if (pin) { await manageProject(pin.dataset.on === '1' ? 'pin' : 'unpin', pin.dataset.projPin); return; }
+      const arch = e.target.closest('[data-proj-arch]');
+      if (arch) { await manageProject('archive', arch.dataset.projArch); return; }
+      const restore = e.target.closest('[data-proj-restore]');
+      if (restore) { await manageProject('unarchive', restore.dataset.projRestore); return; }
+      const del = e.target.closest('[data-proj-del]');
+      if (del) { await manageProject('delete', del.dataset.projDel); return; }
+      const ws = e.target.closest('[data-ws]');
+      if (ws) {
+        if (ws.classList.contains('is-on')) { closeWorkspaceModal(); return; }
+        await switchWorkspace(ws.dataset.ws);
+        return;
+      }
       const b = e.target.closest('[data-project]');
-      if (!b) return;
-      await switchWorkspace(b.dataset.project);
+      if (b) await switchWorkspace(b.dataset.project);
+    };
+    $('projList').addEventListener('click', onProjectClick);
+    const archProjList = $('archivedProjList');
+    if (archProjList) archProjList.addEventListener('click', onProjectClick);
+    $('wsList').addEventListener('click', onProjectClick);
+    const archProjToggle = $('archivedProjToggle');
+    if (archProjToggle) archProjToggle.addEventListener('click', () => {
+      localStorage.setItem(ARCHIVED_PROJ_OPEN_KEY, localStorage.getItem(ARCHIVED_PROJ_OPEN_KEY) === '1' ? '0' : '1');
+      renderRailProjects();
     });
     $('wsChip').addEventListener('click', openWorkspaceModal);
     const recoverySwitch = $('recoverySwitch');

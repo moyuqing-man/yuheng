@@ -464,7 +464,14 @@ pub fn image_describe(root: &Path, args: &HashMap<String, String>) -> Result<Jso
     body.set("model", Json::Str(ep.model.clone()));
     body.set("messages", Json::Arr(vec![message]));
     let url = chat_completions_url(&ep.base_url);
-    let resp = crate::agent::http_post(&url, &ep.api_key, &body.to_compact(), DESCRIBE_TIMEOUT_SECS)?;
+    let body_text = body.to_compact();
+    // 视觉请求同样走瞬断自动重试（连接被重置 / 空响应），避免「到看图这步就报错」
+    let (resp, retries) = crate::agent::with_net_retry(|| {
+        crate::agent::http_post(&url, &ep.api_key, &body_text, DESCRIBE_TIMEOUT_SECS)
+    });
+    let resp = resp.map_err(|e| {
+        ToolError::new(e.code, crate::agent::with_retry_note(&e.message, retries))
+    })?;
     let text_full = extract_content(&resp);
     if text_full.is_empty() {
         return Err(terr(

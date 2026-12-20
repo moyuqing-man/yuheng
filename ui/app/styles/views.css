@@ -561,6 +561,12 @@
 .ws-row__meta em{font-style:normal;font-family:var(--font-mono);font-size:10px;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ws-row__tag{flex:none;font-family:var(--font-mono);font-size:9.5px;padding:2px 6px;border-radius:4px;border:1px solid var(--line-2);color:var(--text-3)}
 .ws-row.is-on .ws-row__tag{color:var(--accent-hi);border-color:rgba(255,59,48,.4)}
+.ws-row-wrap{display:flex;align-items:center;gap:4px}
+.ws-row-wrap .ws-row{flex:1;min-width:0}
+.ws-row-wrap .row-acts{opacity:.55}
+.ws-row--arch{cursor:default;opacity:.72}
+.ws-row--arch:hover{border-color:var(--line);background:rgba(255,255,255,.02)}
+.ws-arch-title{list-style:none;padding:6px 2px 0;font-size:10px;color:var(--text-3)}
 /* ---------------- 资产库 ---------------- */
 .asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;padding:12px}
 .asset-card{display:flex;flex-direction:column;gap:5px;padding:11px 12px;border-radius:var(--r-sm);text-align:left;

@@ -256,6 +256,14 @@ fn handle_at(mut stream: TcpStream, ctx: &Ctx, root: &PathBuf) -> std::io::Resul
                 )
             }
             "/approval/rules" => return handle_rules_post(&mut stream, root, &body, &ctl_args),
+            "/session/manage" => {
+                let r = crate::workspace::session_manage(root, &ctl_args);
+                return respond_json(&mut stream, 200, &wrap("session.manage", r));
+            }
+            "/project/manage" => {
+                let r = crate::workspace::project_manage(root, &ctl_args);
+                return respond_json(&mut stream, 200, &wrap("project.manage", r));
+            }
             "/doctor/fix" => {
                 let fx = crate::doctor::fix(root);
                 crate::audit::log(
@@ -1016,10 +1024,13 @@ fn handle_at(mut stream: TcpStream, ctx: &Ctx, root: &PathBuf) -> std::io::Resul
             "model.routes",
             tools::call(root, "model.routes", &HashMap::new()),
         ),
-        "/sessions" => wrap(
-            "session.list",
-            tools::call(root, "session.list", &HashMap::new()),
-        ),
+        "/sessions" => {
+            let mut a = HashMap::new();
+            if let Some(v) = params.get("limit") {
+                a.insert("limit".to_string(), v.clone());
+            }
+            wrap("session.list", tools::call(root, "session.list", &a))
+        }
         "/agent/questions" => {
             let mut a = HashMap::new();
             for k in ["session", "status", "limit"] {

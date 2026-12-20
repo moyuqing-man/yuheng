@@ -127,6 +127,25 @@
 .recent:hover{background:rgba(255,255,255,.035);color:var(--text)}
 .recent span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
+/* 工作区 / 会话管理：置顶、归档、删除的行内小按钮 + 折叠入口 */
+.proj-row,.recent-item{display:flex;align-items:center;gap:2px}
+.proj-row .agent,.recent-item .recent{flex:1;min-width:0}
+.row-acts{display:inline-flex;flex:none;gap:1px;opacity:.28;transition:opacity .15s}
+.proj-row:hover .row-acts,.recent-item:hover .row-acts,.ws-row-wrap:hover .row-acts,.row-acts:focus-within{opacity:1}
+.row-act{height:20px;padding:0 4px;border:1px solid transparent;border-radius:4px;background:none;color:var(--text-3);font-size:10px;line-height:18px;cursor:pointer;white-space:nowrap}
+.row-act:hover{color:var(--text);border-color:var(--line-2);background:rgba(255,255,255,.05)}
+.row-act.is-on{color:#ff8a80}
+.recent-pin{font-style:normal;font-family:var(--font-mono);font-size:9px;color:var(--accent-hi,#ff6a5e);margin-right:3px;border:1px solid rgba(255,59,48,.4);border-radius:3px;padding:0 3px}
+.recent--dim{opacity:.62;cursor:default}
+.agent--dim{opacity:.62;cursor:default}
+.agent--dim:hover{background:none}
+.rail__more{display:flex;align-items:center;justify-content:space-between;width:100%;height:26px;padding:0 8px;margin-top:2px;border:0;border-radius:6px;background:none;color:var(--text-3);font-size:11px;cursor:pointer;text-align:left}
+.rail__more:hover{color:var(--text);background:rgba(255,255,255,.035)}
+.rail__more em{font-style:normal;font-family:var(--font-mono);font-size:10px}
+.rail__mini{height:20px;padding:0 6px;border:1px solid var(--line-2);border-radius:4px;background:none;color:var(--text-3);font-family:var(--font-mono);font-size:9.5px;cursor:pointer}
+.rail__mini:hover{color:var(--text);border-color:var(--line-3)}
+.archived-list{margin-top:2px}
+
 .rail__foot{border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
 .quota{padding:0 6px 10px}
 .quota__row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
