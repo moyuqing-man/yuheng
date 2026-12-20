@@ -1,5 +1,23 @@
 # 更新记录
 
+## 0.4.3
+
+> 审批体验：挂起卡片可一键「自动批准此类」建立自动审批规则；在线体验版对白名单内的写操作自动放行，并收紧审批列表接口。
+
+### 新增
+- **一键自动审批**：对话里出现待批准卡片时，新增「自动批准此类」按钮。确认后调用 `POST /approval/rules` 建立一条真实自动审批规则（写入 `.yuheng/approval_rules.json`，带规则 id 与审计，可在「审批中心」停用 / 删除），同时批准本次执行。路径写工具（`fs.write` / `sandbox.write` / `sandbox.rm`）自动取文件所在目录 `**` 作为范围（根级文件精确匹配该文件，缺 `path` 或含通配符则拒绝建规则）；其余工具范围为 `project`。`executes`、`mcp__*`、密钥配置、网络外发、通道发送等红线工具仍禁止自动（前端与内核双重拒绝）；`fs.rm` / `fs.mv` 确认框会额外提示风险。
+- **在线体验版自动审批**：网关 `/__demo/quota` 下发 `auto_approve: true` 与白名单（`fs.write` / `fs.edit` / `doc.render` / `code.index` / `rag.build` / `memory.add` / `todo.set`）；前端探测到演示模式后，命中白名单的挂起工具自动批准并续跑（附「演示版自动审批」提示），`fs.rm` / `fs.mv` / `shell` 等仍须手动批准；本地完整版不触发该逻辑。
+- 前端单测新增 `ui/app/approval_auto.test.mjs`：按钮与规则载荷断言、`autoRuleScopeFor` 范围推导行为校验、白名单边界、缓存标签与页脚版本。
+
+### 变更
+- **审批接口收紧（部署侧）**：公网网关屏蔽 `GET /approvals`、`GET /approval/*`，访客无法读取全站待审批项与规则列表；`POST /approval/issue` 与聊天批准流程保持可用。
+- 公示栏文案补充「白名单写操作自动审批」；静态资源缓存标签升级 `m12`。
+
+### 测试与验收
+- `node --test ui/app/*.test.mjs`：12 个文件全部通过（新增 `approval_auto.test.mjs`）。
+- `cargo test -- --test-threads=1`：lib 118 + bin 417 + drone 6 = 541 passed / 0 failed。
+- 公网网关（部署件，不入库）本地联调：脱敏 14 项 + 访客记录与清理 30 项 + 自动审批与审批接口屏蔽 11 项全过。
+
 ## 0.4.2
 
 > 行为收口：新增「落点与所有权」约定 `guard.scope`（软纪律），把新建产物的硬拦改成 `scope_note` 提醒；公网网关补访客记录与临时会话清理，并对上游模型错误统一脱敏。

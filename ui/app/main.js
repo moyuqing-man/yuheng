@@ -1063,6 +1063,29 @@ import { initOnboarding } from './onboarding.js';
       } catch (e) { /* 旧版 daemon 无此路由：忽略 */ }
     }
 
+    // 在线演示版白名单：这些写/执行工具在演示环境自动批准，免去每步点击
+    const DEMO_AUTO_TOOLS = ['fs.write', 'fs.edit', 'doc.render', 'code.index', 'rag.build', 'memory.add', 'todo.set'];
+    let demoAutoFlag = null;
+    let demoAutoTools = DEMO_AUTO_TOOLS;
+    async function demoAutoEnabled() {
+      if (demoAutoFlag !== null) return demoAutoFlag;
+      try {
+        const r = await fetch('/__demo/quota', { cache: 'no-store' });
+        const j = r && r.ok ? await r.json() : null;
+        demoAutoFlag = !!(j && j.ok && j.auto_approve);
+        if (demoAutoFlag && Array.isArray(j.auto_approve_tools) && j.auto_approve_tools.length) demoAutoTools = j.auto_approve_tools.map(String);
+      } catch (e) { demoAutoFlag = false; }
+      return demoAutoFlag;
+    }
+    // 一键自动审批的规则范围：路径写工具取文件所在目录 /**（根级文件精确匹配），其余工具 scope=project
+    function autoRuleScopeFor(tool, args) {
+      if (!/^(fs\.write|sandbox\.write|sandbox\.rm)$/.test(tool)) return 'project';
+      const raw = String((args && args.path) || '').trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '');
+      if (!raw || /[*?]/.test(raw)) return '';
+      const idx = raw.lastIndexOf('/');
+      return idx > 0 ? raw.slice(0, idx) + '/**' : raw;
+    }
+
     function renderPending(body, pending) {
       if (!body) return;
       const box = document.createElement('div');
@@ -1074,14 +1097,65 @@ import { initOnboarding } from './onboarding.js';
         ${args ? `<pre class="pending__args">${esc(args)}</pre>` : ''}
         <div class="pending__act">
           <button class="btn btn--danger" type="button" data-pending="approve">批准执行</button>
+          <button class="ghost-btn" type="button" data-pending="auto">自动批准此类</button>
           <button class="ghost-btn" type="button" data-pending="deny">拒绝</button>
         </div>`;
       body.appendChild(box);
       pendingCard = box;
+      let deciding = false; // 防止「手动批准」与「演示自动放行」同时触发两次续跑
+      // 批准/拒绝后统一续跑：批准先拿一次性审批令牌（绑定 agent.stream + 参数）
+      const proceed = async (act, b, modelLabel) => {
+        if (deciding) return;
+        deciding = true;
+        let extra = {};
+        if (act === 'approve') {
+          // PC-04：批准会真实执行写/执行工具，先拿一次性审批令牌（绑定 agent.stream + 参数）
+          const iss = await api.issueApproval({ tool: 'agent.stream', args: { session: S.chat.session, approve: '1' } });
+          if (!iss || !iss.approval_id) { deciding = false; toast('申请一次性审批令牌失败：请刷新页面重试', 'bad'); return; }
+          extra = { approval: iss.approval_id };
+        }
+        if (b) b.disabled = true;
+        box.remove();
+        S.chat.pending = null;
+        pendingCard = null;
+        const node = appendMsg('agent', '', { agent: 'Agent', model: modelLabel || 'continue' });
+        traceEl = node.querySelector('.trace');
+        answerEl = node.querySelector('.answer');
+        deltaBuf = '';
+        thinkBuf = '';
+        thinkBody = null;
+        S.chat.busy = true;
+        setBusy(true);
+        openStream(Object.assign(act === 'approve' ? { session: S.chat.session, approve: '1' } : { session: S.chat.session, deny: '1' }, extra));
+      };
       box.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-pending]');
         if (!b) return;
         const act = b.dataset.pending;
+        if (act === 'auto') {
+          const scope = autoRuleScopeFor(pending.name, pending.args || {});
+          const pol = (S.approvals && S.approvals.policy) || null;
+          const bad = pol ? (pol.forbidden || []).find((f) => f.tool === pending.name) : null;
+          if (bad) { toast(`该工具禁止自动审批：${bad.reason}`, 'bad'); return; }
+          if (!scope) { toast('路径写工具缺少 path，无法限定自动审批范围，请手动批准', 'bad'); return; }
+          const risky = /^(fs\.rm|fs\.mv|sandbox\.rm)$/.test(pending.name);
+          const yes = await confirmGate({
+            title: '自动批准此类操作',
+            desc: `将建立自动审批规则：${pending.name}（范围 ${scope}），并批准本次执行。之后命中该规则的同类操作不再弹窗、直接执行并写审计（带规则 id）；可随时在「审批中心」停用或删除。`
+              + (risky ? '注意：该工具会删除 / 移动文件，命中规则的后续同类操作将直接执行。' : ''),
+            detail: args,
+            okText: '建立规则并批准',
+            danger: false,
+          });
+          if (!yes) return;
+          try {
+            await api.control('/approval/rules', { action: 'save', tool: pending.name, scope, max_size: 0, max_uses: 0, expires_at: 0, enabled: true, note: '挂起卡片一键建立' });
+          } catch (err) { showError(err, '建立自动审批规则'); return; }
+          toast(`已建立自动审批规则：${pending.name} · ${scope}`, 'ok');
+          try { await Approvals.reload(); } catch (err) { /* 审批中心未激活时忽略 */ }
+          await proceed('approve', b, '自动审批');
+          return;
+        }
         const yes = await confirmGate({
           title: act === 'approve' ? '批准执行工具' : '拒绝执行工具',
           desc: act === 'approve'
@@ -1091,26 +1165,16 @@ import { initOnboarding } from './onboarding.js';
           okText: act === 'approve' ? '批准并执行' : '确认拒绝',
         });
         if (!yes) return;
-        let extra = {};
-        if (act === 'approve') {
-          // PC-04：批准会真实执行写/执行工具，先拿一次性审批令牌（绑定 agent.stream + 参数）
-          const iss = await api.issueApproval({ tool: 'agent.stream', args: { session: S.chat.session, approve: '1' } });
-          if (!iss || !iss.approval_id) { toast('申请一次性审批令牌失败：请刷新页面重试', 'bad'); return; }
-          extra = { approval: iss.approval_id };
-        }
-        b.disabled = true;
-        box.remove();
-        S.chat.pending = null;
-        const node = appendMsg('agent', '', { agent: 'Agent', model: 'continue' });
-        traceEl = node.querySelector('.trace');
-        answerEl = node.querySelector('.answer');
-        deltaBuf = '';
-        thinkBuf = '';
-        thinkBody = null;
-        S.chat.busy = true;
-        setBusy(true);
-        openStream(Object.assign(act === 'approve' ? { session: S.chat.session, approve: '1' } : { session: S.chat.session, deny: '1' }, extra));
+        await proceed(act, b);
       });
+      // 在线演示版：白名单工具自动放行（本地完整版不触发）
+      if (DEMO_AUTO_TOOLS.includes(pending.name)) {
+        demoAutoEnabled().then((on) => {
+          if (!on || deciding || !demoAutoTools.includes(pending.name) || !box.isConnected || S.chat.busy) return;
+          toast(`演示版自动审批：已自动批准 ${pending.name}`, 'ok');
+          proceed('approve', box.querySelector('[data-pending="approve"]'), '自动审批').catch(() => {});
+        }).catch(() => {});
+      }
     }
 
     function setBusy(on) {

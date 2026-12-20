@@ -1,16 +1,16 @@
 <!-- 本文件由 tools/gen_status.py 自动生成，请勿手改；重生成：python tools/gen_status.py -->
 # 玉衡 YUHENG · 仓库状态
 
-> 生成时间：2026-12-20 17:43:04　｜　生成命令：`python tools/gen_status.py`
+> 生成时间：2026-12-20 18:12:23　｜　生成命令：`python tools/gen_status.py`
 
 ## 版本与提交
 
 | 项 | 值 |
 |---|---|
-| 内核版本 | `0.4.2`（`yuheng-daemon/Cargo.toml`） |
+| 内核版本 | `0.4.3`（`yuheng-daemon/Cargo.toml`） |
 | 分支 | `main` |
-| 最近提交 | `4c2ce0b` |
-| 提交时间 | 2026-12-20T11:40:21+08:00 |
+| 最近提交 | `0c91e4b` |
+| 提交时间 | 2026-12-20T17:43:20+08:00 |
 | 已跟踪文件 | 579 个 |
 
 ## 代码规模
@@ -19,7 +19,7 @@
 |---|---|---|
 | Rust 内核与插件（`yuheng-daemon/src`） | 103 | 108257 |
 | Python（`chain/` + `tools/` + `engine/skills/product-chain/scripts`） | 161 | 66200 |
-| 前端（`ui/app/main.js` + core/templates/styles + `index.html`） | 16 | 12919 |
+| 前端（`ui/app/main.js` + core/templates/styles + `index.html`） | 16 | 12980 |
 
 ## 测试
 
