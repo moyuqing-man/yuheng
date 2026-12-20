@@ -1032,7 +1032,7 @@ fn endpoint(cfg: &Json) -> Result<(String, String), ToolError> {
 /// 发给模型的消息副本：历史里残留的规范工具名（带点）统一换成出站别名，
 /// 严格校验 function.name 的服务（DeepSeek）重放旧会话时才不会 400。
 fn wire_messages(messages: &[Json]) -> Vec<Json> {
-    messages
+    let mut out: Vec<Json> = messages
         .iter()
         .map(|m| {
             let mut out = m.clone();
@@ -1075,7 +1075,23 @@ fn wire_messages(messages: &[Json]) -> Vec<Json> {
             }
             out
         })
-        .collect()
+        .collect();
+    // 空 assistant（正文空、也没有 tool_calls）不携带任何信息，但严格校验的服务会判 400：
+    // "content, tool_calls or reasoning_content must be set"。思考只写进 reasoning 的那一轮
+    // 就会留下这种消息，续聊时被重新发出去就整段会话卡死。这里直接丢掉，旧会话也能自愈。
+    out.retain(|m| {
+        if m.get("role").and_then(|x| x.as_str()) != Some("assistant") {
+            return true;
+        }
+        let has_text = m
+            .get("content")
+            .and_then(|x| x.as_str())
+            .map(|s| !s.trim().is_empty())
+            .unwrap_or(false);
+        let has_calls = matches!(m.get("tool_calls"), Some(Json::Arr(a)) if !a.is_empty());
+        has_text || has_calls
+    });
+    out
 }
 
 fn request_body(cfg: &Json, messages: &[Json], tools: Option<&Json>, stream: bool) -> Json {
@@ -4576,23 +4592,32 @@ fn run_core(
             }
         }
 
-        let mut am = Json::obj();
-        am.set("role", Json::Str("assistant".into()));
-        if content.is_empty() || !calls.is_empty() {
-            am.set("content", Json::Null);
-        } else {
-            am.set("content", Json::Str(content.clone()));
+        let has_text = !content.trim().is_empty();
+        // 正文和工具调用都没有的一轮不写进历史：空 assistant 会污染后续每次请求。
+        if has_text || !calls.is_empty() {
+            let mut am = Json::obj();
+            am.set("role", Json::Str("assistant".into()));
+            if has_text && calls.is_empty() {
+                am.set("content", Json::Str(content.clone()));
+            } else {
+                am.set("content", Json::Null);
+            }
+            if !calls.is_empty() {
+                am.set("tool_calls", Json::Arr(calls.clone()));
+            }
+            if !turn_reasoning.is_empty() {
+                am.set("reasoning", Json::Str(turn_reasoning.clone()));
+            }
+            messages.push(am);
         }
-        if !calls.is_empty() {
-            am.set("tool_calls", Json::Arr(calls.clone()));
-        }
-        if !turn_reasoning.is_empty() {
-            am.set("reasoning", Json::Str(turn_reasoning));
-        }
-        messages.push(am);
 
         if calls.is_empty() {
-            reply = content;
+            // 模型把正文写进了思考、content 为空时，至少把思考回显成回答，别给用户一片空白。
+            reply = if has_text {
+                content
+            } else {
+                turn_reasoning.trim().to_string()
+            };
             break;
         }
 
@@ -5618,6 +5643,77 @@ mod tests {
         assert!(!cloud.contains("只输出一行 JSON"));
         let lite = system_prompt_base(true).join("\n");
         assert!(lite.contains("只输出一行 JSON"));
+    }
+
+    #[test]
+    fn policy_skill_rules_are_injected_into_system_prompt() {
+        // 回归：报错先分层 / 产物门槛这类行为约定只走 policy 注入这一条通路。
+        // 注入被删、技能被改名或规则被删干净，这条测试先挂（2026-12 曾出现「样式缺陷被当写作问题，另写一份规范」）。
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .to_path_buf();
+        if !root.join("skills").is_dir() {
+            return;
+        }
+        let full = system_prompt(&root);
+        for want in [
+            "guard.layer",
+            "故障先分层",
+            "只修定位到的层",
+            "产物门槛",
+            "规则必须可判定",
+            "违规示例",
+            "guard.act",
+            "想到就去做",
+            "愿望就是任务",
+            "自己跑过才算做完",
+        ] {
+            assert!(full.contains(want), "系统提示词缺少行为约定：{}", want);
+        }
+    }
+
+    #[test]
+    fn wire_messages_drops_empty_assistant_turns() {
+        // 回归：模型把正文写进 reasoning、content 为空的那一轮，历史里会留下
+        // {"role":"assistant","content":null}。DeepSeek 收到它会 400（content/tool_calls/
+        // reasoning_content 都没有），整段会话续聊就卡死。
+        let mut blank = Json::obj();
+        blank.set("role", Json::Str("assistant".into()));
+        blank.set("content", Json::Null);
+        blank.set("reasoning", Json::Str("只想没说".into()));
+
+        let mut with_calls = Json::obj();
+        with_calls.set("role", Json::Str("assistant".into()));
+        with_calls.set("content", Json::Null);
+        let mut tc = Json::obj();
+        tc.set("id", Json::Str("call_1".into()));
+        with_calls.set("tool_calls", Json::Arr(vec![tc]));
+
+        let wired = wire_messages(&[
+            msg("system", "sys"),
+            msg("user", "hi"),
+            blank,
+            msg("user", "继续"),
+            with_calls,
+        ]);
+        assert_eq!(
+            wired.len(),
+            4,
+            "空 assistant 应被丢弃、带 tool_calls 的必须保留: {}",
+            Json::Arr(wired.clone()).to_compact()
+        );
+        let roles: Vec<String> = wired
+            .iter()
+            .map(|m| {
+                m.get("role")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string()
+            })
+            .collect();
+        assert_eq!(roles, vec!["system", "user", "user", "assistant"]);
+        assert!(wired[3].get("tool_calls").is_some());
     }
 
     #[test]

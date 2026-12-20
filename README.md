@@ -273,7 +273,7 @@ cookie jar 等同于本机会话凭证，应放在临时目录并在用完后删
 ## 6. 当前状态
 
 实时统计见 [docs/STATUS.md](docs/STATUS.md)（由 `python tools/gen_status.py` 从真实文件生成）。
-当前内核版本 `0.4.0`；CI 见 `.github/workflows/ci.yml`（品牌/权重守卫、Python 编译、前端语法、`cargo test --locked`、`cargo clippy`、release 构建、启动冒烟）。
+当前内核版本 `0.4.1`；CI 见 `.github/workflows/ci.yml`（品牌/权重守卫、Python 编译、前端语法、`cargo test --locked`、`cargo clippy`、release 构建、启动冒烟）。
 
 ## 7. 品牌迁移（玉衡 YUHENG）
 

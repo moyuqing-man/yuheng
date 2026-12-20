@@ -1,6 +1,6 @@
 {
   "schema": "yuheng/skills.lock@1",
-  "generated_at": "20261219",
+  "generated_at": "20261220",
   "aliases": {
     "opinion.card": "core.advise"
   },
@@ -102,6 +102,26 @@
       "version": "0.1.1",
       "path": "skills/generic.verify.json",
       "sha256": "604d4c5a898df8ae20985e60345e40b14cee43a9d07efb9f7a44301afed8c19b",
+      "weight": 0,
+      "source": "builtin",
+      "builtin": true,
+      "aliases": []
+    },
+    {
+      "id": "guard.act",
+      "version": "0.1.0",
+      "path": "skills/guard.act.json",
+      "sha256": "415b60aeaf33b230beb7887e8af1b886c269c76497aeefe8ce069b0f4089a4e2",
+      "weight": 0,
+      "source": "builtin",
+      "builtin": true,
+      "aliases": []
+    },
+    {
+      "id": "guard.layer",
+      "version": "0.1.0",
+      "path": "skills/guard.layer.json",
+      "sha256": "52d190bdedb748a271cc1dd5abe7887cf99632c13449b9ae9ea381efc9c6f66f",
       "weight": 0,
       "source": "builtin",
       "builtin": true,

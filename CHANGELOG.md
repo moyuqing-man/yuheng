@@ -1,5 +1,21 @@
 # 更新记录
 
+## 0.4.1
+
+> 稳定性与行为收口：修掉一个会让会话直接卡死的 wire 缺陷，补两条每轮注入的行为约定，并给部署脚本加产物类型闸门。
+
+### 修复
+- **续聊 400（空 assistant 消息）**：模型偶尔把正文全写进 `reasoning_content`、`content` 为空，这一轮会被存成 `{"role":"assistant","content":null}`。下一轮 history 里 `reasoning` 按设计被剥掉，这条就成了「三无消息」，服务端返回 `400 Invalid assistant message: content, tool_calls or reasoning_content must be set`，整段会话从此不可用。现在：正文空且无 `tool_calls` 的一轮不再写入历史；发送前的 `wire_messages` 也会过滤历史里的空 assistant（旧会话自动自愈，无需改数据）。
+- **空回答兜底**：正文为空而只有思考时，把思考回显为回答，避免用户看到一片空白。
+
+### 新增
+- **行为约定技能 `guard.layer`**：报「显示/输出不对」先分层（渲染层 / 内容层 / 数据层）再动手，禁止用改提示词或新写规范代替修缺陷；新建文档要过产物门槛；规则必须可被脚本断言，纯形容词不算判据。
+- **行为约定技能 `guard.act`**：愿望式请求（「帮我做个 X」「想要一个 X」）默认等于交付可运行产物——一句话说方案后同一轮立刻动手，跑通再汇报，不允许把方案当回答或停在骨架。
+- 两者均为 `kind=policy`，无工具步骤，通过 `policy_prompt` 每轮注入系统提示，并纳入 `skills.lock.json` 哈希锁。
+
+### 部署
+- `workspace/online_deploy/setup.sh` 增加 ELF 魔数闸门：非 ELF（例如误传 Windows `yuheng.exe`）直接拒绝安装。此前这种误操作只会表现为 systemd `203/EXEC` 与公网 502，根因很难第一眼看出。
+
 ## 0.4.0
 
 > 平台化收口：从「能演示」升级为「属于自己的工程 Agent」——核心手脚常驻、领域工具按需发现、自扩展可验收可回滚、文档/代码/多模态/环境/评测闭环，提示词与 wire schema 同步瘦身。
